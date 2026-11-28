@@ -109,17 +109,25 @@ export async function GET(request: Request) {
 
   const now = new Date();
   const dayRome = romeToday();
+  const tomorrowRome = addRomeCalendarDay(dayRome, 1);
 
   try {
-    const result = await syncLastMinuteForDay(service, dayRome, {
-      runDigest: true,
+    // Finestra 48h: sync oggi + domani (il digest solo una volta a fine giro).
+    const todayResult = await syncLastMinuteForDay(service, dayRome, {
+      runDigest: false,
       cancelIfNotOperational: true,
       now,
     });
 
-    if (result.reason === "migration_not_applied") {
-      return respondMigrationSkip(service, dayRome, result.reason);
+    if (todayResult.reason === "migration_not_applied") {
+      return respondMigrationSkip(service, dayRome, todayResult.reason);
     }
+
+    const tomorrowResult = await syncLastMinuteForDay(service, tomorrowRome, {
+      runDigest: false,
+      cancelIfNotOperational: true,
+      now,
+    });
 
     const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
     const { count: lmSalesCount, error: lmSalesError } = await service
@@ -131,7 +139,12 @@ export async function GET(request: Request) {
     const lmSalesLast7d =
       !lmSalesError && typeof lmSalesCount === "number" ? lmSalesCount : undefined;
 
-    const digest = result.digest ?? (await runDigestStories(service));
+    const digest =
+      todayResult.digest ??
+      tomorrowResult.digest ??
+      (await runDigestStories(service));
+
+    const result = todayResult;
 
     await maybeSendCronReport(service, {
       dayRome,
@@ -140,11 +153,12 @@ export async function GET(request: Request) {
       reason: result.reason,
       operationalActive: result.operationalActive,
       dayEnabled: result.dayEnabled,
-      roomsScanned: result.roomsScanned,
-      candidates: result.candidates,
-      phase1Created: result.phase1Created,
-      phase2Advanced: result.phase2Advanced,
-      campaignsCancelled: result.campaignsCancelled,
+      roomsScanned: result.roomsScanned + tomorrowResult.roomsScanned,
+      candidates: result.candidates + tomorrowResult.candidates,
+      phase1Created: result.phase1Created + tomorrowResult.phase1Created,
+      phase2Advanced: result.phase2Advanced + tomorrowResult.phase2Advanced,
+      campaignsCancelled:
+        (result.campaignsCancelled ?? 0) + (tomorrowResult.campaignsCancelled ?? 0),
       lmSalesLast7d,
       digest,
       eventiCredsPresent: eventiCredsPresent(),
@@ -153,16 +167,9 @@ export async function GET(request: Request) {
     return NextResponse.json({
       success: true,
       dayRome,
-      skipped: result.skipped,
-      reason: result.reason,
-      operationalActive: result.operationalActive,
-      eveningGated: !result.operationalActive,
-      dayEnabled: result.dayEnabled,
-      roomsScanned: result.roomsScanned,
-      candidates: result.candidates,
-      phase1Created: result.phase1Created,
-      phase2Advanced: result.phase2Advanced,
-      campaignsCancelled: result.campaignsCancelled,
+      tomorrowRome,
+      today: summarizeDaySync(todayResult),
+      tomorrow: summarizeDaySync(tomorrowResult),
       digest,
     });
   } catch (error) {
@@ -184,4 +191,31 @@ export async function GET(request: Request) {
       { status: 500 },
     );
   }
+}
+
+function addRomeCalendarDay(dayRome: string, delta: number): string {
+  const [y, m, d] = dayRome.split("-").map(Number);
+  const utcNoon = new Date(Date.UTC(y, m - 1, d + delta, 12, 0, 0));
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Rome",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(utcNoon);
+}
+
+function summarizeDaySync(result: Awaited<ReturnType<typeof syncLastMinuteForDay>>) {
+  return {
+    dayRome: result.dayRome,
+    skipped: result.skipped,
+    reason: result.reason,
+    operationalActive: result.operationalActive,
+    eveningGated: !result.operationalActive,
+    dayEnabled: result.dayEnabled,
+    roomsScanned: result.roomsScanned,
+    candidates: result.candidates,
+    phase1Created: result.phase1Created,
+    phase2Advanced: result.phase2Advanced,
+    campaignsCancelled: result.campaignsCancelled,
+  };
 }

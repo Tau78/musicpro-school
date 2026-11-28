@@ -17,9 +17,9 @@ export {
 
 export const OPERATIONAL_WEEK_SCHEDULE_KEY = "booking_operational_week_schedule";
 
-/** Urgenza senza prezzo promo: da questa soglia prima dell'inizio slot. */
+/** Badge + prezzo LM in wizard: da questa soglia prima dell'inizio slot. */
 export const LAST_MINUTE_PHASE1_HOURS = 48;
-/** Prezzo last minute in wizard: da questa soglia prima dell'inizio slot. */
+/** Cron avanza campagna a phase2 da questa soglia (stesso sconto già da phase1). */
 export const LAST_MINUTE_PHASE2_HOURS = 12;
 
 /** Default prodotto (percentuale su tariffa slot) finché non c'è regola admin dedicata. */
@@ -80,10 +80,10 @@ const WEEKDAY_KEYS: WeekdayKey[] = [
 
 type LastMinuteClient = SupabaseClient<Database>;
 
-function defaultOperationalDay(): OperationalDaySchedule {
+function defaultOperationalDay(bandStart = "18:00"): OperationalDaySchedule {
   return {
     enabled: false,
-    bandStart: "18:00",
+    bandStart,
     bandEnd: "24:00",
     approvalMinHoursOperational: 0,
     autoConfirmMinHoursOperational: 0,
@@ -91,9 +91,16 @@ function defaultOperationalDay(): OperationalDaySchedule {
 }
 
 export function defaultOperationalWeekSchedule(): OperationalWeekSchedule {
-  return Object.fromEntries(
-    WEEKDAY_KEYS.map((key) => [key, defaultOperationalDay()]),
-  ) as OperationalWeekSchedule;
+  return {
+    mon: defaultOperationalDay("18:00"),
+    tue: defaultOperationalDay("18:00"),
+    wed: defaultOperationalDay("18:00"),
+    thu: defaultOperationalDay("18:00"),
+    fri: defaultOperationalDay("18:00"),
+    // Weekend: fascia operativa più ampia (pomeriggio incluso).
+    sat: defaultOperationalDay("16:00"),
+    sun: defaultOperationalDay("16:00"),
+  };
 }
 
 function parseTimeLabel(value: unknown, fallback: string): string {
@@ -487,16 +494,9 @@ export function enrichAvailabilitySlots<T extends TimeSlot>(
     const slotDurationMinutes =
       (Date.parse(slot.endAt) - Date.parse(slot.startAt)) / 60_000;
 
-    if (campaign.phase === "phase1") {
-      return {
-        ...slot,
-        lastMinute: { phase: 1, campaignId: campaign.id },
-      };
-    }
-
-    if (campaign.phase === "phase2") {
+    if (campaign.phase === "phase1" || campaign.phase === "phase2") {
       const offer: LastMinuteSlotOffer = {
-        phase: 2,
+        phase: campaign.phase === "phase2" ? 2 : 1,
         campaignId: campaign.id,
       };
       if (slot.priceEur != null) {

@@ -9,10 +9,10 @@ export const LAST_MINUTE_ANCHOR_DURATION_MINUTES = 120;
 
 const WEEKDAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
-function defaultOperationalDay() {
+function defaultOperationalDay(bandStart = "18:00") {
   return {
     enabled: false,
-    bandStart: "18:00",
+    bandStart,
     bandEnd: "24:00",
     approvalMinHoursOperational: 0,
     autoConfirmMinHoursOperational: 0,
@@ -20,9 +20,15 @@ function defaultOperationalDay() {
 }
 
 export function defaultOperationalWeekSchedule() {
-  return Object.fromEntries(
-    WEEKDAY_KEYS.map((key) => [key, defaultOperationalDay()]),
-  );
+  return {
+    mon: defaultOperationalDay("18:00"),
+    tue: defaultOperationalDay("18:00"),
+    wed: defaultOperationalDay("18:00"),
+    thu: defaultOperationalDay("18:00"),
+    fri: defaultOperationalDay("18:00"),
+    sat: defaultOperationalDay("16:00"),
+    sun: defaultOperationalDay("16:00"),
+  };
 }
 
 function parseTimeLabel(value, fallback) {
@@ -250,15 +256,11 @@ export function enrichAvailabilitySlots(
     const slotDurationMinutes =
       (Date.parse(slot.endAt) - Date.parse(slot.startAt)) / 60_000;
 
-    if (campaign.phase === "phase1") {
-      return {
-        ...slot,
-        lastMinute: { phase: 1, campaignId: campaign.id },
+    if (campaign.phase === "phase1" || campaign.phase === "phase2") {
+      const offer = {
+        phase: campaign.phase === "phase2" ? 2 : 1,
+        campaignId: campaign.id,
       };
-    }
-
-    if (campaign.phase === "phase2") {
-      const offer = { phase: 2, campaignId: campaign.id };
       if (slot.priceEur != null) {
         offer.finalPriceEur = computeLastMinuteTotalPriceEur(
           slot.priceEur,

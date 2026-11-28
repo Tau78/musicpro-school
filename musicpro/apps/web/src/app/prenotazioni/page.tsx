@@ -1144,19 +1144,20 @@ function PrenotazioniPageInner() {
                         }}
                         className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-left text-sm transition hover:border-[var(--brand)] hover:bg-neutral-50"
                       >
-                        <span className="font-medium">{slot.label}</span>
-                        <span className="mt-0.5 block text-xs text-neutral-600">
-                          {slot.lastMinute?.phase === 1 ? (
-                            <span className="inline-flex rounded-full bg-rose-100 px-2 py-0.5 font-medium text-rose-900">
-                              Last minute
+                        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <span className="font-medium">{slot.label}</span>
+                          {slot.lastMinute ? (
+                            <span className="inline-flex rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-rose-800">
+                              LAST MINUTE!
                             </span>
                           ) : null}
+                        </span>
+                        <span className="mt-0.5 block text-xs text-neutral-600">
                           {slot.leadTimeCategory === "approval" && !isCollaborator ? (
                             <span className="mt-0.5 inline-flex rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-900">
                               Richiede approvazione
                             </span>
-                          ) : slot.lastMinute?.phase === 2 &&
-                            slot.lastMinute.finalPriceEur != null ? (
+                          ) : slot.lastMinute?.finalPriceEur != null ? (
                             <span className="mt-0.5 block">
                               <span className="text-neutral-400 line-through">
                                 {slot.priceEur != null
