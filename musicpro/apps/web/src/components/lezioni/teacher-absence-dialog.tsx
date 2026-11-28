@@ -334,13 +334,9 @@ export function TeacherAbsenceDialog({
       setError("Nessuna lezione da annullare.");
       return;
     }
-    if (
-      !window.confirm(
-        "Le lezioni spariscono dai calendari e non generano compenso: non restano da recuperare. Confermi?",
-      )
-    ) {
-      return;
-    }
+    // Il pulsante «Conferma annullamento» è già la conferma.
+    // window.confirm nel WKWebView dell'app non mostra il pannello e torna false:
+    // il tap sembrava non fare nulla.
 
     if (submittingRef.current) return;
     submittingRef.current = true;
