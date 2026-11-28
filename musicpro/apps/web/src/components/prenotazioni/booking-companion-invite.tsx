@@ -203,19 +203,27 @@ export function BookingCompanionInvite({
     }
   }
 
+  const choiceCardClass = (selected: boolean) =>
+    `flex min-w-0 max-w-full cursor-pointer items-start gap-3 rounded-xl border-2 p-3 text-left text-sm leading-snug text-neutral-800 touch-manipulation transition ${
+      selected
+        ? "border-[var(--brand)] bg-[var(--brand)]/5 shadow-sm"
+        : "border-neutral-200 bg-white hover:border-neutral-300"
+    }`;
+
   return (
     <div className="space-y-2 border-t border-neutral-100 pt-3">
-      <fieldset className="space-y-1.5">
-        <legend className="text-sm font-medium text-neutral-800">
-          Chi entra in struttura
+      <fieldset className="min-w-0 max-w-full space-y-2">
+        <legend className="mb-1 text-sm font-medium text-neutral-800">
+          Chi ci sarà con te?
         </legend>
-        <label className="flex items-start gap-2 text-sm text-neutral-800">
+        <label className={choiceCardClass(declaration === "all_ok")}>
           <input
-            type="radio"
-            name="companion-declaration"
+            type="checkbox"
             checked={declaration === "all_ok"}
-            onChange={() => onDeclarationChange("all_ok")}
-            className="mt-0.5"
+            onChange={(e) => {
+              if (e.target.checked) onDeclarationChange("all_ok");
+            }}
+            className="mt-0.5 size-4 shrink-0 rounded border-neutral-300 text-[var(--brand)]"
           />
           <span>
             Sono al corrente che tutti quelli che farò entrare nella struttura
@@ -223,13 +231,14 @@ export function BookingCompanionInvite({
             Associativa.
           </span>
         </label>
-        <label className="flex items-start gap-2 text-sm text-neutral-800">
+        <label className={choiceCardClass(declaration === "need_quota")}>
           <input
-            type="radio"
-            name="companion-declaration"
+            type="checkbox"
             checked={declaration === "need_quota"}
-            onChange={() => onDeclarationChange("need_quota")}
-            className="mt-0.5"
+            onChange={(e) => {
+              if (e.target.checked) onDeclarationChange("need_quota");
+            }}
+            className="mt-0.5 size-4 shrink-0 rounded border-neutral-300 text-[var(--brand)]"
           />
           <span>
             Uno o più di quelli che farò entrare con me devono iscriversi o

@@ -440,6 +440,23 @@ export function RoomForm({ room, tab, otherRooms = [] }: RoomFormProps) {
             </div>
 
             <div>
+              <label htmlFor="room-description">
+                <FieldLabel>Descrizione prenotazioni</FieldLabel>
+              </label>
+              <textarea
+                id="room-description"
+                rows={2}
+                value={form.description}
+                onChange={(e) => updateField("description", e.target.value)}
+                placeholder="Testo sotto la scelta sala nel wizard associati"
+                className={`${settingsInputClass} min-h-[4.5rem] resize-y`}
+              />
+              <p className="mt-1 text-xs text-neutral-500">
+                Visibile nel passo «Sala» di Prenota una sala.
+              </p>
+            </div>
+
+            <div>
               <FieldLabel>Foto</FieldLabel>
               <div className="mt-1 flex min-w-0 max-w-full flex-wrap items-center gap-3">
                 <div className="h-16 w-20 shrink-0 overflow-hidden rounded-lg border border-neutral-200 bg-neutral-100">

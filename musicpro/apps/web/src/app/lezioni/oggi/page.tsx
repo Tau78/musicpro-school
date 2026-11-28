@@ -52,6 +52,7 @@ export default async function LezioniOggiPage() {
           lessons={lessons}
           arrears={arrears}
           courseDetailBasePath="/lezioni/corsi"
+          calendarHref="/lezioni/calendario"
           actorMemberId={member.id}
           isStaff={false}
         />

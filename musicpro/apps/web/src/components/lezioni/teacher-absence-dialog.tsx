@@ -40,10 +40,10 @@ const inputClass =
   "w-full min-w-0 max-w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm focus:border-[var(--brand)] focus:outline-none focus:ring-1 focus:ring-[var(--brand)] disabled:bg-neutral-50 disabled:text-neutral-500";
 
 const outlineBtnClass =
-  "rounded-lg border border-[var(--brand)] bg-white px-3 py-1.5 text-sm font-medium text-[var(--brand)] hover:bg-neutral-50 disabled:opacity-50";
+  "max-w-full min-w-0 rounded-lg border border-[var(--brand)] bg-white px-3 py-1.5 text-sm font-medium text-[var(--brand)] hover:bg-neutral-50 disabled:opacity-50";
 
 const brandBtnClass =
-  "rounded-lg bg-[var(--brand)] px-3 py-1.5 text-sm font-medium text-white hover:bg-[var(--brand)]/90 disabled:opacity-50";
+  "max-w-full min-w-0 rounded-lg bg-[var(--brand)] px-3 py-1.5 text-sm font-medium text-white hover:bg-[var(--brand)]/90 disabled:opacity-50";
 
 const modeBtnClass = (active: boolean) =>
   `rounded-lg px-2.5 py-1 text-xs font-medium ${
@@ -518,8 +518,8 @@ export function TeacherAbsenceDialog({
               </label>
             ) : null}
 
-            <div className="flex min-w-0 max-w-full flex-wrap gap-2">
-              <label className="flex min-w-0 max-w-full flex-1 basis-[8rem] flex-col gap-1 text-xs text-neutral-600">
+            <div className="grid min-w-0 max-w-full grid-cols-1 gap-2 sm:grid-cols-2">
+              <label className="flex min-w-0 max-w-full flex-col gap-1 text-xs text-neutral-600">
                 Dal
                 <input
                   type="date"
@@ -532,7 +532,7 @@ export function TeacherAbsenceDialog({
                   className={inputClass}
                 />
               </label>
-              <label className="flex min-w-0 max-w-full flex-1 basis-[8rem] flex-col gap-1 text-xs text-neutral-600">
+              <label className="flex min-w-0 max-w-full flex-col gap-1 text-xs text-neutral-600">
                 Al
                 <input
                   type="date"
@@ -681,8 +681,8 @@ export function TeacherAbsenceDialog({
                           dov&apos;erano.
                         </p>
                       </div>
-                      <div className="flex min-w-0 max-w-full flex-wrap items-end gap-2">
-                        <label className="flex min-w-0 max-w-full flex-[1_1_8rem] flex-col gap-1 text-xs text-neutral-600">
+                      <div className="grid min-w-0 max-w-full grid-cols-1 items-end gap-2 sm:grid-cols-2">
+                        <label className="flex min-w-0 max-w-full flex-col gap-1 text-xs text-neutral-600">
                           Nuova data
                           <input
                             type="date"
@@ -695,7 +695,7 @@ export function TeacherAbsenceDialog({
                             className={inputClass}
                           />
                         </label>
-                        <label className="flex min-w-0 max-w-full flex-[1_1_10rem] flex-col gap-1 text-xs text-neutral-600">
+                        <label className="flex min-w-0 max-w-full flex-col gap-1 text-xs text-neutral-600">
                           Sala
                           <select
                             value={bulkRoomId}
@@ -718,7 +718,7 @@ export function TeacherAbsenceDialog({
                           type="button"
                           disabled={busy || !bulkDate}
                           onClick={() => void handlePreview()}
-                          className={outlineBtnClass}
+                          className={`${outlineBtnClass} w-full min-w-0 max-w-full sm:col-span-2`}
                         >
                           Controlla orari
                         </button>
@@ -756,8 +756,8 @@ export function TeacherAbsenceDialog({
                             <p className="truncate text-xs font-medium text-neutral-800">
                               {lesson.courseName}
                             </p>
-                            <div className="mt-1 flex min-w-0 max-w-full flex-wrap items-end gap-2">
-                              <label className="flex min-w-0 max-w-full flex-[1_1_7rem] flex-col gap-0.5 text-[10px] text-neutral-600">
+                            <div className="mt-1 grid min-w-0 max-w-full grid-cols-1 items-end gap-2 sm:grid-cols-2">
+                              <label className="flex min-w-0 max-w-full flex-col gap-0.5 text-[10px] text-neutral-600">
                                 Data
                                 <input
                                   type="date"
@@ -776,7 +776,7 @@ export function TeacherAbsenceDialog({
                                   className={inputClass}
                                 />
                               </label>
-                              <label className="flex min-w-0 max-w-full flex-[1_1_6rem] flex-col gap-0.5 text-[10px] text-neutral-600">
+                              <label className="flex min-w-0 max-w-full flex-col gap-0.5 text-[10px] text-neutral-600">
                                 Ora
                                 <input
                                   type="time"
@@ -796,7 +796,7 @@ export function TeacherAbsenceDialog({
                                 />
                               </label>
                               {!isOnline ? (
-                                <label className="flex min-w-0 max-w-full flex-[1_1_8rem] flex-col gap-0.5 text-[10px] text-neutral-600">
+                                <label className="flex min-w-0 max-w-full flex-col gap-0.5 text-[10px] text-neutral-600">
                                   Sala
                                   <select
                                     value={fields.roomId}
@@ -911,7 +911,7 @@ export function TeacherAbsenceDialog({
           ) : null}
         </div>
 
-        <div className="sticky bottom-0 flex min-w-0 max-w-full flex-wrap justify-end gap-2 border-t border-neutral-200 bg-white px-4 py-3">
+        <div className="sticky bottom-0 flex min-w-0 max-w-full flex-col gap-2 border-t border-neutral-200 bg-white px-4 py-3 sm:flex-row sm:flex-wrap sm:justify-end">
           <button
             type="button"
             disabled={busy}

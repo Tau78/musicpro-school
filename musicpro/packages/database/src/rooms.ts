@@ -9,6 +9,7 @@ export type { Room, ProviScheduleEntry };
 
 export interface RoomInput {
   name: string;
+  description: string;
   hourlyRateEur: number;
   openMinute: number;
   closeMinute: number;
@@ -36,6 +37,7 @@ const PROVI_SCHEDULE_COLUMNS =
 export function roomToInput(room: Room): RoomInput {
   return {
     name: room.name,
+    description: room.description?.trim() ?? "",
     hourlyRateEur: room.hourly_rate_eur,
     openMinute: room.open_minute ?? room.open_hour * 60,
     closeMinute: room.close_minute ?? room.close_hour * 60,
@@ -51,8 +53,10 @@ export function roomToInput(room: Room): RoomInput {
 }
 
 function mapRoomInput(input: RoomInput): Database["public"]["Tables"]["rooms"]["Update"] {
+  const description = input.description.trim();
   return {
     name: input.name.trim(),
+    description: description.length > 0 ? description : null,
     hourly_rate_eur: input.hourlyRateEur,
     open_minute: input.openMinute,
     close_minute: input.closeMinute,

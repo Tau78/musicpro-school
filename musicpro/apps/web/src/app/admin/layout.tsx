@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { APP_NAME } from "@musicpro/shared";
 
 import { AdminNav } from "@/components/admin/admin-nav";
+import { TeacherTabBar } from "@/components/lezioni/teacher-tab-bar";
 import { DocumentiSubNav } from "@/components/admin/documenti-sub-nav";
 import { SettingsSubNav } from "@/components/admin/settings-sub-nav";
 import { HeaderSettingsActions } from "@/components/dashboard/header-settings-actions";
@@ -108,6 +109,13 @@ export default async function AdminLayout({
   const documentiHref = firstDocumentiHref(
     buildDocumentiNavFlags(uiRoles, documentiFlags),
   );
+  const teacherTabs =
+    showRimborsi &&
+    !showRubrica &&
+    !(canManageMembers(uiRoles) && isLessonsModuleEnabled()) &&
+    !showPrenotazioni &&
+    !showDocumentiSection &&
+    !isSchoolMarketDeskOnly(uiRoles);
   const uiSwitch = ui.view
     ? { active: ui.view, options: uiSwitchOptions(member.roles) }
     : null;
@@ -129,21 +137,25 @@ export default async function AdminLayout({
               uiSwitch={uiSwitch}
             />
           </div>
-          <AdminNav
-            placement="inline"
-            showRubrica={showRubrica}
-            showLezioni={
-              canManageMembers(uiRoles) && isLessonsModuleEnabled()
-            }
-            showPrenotazioni={showPrenotazioni}
-            showDocumenti={showDocumentiSection}
-            showSchoolMarket={isSchoolMarketDeskOnly(uiRoles)}
-            showRimborsi={showRimborsi}
-            showImpostazioni={showImpostazioni}
-            showWebsite={canManageSettings(uiRoles)}
-            documentiHref={documentiHref}
-            settingsHref={settingsHref}
-          />
+          {teacherTabs ? (
+            <TeacherTabBar placement="inline" />
+          ) : (
+            <AdminNav
+              placement="inline"
+              showRubrica={showRubrica}
+              showLezioni={
+                canManageMembers(uiRoles) && isLessonsModuleEnabled()
+              }
+              showPrenotazioni={showPrenotazioni}
+              showDocumenti={showDocumentiSection}
+              showSchoolMarket={isSchoolMarketDeskOnly(uiRoles)}
+              showRimborsi={showRimborsi}
+              showImpostazioni={showImpostazioni}
+              showWebsite={canManageSettings(uiRoles)}
+              documentiHref={documentiHref}
+              settingsHref={settingsHref}
+            />
+          )}
           <div className="shrink-0">
             <HeaderSettingsActions
               variant="onBrand"

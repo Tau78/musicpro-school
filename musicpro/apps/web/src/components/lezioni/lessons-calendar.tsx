@@ -439,7 +439,11 @@ export function LessonsCalendar({
     }
     if (event.touches.length === 1) {
       const t = event.touches[0]!;
-      swipeStartRef.current = { x: t.clientX, y: t.clientY, active: true };
+      const fromScreenEdge =
+        t.clientX <= 22 || t.clientX >= window.innerWidth - 22;
+      swipeStartRef.current = fromScreenEdge
+        ? null
+        : { x: t.clientX, y: t.clientY, active: true };
       pinchStartSpanRef.current = null;
     }
   }
