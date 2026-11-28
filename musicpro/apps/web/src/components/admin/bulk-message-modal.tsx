@@ -310,7 +310,7 @@ export function BulkMessageModal({
             Segnaposto: {"{{nome}}"}, {"{{cognome}}"}, {"{{numero}}"}
           </p>
 
-          <div className="flex justify-end gap-3 border-t border-neutral-100 pt-4">
+          <div className="flex min-w-0 max-w-full flex-wrap justify-end gap-2 border-t border-neutral-100 pt-4">
             <button
               type="button"
               onClick={onClose}

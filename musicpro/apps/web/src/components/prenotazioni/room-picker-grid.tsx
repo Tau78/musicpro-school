@@ -9,6 +9,7 @@ import {
   roomCapacityLabel,
   roomVisualFromName,
 } from "@/lib/ui/associate-theme";
+import { PinchZoomImage } from "@/components/ui/pinch-zoom-image";
 
 type RoomPickerGridProps = {
   rooms: Room[];
@@ -101,22 +102,22 @@ export function RoomPickerGrid({
           role="dialog"
           aria-modal="true"
           aria-label={`Foto di ${openPhoto.roomName}`}
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-3 sm:p-6"
+          className="fixed inset-0 z-[100] flex min-h-0 min-w-0 max-h-[100dvh] max-w-full flex-col bg-black/92 p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-4"
           onClick={() => setOpenPhoto(null)}
         >
           <button
             type="button"
             onClick={() => setOpenPhoto(null)}
-            className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] rounded-full bg-white/15 px-3 py-1.5 text-sm font-medium text-white backdrop-blur hover:bg-white/25"
+            className="absolute right-2 top-[max(0.5rem,env(safe-area-inset-top))] z-10 min-h-[44px] rounded-full bg-white/15 px-4 py-2 text-sm font-medium text-white backdrop-blur touch-manipulation hover:bg-white/25"
             aria-label="Chiudi foto"
           >
             Chiudi
           </button>
-          <img
+          <PinchZoomImage
+            key={openPhoto.src}
             src={openPhoto.src}
             alt={openPhoto.roomName}
-            className="max-h-full max-w-full rounded-lg object-contain"
-            onClick={(event) => event.stopPropagation()}
+            className="h-full w-full"
           />
         </div>
       ) : null}

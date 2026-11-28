@@ -632,7 +632,7 @@ export function StaffUsersPanel({
                 </label>
               </div>
             ) : null}
-            <div className="mt-6 flex justify-end gap-3">
+            <div className="mt-6 flex min-w-0 max-w-full flex-wrap justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setDialog(null)}

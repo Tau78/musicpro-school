@@ -40,6 +40,8 @@ export interface LessonsOggiProps {
   arrears?: OggiLesson[];
   onOpenLesson?: (lessonId: string) => void;
   courseDetailBasePath?: string;
+  /** Link al calendario, sulla stessa riga della stampa. */
+  calendarHref?: string;
   actorMemberId?: string;
   isStaff?: boolean;
 }
@@ -87,6 +89,7 @@ export function LessonsOggi({
   arrears = [],
   onOpenLesson,
   courseDetailBasePath,
+  calendarHref,
   actorMemberId,
   isStaff = false,
 }: LessonsOggiProps) {
@@ -103,7 +106,17 @@ export function LessonsOggi({
 
   return (
     <div className="space-y-6">
-      <div className="flex min-w-0 max-w-full justify-end">
+      <div className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-2">
+        {calendarHref ? (
+          <Link
+            href={calendarHref}
+            className="text-sm font-medium text-[var(--brand)]"
+          >
+            Calendario
+          </Link>
+        ) : (
+          <span />
+        )}
         <LessonsPrintButton label="Stampa registro del giorno" />
       </div>
       {todayRows.length === 0 ? (

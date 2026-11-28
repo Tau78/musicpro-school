@@ -40,7 +40,7 @@ export default async function LezioniFatturePage() {
         </li>
         <li>
           <Link
-            href="/dashboard/impostazioni"
+            href="/admin/rimborsi"
             className="block px-4 py-3 hover:bg-neutral-50"
           >
             <span className="block text-sm font-medium text-neutral-900">

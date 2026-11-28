@@ -68,6 +68,33 @@ textarea {
   flex-shrink: 0;
 }
 
+/* WKWebView: data/ora hanno una larghezza minima e escono dal popup. */
+[role="dialog"] input[type="date"],
+[role="dialog"] input[type="time"],
+[role="dialog"] input[type="datetime-local"],
+[role="dialog"] input[type="month"],
+[role="dialog"] input[type="week"] {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+[role="dialog"] input[type="date"]::-webkit-datetime-edit,
+[role="dialog"] input[type="time"]::-webkit-datetime-edit,
+[role="dialog"] input[type="datetime-local"]::-webkit-datetime-edit,
+[role="dialog"] input[type="month"]::-webkit-datetime-edit,
+[role="dialog"] input[type="week"]::-webkit-datetime-edit,
+[role="dialog"] input[type="date"]::-webkit-date-and-time-value,
+[role="dialog"] input[type="time"]::-webkit-date-and-time-value,
+[role="dialog"] input[type="datetime-local"]::-webkit-date-and-time-value {
+  display: inline-block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
 .font-display {
   font-family: ui-serif, Georgia, "Times New Roman", serif;
 }

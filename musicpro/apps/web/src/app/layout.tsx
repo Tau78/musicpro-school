@@ -4,6 +4,7 @@ import Script from "next/script";
 import { APP_NAME } from "@musicpro/shared";
 
 import { PasswordChangePrompt } from "@/components/auth/password-change-prompt";
+import { EdgeHistorySwipe } from "@/components/navigation/edge-history-swipe";
 import { StyleLoadGuard } from "@/components/style-load-guard";
 import { UsageLogProvider } from "@/components/usage/usage-log-provider";
 
@@ -178,6 +179,7 @@ export default function RootLayout({
         <StyleLoadGuard />
         <PasswordChangePrompt />
         <UsageLogProvider />
+        <EdgeHistorySwipe />
         {children}
       </body>
     </html>

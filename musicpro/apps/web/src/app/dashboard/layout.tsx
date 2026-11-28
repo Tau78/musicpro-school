@@ -3,7 +3,7 @@ import { cache } from "react";
 import { getCurrentMemberWithRoles } from "@musicpro/database";
 
 import { AdminShell } from "@/components/admin/admin-shell";
-import { getAdminShellNavConfig } from "@/lib/admin/shell-config";
+import { getAdminShellNavConfig, isTeacherOnlyNav } from "@/lib/admin/shell-config";
 import { uiSwitchOptions } from "@/lib/admin/ui-view";
 import { getUiContext } from "@/lib/admin/ui-view.server";
 import { createClient } from "@/lib/supabase/server";
@@ -60,6 +60,7 @@ export default async function DashboardLayout({
       userRoles={shell.userRoles}
       uiSwitch={shell.uiSwitch}
       settingsLabel={shell.settingsLabel}
+      teacherTabs={isTeacherOnlyNav(shell.nav)}
     >
       {children}
     </AdminShell>

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 
@@ -8,7 +7,8 @@ import { APP_NAME, MemberRole } from "@musicpro/shared";
 import { HeaderSettingsActions } from "@/components/dashboard/header-settings-actions";
 import { UiRoleSwitchSlot } from "@/components/dashboard/ui-role-switch-slot";
 import { LessonsSandboxBanner } from "@/components/lezioni/lessons-sandbox-banner";
-import { LezioniSubNav } from "@/components/lezioni/lezioni-sub-nav";
+import { TeacherTabBar } from "@/components/lezioni/teacher-tab-bar";
+import { BlurActiveOnNavigate } from "@/components/navigation/blur-active-on-navigate";
 import { isLessonsModuleEnabled } from "@/lib/lessons-module";
 import { canManageMembers } from "@/lib/admin/roles";
 import { landingPath } from "@/lib/admin/ui-view";
@@ -49,10 +49,11 @@ export default async function LezioniLayout({
   }
 
   return (
-    <div className="min-h-screen min-w-0 max-w-full overflow-x-clip bg-[var(--background)]">
+    <div className="min-h-screen min-w-0 max-w-full overflow-x-clip bg-[var(--background)] pb-[calc(4.25rem+max(0.625rem,env(safe-area-inset-bottom,0.625rem)))] md:pb-0">
+      <BlurActiveOnNavigate />
       <header className="bg-[var(--brand)] text-white">
-        <div className="mx-auto flex w-full min-w-0 max-w-6xl items-center justify-between gap-2 px-4 py-4 sm:px-6">
-          <div className="min-w-0 flex-1">
+        <div className="mx-auto flex w-full min-w-0 max-w-6xl items-center gap-2 px-4 py-4 sm:gap-3 sm:px-6">
+          <div className="min-w-0 flex-1 md:max-w-[26rem] md:flex-none">
             <p className="text-xs font-medium uppercase tracking-wide text-[var(--brand-accent)]">
               {APP_NAME}
             </p>
@@ -61,13 +62,8 @@ export default async function LezioniLayout({
               <UiRoleSwitchSlot tone="onBrand" />
             </Suspense>
           </div>
-          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-            <Link
-              href="/dashboard"
-              className="text-sm text-white/80 hover:text-white"
-            >
-              Dashboard
-            </Link>
+          <TeacherTabBar placement="inline" />
+          <div className="shrink-0">
             <HeaderSettingsActions variant="onBrand" />
           </div>
         </div>
@@ -76,7 +72,6 @@ export default async function LezioniLayout({
       <main className="mx-auto min-w-0 max-w-6xl px-4 py-4 sm:px-6">
         <div className="space-y-5 sm:space-y-6">
           <LessonsSandboxBanner />
-          <LezioniSubNav />
           <div className="min-w-0">{children}</div>
         </div>
       </main>

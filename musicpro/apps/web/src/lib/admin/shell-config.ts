@@ -39,6 +39,18 @@ export type AdminShellNavConfig = {
   settingsHref: string;
 };
 
+/** Docente: in barra ci sono solo Casa e Rimborsi. Quelle voci diventano le 5 tab. */
+export function isTeacherOnlyNav(nav: AdminShellNavConfig): boolean {
+  return (
+    nav.showRimborsi &&
+    !nav.showRubrica &&
+    !nav.showLezioni &&
+    !nav.showPrenotazioni &&
+    !nav.showDocumenti &&
+    !nav.showSchoolMarket
+  );
+}
+
 export async function getAdminShellNavConfig(
   roles: MemberRoleValue[],
 ): Promise<AdminShellNavConfig | null> {

@@ -18,6 +18,10 @@ import {
   type AttendanceToastLesson,
 } from "@/components/lezioni/attendance-toast-stack";
 import { TeacherAbsenceOpenButton } from "@/components/lezioni/teacher-absent-actions";
+import {
+  CollapsibleHomeSection,
+  UpcomingLessonsSection,
+} from "@/components/lezioni/teacher-home-blocks";
 import { courseSlotLabel } from "@/components/lezioni/course-labels";
 import { formatLessonWhen } from "@/lib/ui/associate-theme";
 import { createClient } from "@/lib/supabase/server";
@@ -102,12 +106,6 @@ export function TeacherHome({
           Ciao, {firstName}
         </h1>
         <p className="mt-1 text-sm text-neutral-600">La tua giornata in scuola</p>
-        <div className="mt-2 flex min-w-0 max-w-full flex-wrap items-center gap-2">
-          <TeacherAbsenceOpenButton
-            actorMemberId={actorMemberId}
-            isStaff={false}
-          />
-        </div>
       </div>
 
       {showAttendanceToasts ? (
@@ -132,6 +130,24 @@ export function TeacherHome({
           ))}
         </HomeSection>
       )}
+
+      <UpcomingLessonsSection
+        actorMemberId={actorMemberId}
+        lessons={data.upcoming.map((lesson) => ({
+          id: lesson.id,
+          title: lessonLabel(lesson),
+          meta: lessonMeta(lesson),
+          href: `/lezioni/corsi/${lesson.courseId}`,
+          canCancel: !lesson.hasAttendance && !lesson.id.startsWith("hold:"),
+        }))}
+      />
+
+      <div>
+        <TeacherAbsenceOpenButton
+          actorMemberId={actorMemberId}
+          isStaff={false}
+        />
+      </div>
 
       <HomeSection
         title="Da piazzare"
@@ -158,38 +174,7 @@ export function TeacherHome({
         })}
       </HomeSection>
 
-      <HomeSection
-        title="Prossime lezioni"
-        href="/lezioni/calendario"
-        count={data.upcoming.length}
-        empty="Nessuna lezione nei prossimi 14 giorni."
-      >
-        {data.upcoming.slice(0, PREVIEW).map((lesson) => (
-          <HomeRow
-            key={lesson.id}
-            href={`/lezioni/corsi/${lesson.courseId}`}
-            title={lessonLabel(lesson)}
-            meta={lessonMeta(lesson)}
-          />
-        ))}
-      </HomeSection>
-
-      {data.enrollmentIntentCount > 0 ? (
-        <HomeSection
-          title="Richieste iscrizione"
-          href="/lezioni/richieste"
-          count={data.enrollmentIntentCount}
-          empty=""
-        >
-          <HomeRow
-            href="/lezioni/richieste"
-            title="Allievi in attesa di corso"
-            meta="Solo consultazione — pagamenti in segreteria"
-          />
-        </HomeSection>
-      ) : null}
-
-      <HomeSection
+      <CollapsibleHomeSection
         title="Corsi attivi"
         href="/lezioni/corsi"
         count={data.courses.length}
@@ -214,9 +199,24 @@ export function TeacherHome({
             }
           />
         ) : null}
-      </HomeSection>
+      </CollapsibleHomeSection>
 
-      <HomeSection
+      {data.enrollmentIntentCount > 0 ? (
+        <HomeSection
+          title="Richieste iscrizione"
+          href="/lezioni/richieste"
+          count={data.enrollmentIntentCount}
+          empty=""
+        >
+          <HomeRow
+            href="/lezioni/richieste"
+            title="Allievi in attesa di corso"
+            meta="Solo consultazione — pagamenti in segreteria"
+          />
+        </HomeSection>
+      ) : null}
+
+      <CollapsibleHomeSection
         title="Fatture e rimborsi"
         href="/lezioni/fatture"
         empty="Apri per notule e note spese."
@@ -227,11 +227,11 @@ export function TeacherHome({
           meta="Ore, compenso e firma"
         />
         <HomeRow
-          href="/dashboard/impostazioni"
+          href="/admin/rimborsi"
           title="Note spese"
           meta="Rimborsi già presenti in scheda"
         />
-      </HomeSection>
+      </CollapsibleHomeSection>
     </div>
   );
 }

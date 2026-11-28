@@ -1105,9 +1105,11 @@ function PrenotazioniPageInner() {
 
         {rooms.length > 0 && currentStepKey === "slot" && (
           <section className="glass-card mt-3 space-y-3 p-4 sm:mt-4 sm:space-y-4 sm:p-5">
-            <div className="flex flex-wrap items-end gap-2">
-              <label htmlFor="date" className="min-w-0 flex-1">
-                <span className="sr-only">Data</span>
+            <div className="min-w-0 max-w-full space-y-1.5">
+              <label htmlFor="date" className="block min-w-0 max-w-full">
+                <span className="mb-1 block text-xs font-medium text-neutral-600">
+                  Data
+                </span>
                 <input
                   id="date"
                   type="date"
@@ -1117,10 +1119,10 @@ function PrenotazioniPageInner() {
                     setSelectedDate(e.target.value);
                     setSelectedSlot(null);
                   }}
-                  className="w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-sm"
+                  className="block w-full min-w-0 max-w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-2 text-sm touch-manipulation"
                 />
               </label>
-              <p className="pb-1.5 text-xs capitalize text-neutral-500 sm:text-sm">
+              <p className="min-w-0 text-xs capitalize leading-snug text-neutral-500 sm:text-sm">
                 {formatDateItalian(selectedDate)}
               </p>
             </div>

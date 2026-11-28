@@ -3,6 +3,7 @@ import Link from "next/link";
 import { APP_NAME, type MemberRoleValue } from "@musicpro/shared";
 
 import { AdminNav } from "@/components/admin/admin-nav";
+import { TeacherTabBar } from "@/components/lezioni/teacher-tab-bar";
 import { HeaderSettingsActions } from "@/components/dashboard/header-settings-actions";
 import { HeaderIdentity } from "@/components/dashboard/header-user-chip";
 import { BlurActiveOnNavigate } from "@/components/navigation/blur-active-on-navigate";
@@ -17,6 +18,7 @@ export function AdminShell({
   userRoles,
   uiSwitch = null,
   settingsLabel = "Impostazioni scuola",
+  teacherTabs = false,
 }: {
   nav: AdminShellNavConfig;
   title?: string;
@@ -28,6 +30,8 @@ export function AdminShell({
     options: UiSwitchOption[];
   } | null;
   settingsLabel?: string;
+  /** Casa, Giorno, Corsi, Soldi, Scuola al posto della nav admin. */
+  teacherTabs?: boolean;
 }) {
   return (
     <div className="min-h-screen min-w-0 max-w-full overflow-x-clip bg-[var(--background)] pb-[calc(4.25rem+max(0.625rem,env(safe-area-inset-bottom,0.625rem)))] md:pb-0">
@@ -42,7 +46,11 @@ export function AdminShell({
               uiSwitch={uiSwitch}
             />
           </div>
-          <AdminNav {...nav} placement="inline" />
+          {teacherTabs ? (
+            <TeacherTabBar placement="inline" />
+          ) : (
+            <AdminNav {...nav} placement="inline" />
+          )}
           <div className="shrink-0">
             <HeaderSettingsActions
               variant="onBrand"
