@@ -189,10 +189,7 @@ export function BookingModifyPanel({
         <ul className="mt-2 flex flex-wrap gap-1.5">
           {bookableSlots.map((slot) => {
             const selected = selectedSlot?.startAt === slot.startAt;
-            const hasLastMinuteHint =
-              slot.lastMinute?.phase === 1 ||
-              (slot.lastMinute?.phase === 2 &&
-                slot.lastMinute.finalPriceEur != null);
+            const lmPrice = slot.lastMinute?.finalPriceEur;
             return (
               <li key={slot.startAt}>
                 <button
@@ -204,44 +201,42 @@ export function BookingModifyPanel({
                       : "border-neutral-200 bg-white text-neutral-700 hover:border-[var(--brand)]"
                   }`}
                 >
-                  <span className="font-medium">{slot.label}</span>
-                  {hasLastMinuteHint ? (
+                  <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                    <span className="font-medium">{slot.label}</span>
+                    {slot.lastMinute ? (
+                      <span
+                        className={`inline-flex rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                          selected
+                            ? "bg-white/20 text-white"
+                            : "bg-rose-100 text-rose-800"
+                        }`}
+                      >
+                        LAST MINUTE!
+                      </span>
+                    ) : null}
+                  </span>
+                  {lmPrice != null ? (
                     <span
                       className={`mt-0.5 block ${selected ? "text-white/90" : ""}`}
                     >
-                      {slot.lastMinute?.phase === 1 ? (
-                        <span
-                          className={`inline-flex rounded-full px-2 py-0.5 font-medium ${
-                            selected
-                              ? "bg-white/20 text-white"
-                              : "bg-rose-100 text-rose-900"
-                          }`}
-                        >
-                          Last minute
-                        </span>
-                      ) : slot.lastMinute?.phase === 2 &&
-                        slot.lastMinute.finalPriceEur != null ? (
-                        <span className="mt-0.5 block">
-                          <span
-                            className={
-                              selected
-                                ? "text-white/70 line-through"
-                                : "text-neutral-400 line-through"
-                            }
-                          >
-                            {slot.priceEur != null
-                              ? formatEuro(slot.priceEur)
-                              : null}
-                          </span>
-                          <span
-                            className={`ml-1 font-semibold ${
-                              selected ? "text-white" : "text-rose-700"
-                            }`}
-                          >
-                            {formatEuro(slot.lastMinute.finalPriceEur)}
-                          </span>
-                        </span>
-                      ) : null}
+                      <span
+                        className={
+                          selected
+                            ? "text-white/70 line-through"
+                            : "text-neutral-400 line-through"
+                        }
+                      >
+                        {slot.priceEur != null
+                          ? formatEuro(slot.priceEur)
+                          : null}
+                      </span>
+                      <span
+                        className={`ml-1 font-semibold ${
+                          selected ? "text-white" : "text-rose-700"
+                        }`}
+                      >
+                        {formatEuro(lmPrice)}
+                      </span>
                     </span>
                   ) : null}
                 </button>

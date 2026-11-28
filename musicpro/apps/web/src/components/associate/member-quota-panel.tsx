@@ -17,6 +17,7 @@ type MemberQuotaPanelProps = Pick<
   quotas: MemberAnnualQuota[];
   quotaSettings: AnnualQuotaSetting[];
   enrolledAt?: string | null;
+  embedded?: boolean;
 };
 
 export function MemberQuotaPanel({
@@ -28,33 +29,36 @@ export function MemberQuotaPanel({
   quotas,
   quotaSettings,
   enrolledAt,
+  embedded = false,
 }: MemberQuotaPanelProps) {
   const amountLabel =
     quotaAmountEur != null ? formatQuotaEuro(quotaAmountEur) : "—";
 
-  return (
-    <section className="glass-card p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-medium text-[var(--brand)]">
-            Quota associativa
-          </h2>
-          <p className="mt-1 text-sm text-neutral-600">
-            Storico versamenti e pagamento dell&apos;anno in corso.
-          </p>
+  const body = (
+    <>
+      {!embedded ? (
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-medium text-[var(--brand)]">
+              Quota associativa
+            </h2>
+            <p className="mt-1 text-sm text-neutral-600">
+              Storico versamenti e pagamento dell&apos;anno in corso.
+            </p>
+          </div>
+          {quotaPaid ? (
+            <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-medium text-green-800">
+              {fiscalYear} in regola
+            </span>
+          ) : (
+            <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-900">
+              {fiscalYear} da versare
+            </span>
+          )}
         </div>
-        {quotaPaid ? (
-          <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-medium text-green-800">
-            {fiscalYear} in regola
-          </span>
-        ) : (
-          <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-900">
-            {fiscalYear} da versare
-          </span>
-        )}
-      </div>
+      ) : null}
 
-      <div className="mt-4">
+      <div className={embedded ? "" : "mt-4"}>
         <MemberQuotaSummary
           quotas={quotas}
           quotaSettings={quotaSettings}
@@ -92,6 +96,12 @@ export function MemberQuotaPanel({
           )}
         </div>
       ) : null}
-    </section>
+    </>
   );
+
+  if (embedded) {
+    return <div className="min-w-0 max-w-full space-y-3">{body}</div>;
+  }
+
+  return <section className="glass-card p-6">{body}</section>;
 }

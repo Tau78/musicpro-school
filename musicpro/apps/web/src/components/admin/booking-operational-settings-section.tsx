@@ -87,7 +87,7 @@ export function BookingOperationalSettingsSection({
   return (
     <CollapsibleSection
       title="Last minute & serata operativa"
-      description="Fascia serale e soglie operative per giorno (lun–dom)."
+      description="Fascia operativa e soglie per giorno (lun–ven tipicamente da 20:00; sab/dom da 16:00)."
     >
       {error ? (
         <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">

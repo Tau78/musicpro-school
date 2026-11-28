@@ -62,7 +62,7 @@ test("enrichAvailabilitySlots phase1 badge when eligible", () => {
   const enriched = enrichAvailabilitySlots(slots, campaigns, true, now);
   assert.equal(enriched[0].lastMinute?.phase, 1);
   assert.equal(enriched[0].lastMinute?.campaignId, "camp-1");
-  assert.equal(enriched[0].lastMinute?.finalPriceEur, undefined);
+  assert.equal(enriched[0].lastMinute?.finalPriceEur, 28);
 });
 
 test("enrichAvailabilitySlots phase2 adds finalPriceEur when eligible", () => {
