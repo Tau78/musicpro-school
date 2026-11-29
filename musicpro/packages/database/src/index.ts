@@ -692,6 +692,8 @@ export {
   listLessonFees,
   listMyEnrollmentWallets,
   listMyOpenLessonFees,
+  canViewMyLessonFees,
+  getMyLessonFeesAccess,
   maybeSendPackReminders,
   reconcilePackFeesForEnrollment,
   registerFamilyCollection,
@@ -709,6 +711,7 @@ export type {
   LessonPackPaymentMethod,
   MemberEnrollmentWallet,
   MemberLessonPaymentHistory,
+  MyLessonFeesAccess,
 } from "./lessons-wallet";
 export {
   confirmTeacherCashAdvance,

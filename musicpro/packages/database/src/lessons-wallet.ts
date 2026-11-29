@@ -9,6 +9,7 @@ import {
 
 import { getMemberRoles } from "./auth";
 import { todayInRome } from "./bookings";
+import { hasActiveCourseEnrollment } from "./lessons-calendar";
 import type { CourseMutationResult } from "./courses";
 import { emitFiscalReceiptForPayment } from "./lessons-receipts";
 import { getLessonSchoolSettings } from "./lessons-settings";
@@ -1806,6 +1807,37 @@ async function familyMemberIds(
     ids.add(row.id);
   }
   return [...ids];
+}
+
+export type MyLessonFeesAccess = {
+  canView: boolean;
+  openFees: LessonFeeRow[];
+};
+
+/**
+ * Accesso area rette + elenco rette aperte in un solo round-trip logico
+ * (enrollment in parallelo alla lista; niente doppia query sulla stessa pagina).
+ */
+export async function getMyLessonFeesAccess(
+  client: WalletClient,
+  memberId: string,
+): Promise<MyLessonFeesAccess> {
+  const id = memberId.trim();
+  if (!id) return { canView: false, openFees: [] };
+  const [enrolled, openFees] = await Promise.all([
+    hasActiveCourseEnrollment(client, id),
+    listMyOpenLessonFees(client, id),
+  ]);
+  return { canView: enrolled || openFees.length > 0, openFees };
+}
+
+/** Area rette / scadenze: allievo o tutore con corsi attivi, oppure rette aperte in famiglia. */
+export async function canViewMyLessonFees(
+  client: WalletClient,
+  memberId: string,
+): Promise<boolean> {
+  const { canView } = await getMyLessonFeesAccess(client, memberId);
+  return canView;
 }
 
 /** Rette aperte/parziali per l'associato e i minori della stessa famiglia (RLS own/ward). */

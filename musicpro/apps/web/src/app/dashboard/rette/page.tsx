@@ -3,9 +3,8 @@ import { redirect } from "next/navigation";
 
 import {
   getCurrentMemberWithRoles,
-  hasActiveCourseEnrollment,
+  getMyLessonFeesAccess,
   listMyEnrollmentWallets,
-  listMyOpenLessonFees,
 } from "@musicpro/database";
 
 import type { PrepaidPackRow } from "@/components/associate/my-lesson-fees-panel";
@@ -34,20 +33,20 @@ export default async function DashboardRettePage({ searchParams }: PageProps) {
   const ui = await redirectForUiView(member.roles, "/dashboard/rette");
 
   const lessonsEnabled = isLessonsModuleEnabled();
-  const isAllievo = lessonsEnabled
-    ? await hasActiveCourseEnrollment(supabase, member.id)
-    : false;
+  const feesAccess = lessonsEnabled
+    ? await getMyLessonFeesAccess(supabase, member.id)
+    : { canView: false, openFees: [] };
+  const canViewFees = feesAccess.canView;
 
   const params = await searchParams;
   const paymentComplete = params.pagato === "1";
 
-  let fees: Awaited<ReturnType<typeof listMyOpenLessonFees>> = [];
+  let fees = feesAccess.openFees;
   let prepaidPacks: PrepaidPackRow[] = [];
   let loadError: string | null = null;
 
-  if (lessonsEnabled && isAllievo) {
+  if (lessonsEnabled && canViewFees) {
     try {
-      fees = await listMyOpenLessonFees(supabase, member.id);
 
       const wallets = await listMyEnrollmentWallets(supabase);
       const courseIds = [...new Set(wallets.map((w) => w.courseId))];
@@ -143,10 +142,10 @@ export default async function DashboardRettePage({ searchParams }: PageProps) {
 
         {!lessonsEnabled ? <LessonsUnavailableNotice /> : null}
 
-        {lessonsEnabled && !isAllievo ? (
+        {lessonsEnabled && !canViewFees ? (
           <div className="glass-card px-5 py-6 text-sm text-neutral-700">
-            Questa sezione è per gli allievi con un corso attivo. Se pensi sia un
-            errore, contatta la segreteria.
+            Qui compaiono rette lezioni e quota per te o per i tutorati collegati.
+            Se pensi sia un errore, contatta la segreteria.
           </div>
         ) : null}
 
@@ -156,7 +155,7 @@ export default async function DashboardRettePage({ searchParams }: PageProps) {
           </div>
         ) : null}
 
-        {lessonsEnabled && isAllievo && !loadError ? (
+        {lessonsEnabled && canViewFees && !loadError ? (
           <MyLessonFeesPanel
             fees={fees}
             prepaidPacks={prepaidPacks}

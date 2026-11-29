@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import {
@@ -74,12 +75,14 @@ function PrepaidPackPayButton({ enrollmentId }: { enrollmentId: string }) {
   );
 }
 
-function LessonFeePayButton({
+export function LessonFeePayButton({
   fee,
   label = "Paga",
+  prominent = false,
 }: {
   fee: LessonFeeRow;
   label?: string;
+  prominent?: boolean;
 }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -145,7 +148,9 @@ function LessonFeePayButton({
         type="button"
         disabled={loading}
         onClick={() => void handlePay()}
-        className="btn-brand shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium text-white disabled:opacity-60"
+        className={`btn-brand shrink-0 rounded-lg font-medium text-white disabled:opacity-60 ${
+          prominent ? "w-full px-4 py-2.5 text-sm sm:w-auto" : "px-3 py-1.5 text-xs"
+        }`}
       >
         {loading ? "…" : label}
       </button>
@@ -225,30 +230,35 @@ export function MyLessonFeesPanel({
                 key={fee.id}
                 className="flex items-center gap-3 px-4 py-3 sm:px-5"
               >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-[var(--brand)]">
-                    {feeTitle(fee)}
-                    {showStudent && fee.studentLabel ? (
-                      <span className="font-normal text-neutral-600">
-                        {" "}
-                        · {fee.studentLabel}
+                <Link
+                  href={`/dashboard/rette/${fee.id}`}
+                  className="flex min-w-0 flex-1 items-center gap-3"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-[var(--brand)]">
+                      {feeTitle(fee)}
+                      {showStudent && fee.studentLabel ? (
+                        <span className="font-normal text-neutral-600">
+                          {" "}
+                          · {fee.studentLabel}
+                        </span>
+                      ) : null}
+                    </p>
+                    <p className="mt-0.5 text-xs text-neutral-600">
+                      Scadenza{" "}
+                      <span className={overdue ? "font-medium text-red-700" : ""}>
+                        {formatShortDate(fee.dueOn)}
+                        {overdue ? " · scaduta" : ""}
                       </span>
-                    ) : null}
+                      {fee.status === "parziale" ? (
+                        <span className="text-neutral-500"> · saldo residuo</span>
+                      ) : null}
+                    </p>
+                  </div>
+                  <p className="shrink-0 text-sm font-semibold tabular-nums text-neutral-900">
+                    {formatEuro(fee.remainingEur)}
                   </p>
-                  <p className="mt-0.5 text-xs text-neutral-600">
-                    Scadenza{" "}
-                    <span className={overdue ? "font-medium text-red-700" : ""}>
-                      {formatShortDate(fee.dueOn)}
-                      {overdue ? " · scaduta" : ""}
-                    </span>
-                    {fee.status === "parziale" ? (
-                      <span className="text-neutral-500"> · saldo residuo</span>
-                    ) : null}
-                  </p>
-                </div>
-                <p className="shrink-0 text-sm font-semibold tabular-nums text-neutral-900">
-                  {formatEuro(fee.remainingEur)}
-                </p>
+                </Link>
                 <LessonFeePayButton fee={fee} label="Paga" />
               </li>
             );
