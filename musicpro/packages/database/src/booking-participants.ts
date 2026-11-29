@@ -217,7 +217,7 @@ export async function requestBookingParticipantPaymentUrl(
       message?: string;
     };
 
-    if (resp.status === 404 || resp.status === 501) {
+    if (resp.status === 501) {
       return {
         success: false,
         message:

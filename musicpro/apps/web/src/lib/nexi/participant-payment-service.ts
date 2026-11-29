@@ -46,10 +46,7 @@ export async function createNexiParticipantPaymentSession(
 
   const importoCentesimi = Math.round(participant.priceEur * 100);
 
-  if (
-    participant.status === "pending_payment" &&
-    participant.booking.hostMemberId
-  ) {
+  if (participant.status === "pending_payment") {
     const { data: row } = await service
       .from("booking_participants")
       .select("payment_link_url, nexi_cod_trans")

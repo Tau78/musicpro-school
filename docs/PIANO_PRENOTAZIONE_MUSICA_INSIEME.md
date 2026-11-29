@@ -77,7 +77,7 @@ Quota associativa: resta su `booking_companion_invites` esistente; pagamento **s
 | **0** | Decisioni AskQuestion + questo piano | ☑ |
 | **1** | Migration `booking_kind` + `booking_participants` + RPC host a €0 | ☑ |
 | **2** | Wizard web (tipo sessione + gate docente + conferma senza pagamento) | ☑ |
-| **3** | Landing pagamento partecipante + hook Nexi | ◐ (UI + GET; POST Nexi stub) |
+| **3** | Landing pagamento partecipante + hook Nexi | ☑ (POST + `room_booking_participant` + notify) |
 | **4** | Admin calendario + quick booking | ◐ (selector; save bloccato finché integrazione completa) |
 | **5** | Smoke E2E + email copy |
 | **6** | Expo (dopo smoke web) | ☐ |

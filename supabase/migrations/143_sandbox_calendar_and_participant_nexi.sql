@@ -110,7 +110,7 @@ BEGIN
     UPDATE public.bookings
     SET
       status = 'confirmed'::public.booking_status,
-      payment_status = 'paid',
+      payment_status = 'not_required',
       updated_at = now()
     WHERE id = p_booking_id;
 

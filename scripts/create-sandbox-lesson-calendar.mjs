@@ -70,7 +70,7 @@ async function main() {
         scope: { type: "user", value: SHARE_WITH },
       },
     });
-    console.log(`OK conhiso con ${SHARE_WITH} (owner)`);
+    console.log(`OK condiviso con ${SHARE_WITH} (owner)`);
   } else {
     console.log(`OK già condiviso con ${SHARE_WITH}`);
   }
