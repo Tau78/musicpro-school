@@ -1,10 +1,13 @@
 import {
   type Database,
+  getLastMinuteOccupancyWindow,
   getOperationalWeekSchedule,
+  getRomeDayBoundsUtc,
   getRoomAvailability,
   hoursUntilSlotStart,
   isLastMinuteAnchorSlot,
   isLastMinuteDayEnabled,
+  isSlotInsideOccupancyWindow,
   isSlotOpenForLastMinute,
   LAST_MINUTE_PHASE2_HOURS,
 } from "@musicpro/database";
@@ -92,7 +95,9 @@ export async function syncLastMinuteForDay(
     return progress;
   }
 
-  progress.operationalActive = await isEveningOperationalForDay(service, dayRome);
+  const occupancy = await getLastMinuteOccupancyWindow(service, dayRome);
+  progress.operationalActive =
+    Boolean(occupancy) && (await isEveningOperationalForDay(service, dayRome));
 
   if (!progress.operationalActive && cancelIfNotOperational) {
     const { data: cancelledCount, error: cancelError } = await service.rpc(
@@ -110,7 +115,7 @@ export async function syncLastMinuteForDay(
     return progress;
   }
 
-  if (!progress.operationalActive) {
+  if (!progress.operationalActive || !occupancy) {
     progress.skipped = true;
     progress.reason = "evening_not_operational";
     if (runDigest) {
@@ -118,6 +123,8 @@ export async function syncLastMinuteForDay(
     }
     return progress;
   }
+
+  const occupancyWindow = occupancy;
 
   const { data: rooms, error: roomsError } = await service
     .from("rooms")
@@ -162,6 +169,9 @@ export async function syncLastMinuteForDay(
 
       const inBand = await slotInOperationalBand(service, slot.startAt, dayRome);
       if (!inBand) continue;
+      if (!isSlotInsideOccupancyWindow(slot.startAt, slot.endAt, occupancyWindow)) {
+        continue;
+      }
 
       if (
         !isLastMinuteAnchorSlot(
@@ -226,6 +236,42 @@ export async function syncLastMinuteForDay(
     }
 
     progress.phase1Created += 1;
+  }
+
+  const { startUtc, endUtc } = getRomeDayBoundsUtc(dayRome);
+  const { data: activeForDay, error: activeError } = await service
+    .from("last_minute_campaigns")
+    .select("id, start_at, end_at")
+    .in("phase", ["phase1", "phase2"])
+    .gte("start_at", startUtc)
+    .lt("start_at", endUtc);
+
+  if (activeError) {
+    if (isMissingLastMinuteSchema(activeError.message)) {
+      progress.skipped = true;
+      progress.reason = "migration_not_applied";
+      return progress;
+    }
+    throw new Error(activeError.message);
+  }
+
+  for (const row of activeForDay ?? []) {
+    if (
+      isSlotInsideOccupancyWindow(
+        row.start_at as string,
+        row.end_at as string,
+        occupancyWindow,
+      )
+    ) {
+      continue;
+    }
+    const { error: cancelError } = await service
+      .from("last_minute_campaigns")
+      .update({ phase: "cancelled" })
+      .eq("id", row.id)
+      .in("phase", ["phase1", "phase2"]);
+    if (cancelError) throw new Error(cancelError.message);
+    progress.campaignsCancelled = (progress.campaignsCancelled ?? 0) + 1;
   }
 
   const { data: phase1Rows, error: phase1ListError } = await service

@@ -1,6 +1,8 @@
 import {
   type Database,
+  getLastMinuteOccupancyWindow,
   getRoomAvailability,
+  isSlotInsideOccupancyWindow,
   isSlotOpenForLastMinute,
   sameInstant,
 } from "@musicpro/database";
@@ -285,7 +287,12 @@ export async function loadLastMinuteDigestDays(
   const bundles: DigestDayBundle[] = [];
 
   for (const [dayRome, daySlots] of byDay) {
-    const sorted = sortSlots(daySlots);
+    const occupancy = await getLastMinuteOccupancyWindow(service, dayRome);
+    if (!occupancy) continue;
+    const inWindow = daySlots.filter((slot) =>
+      isSlotInsideOccupancyWindow(slot.startAt, slot.endAt, occupancy),
+    );
+    const sorted = sortSlots(inWindow);
     if (sorted.length === 0) continue;
     const eveningOpen = await isEveningOperationalForDay(service, dayRome);
     if (!eveningOpen) continue;

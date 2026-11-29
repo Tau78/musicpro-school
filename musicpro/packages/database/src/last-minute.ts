@@ -9,11 +9,17 @@ import type { SettingsMutationResult } from "./settings";
 import { upsertAppSetting } from "./settings";
 import type { Database } from "./types/database";
 
-export {
+import {
   isLastMinuteDayEnabled,
   isSlotOpenForLastMinute,
   sameInstant,
 } from "./last-minute-slot";
+
+export {
+  isLastMinuteDayEnabled,
+  isSlotOpenForLastMinute,
+  sameInstant,
+};
 
 export const OPERATIONAL_WEEK_SCHEDULE_KEY = "booking_operational_week_schedule";
 
@@ -314,6 +320,119 @@ function hhmmToMinutes(hhmm: string): number {
   if (hhmm === "24:00") return 24 * 60;
   const [h, m] = hhmm.split(":").map(Number);
   return h * 60 + m;
+}
+
+export function romeCalendarDay(iso: string): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Rome",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(iso));
+}
+
+export type LastMinuteOccupancyWindow = {
+  startAt: string;
+  endAt: string;
+};
+
+function localEndMinutesOnDay(endAtIso: string, dayRome: string): number {
+  const endDay = romeCalendarDay(endAtIso);
+  if (endDay > dayRome) return 24 * 60;
+  if (endDay < dayRome) return 0;
+  return getRomeMinutesFromMidnight(endAtIso);
+}
+
+/**
+ * Finestra reale coperta da prenotazioni confirmed che toccano la fascia operativa.
+ * Le promo LM devono stare DENTRO questa finestra (non aprire 22–24 se in sede c’è solo 16–20).
+ */
+export function computeOccupancyWindow(
+  dayRome: string,
+  schedule: OperationalWeekSchedule,
+  bookings: Array<{ startAt: string; endAt: string }>,
+): LastMinuteOccupancyWindow | null {
+  if (!isLastMinuteDayEnabled(schedule, dayRome)) return null;
+  const { startUtc } = getRomeDayBoundsUtc(dayRome);
+  const dayKey = romeWeekdayKeyForInstant(`${dayRome}T12:00:00.000Z`);
+  const day = schedule[dayKey];
+  const bandStart = hhmmToMinutes(day.bandStart);
+  const bandEnd = hhmmToMinutes(day.bandEnd);
+
+  let startAt: string | null = null;
+  let endAt: string | null = null;
+  let startMs = Number.POSITIVE_INFINITY;
+  let endMs = 0;
+
+  for (const booking of bookings) {
+    const bStart = Date.parse(booking.startAt);
+    const bEnd = Date.parse(booking.endAt);
+    if (!Number.isFinite(bStart) || !Number.isFinite(bEnd) || bEnd <= bStart) {
+      continue;
+    }
+    if (romeCalendarDay(booking.startAt) !== dayRome && romeCalendarDay(booking.endAt) !== dayRome) {
+      const dayStart = Date.parse(startUtc);
+      const dayEnd = dayStart + 24 * 60 * 60 * 1000;
+      if (bEnd <= dayStart || bStart >= dayEnd) continue;
+    }
+    const startMin = getRomeMinutesFromMidnight(booking.startAt);
+    const endMin = localEndMinutesOnDay(booking.endAt, dayRome);
+    if (!(startMin < bandEnd && endMin > bandStart)) continue;
+    if (bStart < startMs) {
+      startMs = bStart;
+      startAt = booking.startAt;
+    }
+    if (bEnd > endMs) {
+      endMs = bEnd;
+      endAt = booking.endAt;
+    }
+  }
+
+  if (!startAt || !endAt) return null;
+  return { startAt, endAt };
+}
+
+export function isSlotInsideOccupancyWindow(
+  startAtIso: string,
+  endAtIso: string,
+  window: LastMinuteOccupancyWindow,
+): boolean {
+  const start = Date.parse(startAtIso);
+  const end = Date.parse(endAtIso);
+  const from = Date.parse(window.startAt);
+  const to = Date.parse(window.endAt);
+  if (![start, end, from, to].every(Number.isFinite)) return false;
+  return start >= from && end <= to;
+}
+
+export async function getLastMinuteOccupancyWindow(
+  client: LastMinuteClient,
+  dayRome: string,
+): Promise<LastMinuteOccupancyWindow | null> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dayRome)) return null;
+  const schedule = await getOperationalWeekSchedule(client);
+  if (!isLastMinuteDayEnabled(schedule, dayRome)) return null;
+
+  const { startUtc, endUtc } = getRomeDayBoundsUtc(dayRome);
+  const { data, error } = await client
+    .from("bookings")
+    .select("start_at, end_at")
+    .eq("status", "confirmed")
+    .lt("start_at", endUtc)
+    .gt("end_at", startUtc);
+
+  if (error) {
+    throw new Error(`Impossibile caricare occupazione LM: ${error.message}`);
+  }
+
+  return computeOccupancyWindow(
+    dayRome,
+    schedule,
+    (data ?? []).map((row) => ({
+      startAt: row.start_at as string,
+      endAt: row.end_at as string,
+    })),
+  );
 }
 
 const ROME_WEEKDAY_TO_KEY: Record<string, WeekdayKey> = {

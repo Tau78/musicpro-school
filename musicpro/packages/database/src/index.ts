@@ -297,6 +297,9 @@ export {
   computeLastMinuteTotalPriceEur,
   isLastMinuteAnchorStart,
   isLastMinuteAnchorSlot,
+  computeOccupancyWindow,
+  getLastMinuteOccupancyWindow,
+  isSlotInsideOccupancyWindow,
   isLastMinuteDayEnabled,
   isSlotOpenForLastMinute,
   sameInstant,
@@ -317,6 +320,7 @@ export type {
   LastMinuteSlotOffer,
   AvailabilitySlotWithLastMinute,
   EnrichLastMinuteOptions,
+  LastMinuteOccupancyWindow,
 } from "./last-minute";
 export {
   createMember,
