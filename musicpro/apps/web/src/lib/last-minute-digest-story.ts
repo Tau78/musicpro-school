@@ -115,11 +115,13 @@ export function formatDigestDateLabel(dayRome: string): string {
   return `${weekday} ${d} ${month}`.toLocaleUpperCase("it-IT");
 }
 
+export const LAST_MINUTE_STORY_LAYOUT = "fumoso1";
+
 export function digestSlotsFingerprint(slots: DigestSlotRow[]): string {
   const lines = slots
     .map((s) => `${s.roomName}|${s.startAt}|${s.endAt}|${s.phase}`)
     .sort();
-  const payload = lines.join("\n");
+  const payload = `${LAST_MINUTE_STORY_LAYOUT}\n${lines.join("\n")}`;
   return createHash("sha256").update(payload).digest("hex").slice(0, 20);
 }
 

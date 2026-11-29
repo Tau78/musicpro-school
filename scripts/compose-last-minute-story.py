@@ -149,19 +149,27 @@ def make_background(bg_path: Path | None, accent: tuple[int, int, int]) -> Image
 
 
 def logo_for_dark_bg(logo: Image.Image) -> Image.Image:
-    """Near-black ink (es. «ASSOCIAZIONE») → bianco; rosso/bianco restano."""
-    out = logo.copy()
+    """PNG con alpha: pulisce frange; solo «ASSOCIAZIONE» (fascia bassa) nero→bianco.
+
+    Non toccare la fascia alta: il play button nel C è un disco nero che deve restare.
+    """
+    out = logo.convert("RGBA")
     pixels = out.load()
     width, height = out.size
+    ink_from_y = int(height * 0.58)
     for y in range(height):
         for x in range(width):
             r, g, b, a = pixels[x, y]
-            if a < 16:
+            # Rumore / alone quasi trasparente → vero vuoto (niente «piastra»).
+            if a < 12:
+                pixels[x, y] = (0, 0, 0, 0)
+                continue
+            if y < ink_from_y:
                 continue
             lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
             chroma = max(r, g, b) - min(r, g, b)
-            # Solo inchiostro neutro (ASSOCIAZIONE), non il rosso MUSIC.
-            if lum < 90 and chroma < 40:
+            # Inchiostro neutro ASSOCIAZIONE + lineette.
+            if chroma < 45 and lum < 160:
                 pixels[x, y] = (255, 255, 255, a)
     return out
 
@@ -170,6 +178,11 @@ def fit_logo(max_width: int = LOGO_MAX_W) -> Image.Image:
     if not LOGO_PATH.is_file():
         die(f"error: logo mancante: {LOGO_PATH}")
     logo = Image.open(LOGO_PATH).convert("RGBA")
+    # Ritaglia padding trasparente così il baricentro visuale è centrabile.
+    alpha = logo.getchannel("A")
+    bbox = alpha.getbbox()
+    if bbox:
+        logo = logo.crop(bbox)
     lw, lh = logo.size
     if lw < 1 or lh < 1:
         die("error: logo illeggibile")
@@ -809,6 +822,143 @@ def compose_digest(args: argparse.Namespace) -> Image.Image:
     return canvas
 
 
+def compose_fumoso(args: argparse.Namespace) -> Image.Image:
+    """Storia scarcity: LAST/MINUTE + payoff in alto; calce = slot / app / link / logo."""
+    require_fonts()
+    free = int(getattr(args, "slots_liberi", 3) or 3)
+    if free < 0:
+        die("error: --slots-liberi non può essere negativo")
+
+    bg_path = Path(args.bg).expanduser() if args.bg else DIGEST_BG
+    if bg_path.is_file():
+        canvas = cover_crop(Image.open(bg_path), W, H)
+        overlay = Image.new("RGBA", (W, H), (0, 0, 0, BG_OVERLAY_ALPHA))
+        canvas = Image.alpha_composite(canvas, overlay)
+        canvas = _left_scrim(canvas)
+    else:
+        canvas = vertical_gradient(NAVY_DARK, NAVY).convert("RGBA")
+        canvas = add_accent_glow(canvas, ALERT, center=(200, 420), radius=520, alpha=70)
+
+    draw = ImageDraw.Draw(canvas)
+    x0 = SAFE_X
+    y = SAFE_Y - 8
+    max_w = SAFE_W
+    title_path = FONT_BEBAS if FONT_BEBAS.is_file() else FONT_EXTRABOLD
+
+    # --- Alto: LAST MINUTE + payoff + CTA ---
+    line1, line2 = "LAST", "MINUTE"
+    f1 = _fit_line_width(title_path, line1, max_w + 40, 250)
+    draw.text((x0 - 4, y), line1, font=f1, fill=ALERT, anchor="lt", stroke_width=2, stroke_fill=BLACK)
+    _w, h1 = text_size(draw, line1, f1)
+    y += h1 - 18
+    f2 = _fit_line_width(title_path, line2, max_w + 40, 250)
+    draw.text((x0 - 4, y), line2, font=f2, fill=WHITE, anchor="lt", stroke_width=2, stroke_fill=BLACK)
+    _w, h2 = text_size(draw, line2, f2)
+    y += h2 + 12
+    draw.rectangle((x0, y, x0 + 160, y + 6), fill=ALERT)
+    y += 32
+
+    headline = (getattr(args, "headline", None) or "C'è una offerta last minute per STASERA!").strip()
+    head_font = _fit_line_width(FONT_EXTRABOLD, headline, max_w, 52, min_size=34)
+    for line in wrap_text(headline, head_font, max_w, max_lines=3):
+        draw_shadow_text(draw, (x0, y), line, head_font, WHITE, anchor="lt", stroke_width=2)
+        _tw, th = text_size(draw, line, head_font)
+        y += th + 10
+    y += 22
+
+    cta_text = (args.cta or "Corri a prendertela!").strip()
+    cta_font = fit_font(FONT_BOLD, cta_text, 36, max_w - 40, min_size=24)
+    tw, th = text_size(draw, cta_text, cta_font)
+    pad_x, pad_y = 40, 20
+    pill_w = tw + pad_x * 2
+    pill_h = th + pad_y * 2
+    draw.rounded_rectangle((x0, y, x0 + pill_w, y + pill_h), radius=pill_h // 2, fill=NAVY)
+    draw.text(
+        (x0 + pad_x + tw / 2, y + pill_h / 2),
+        cta_text,
+        font=cta_font,
+        fill=WHITE,
+        anchor="mm",
+    )
+    hero_bottom = y + pill_h
+
+    # --- Calce (dal basso): logo → link → IN APP → slot liberi ---
+    scarcity = (
+        getattr(args, "scarcity_line", None) or f"Slot ancora liberi: {free}"
+    ).strip()
+    site = (getattr(args, "site", None) or "school.musicproeventi.it/prenotazioni").strip()
+    app_line = "IN APP MUSICPRO SCHOOL"
+
+    logo = fit_logo(max_width=420)
+    lw, lh = logo.size
+    sec_font = load_font(FONT_BOLD, 28)
+    app_font = load_font(FONT_EXTRABOLD, 22)
+    site_font = load_font(FONT_BOLD, 22)
+    _sw, scarcity_h = text_size(draw, scarcity, sec_font)
+    _aw, app_h = text_size(draw, app_line, app_font)
+    app_pad_x, app_pad_y = 18, 10
+    app_pill_h = app_h + app_pad_y * 2
+    _lw, site_h = text_size(draw, site, site_font)
+
+    gap = 14
+    # Calce centrato: logo in basso (sopra chrome IG), stack sopra.
+    logo_y = SAFE_BOTTOM - lh - 4
+    site_y = logo_y - gap - site_h
+    app_y = site_y - gap - app_pill_h
+    scarcity_y = app_y - gap - scarcity_h
+
+    if scarcity_y < hero_bottom + 40:
+        die(
+            f"error: calce fumoso collide con hero (scarcity_y={scarcity_y}, "
+            f"hero_bottom={hero_bottom}). Riduci logo o copy."
+        )
+
+    scarcity_w, _ = text_size(draw, scarcity, sec_font)
+    draw_shadow_text(
+        draw,
+        ((W - scarcity_w) / 2, scarcity_y),
+        scarcity,
+        sec_font,
+        WHITE,
+        anchor="lt",
+        stroke_width=1,
+    )
+
+    app_tw, _ = text_size(draw, app_line, app_font)
+    app_pill_w = app_tw + app_pad_x * 2
+    app_x = (W - app_pill_w) // 2
+    app_pill = (
+        app_x,
+        app_y,
+        app_x + app_pill_w,
+        app_y + app_pill_h,
+    )
+    draw.rounded_rectangle(app_pill, radius=22, fill=ALERT)
+    draw.text(
+        (app_x + app_pad_x + app_tw / 2, app_y + app_pill_h / 2),
+        app_line,
+        font=app_font,
+        fill=WHITE,
+        anchor="mm",
+    )
+
+    site_w, _ = text_size(draw, site, site_font)
+    draw_shadow_text(
+        draw,
+        ((W - site_w) / 2, site_y),
+        site,
+        site_font,
+        WHITE,
+        anchor="lt",
+        stroke_width=1,
+    )
+
+    logo_x = (W - lw) // 2
+    canvas.alpha_composite(logo, (logo_x, int(logo_y)))
+
+    return canvas
+
+
 def save_rgb(canvas: Image.Image, dest: Path) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     rgb = canvas.convert("RGB")
@@ -877,6 +1027,23 @@ def build_parser() -> argparse.ArgumentParser:
         help="Una storia: LAST MINUTE + copy + elenco slot. Niente logo.",
     )
     parser.add_argument(
+        "--fumoso",
+        "--scarcity",
+        action="store_true",
+        dest="fumoso",
+        help="Storia scarcity: copy vaga, niente griglia sale/orari/prezzi.",
+    )
+    parser.add_argument(
+        "--slots-liberi",
+        type=int,
+        default=3,
+        help="Con --fumoso: numero slot liberi in copy secondaria (default 3)",
+    )
+    parser.add_argument(
+        "--headline",
+        help="Con --fumoso: riga principale (default STASERA)",
+    )
+    parser.add_argument(
         "--variant",
         choices=("manifesto", "compatta"),
         default="manifesto",
@@ -903,6 +1070,19 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     draft = not args.publish  # prima release: default bozza
+
+    if args.fumoso:
+        canvas = compose_fumoso(args)
+        if draft:
+            canvas = apply_draft_watermark(canvas)
+        if args.out:
+            dest = Path(args.out).expanduser().resolve()
+        else:
+            OUT_DIR.mkdir(parents=True, exist_ok=True)
+            suffix = "-bozza" if draft else ""
+            dest = OUT_DIR / f"LM-mockup-fumoso-stasera{suffix}.png"
+        save_rgb(canvas, dest)
+        return 0
 
     if args.digest:
         if not args.date:
