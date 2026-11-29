@@ -117,7 +117,7 @@ export function formatDigestDateLabel(dayRome: string): string {
   return `${weekday} ${d} ${month}`.toLocaleUpperCase("it-IT");
 }
 
-export const LAST_MINUTE_STORY_LAYOUT = "fumoso1";
+export const LAST_MINUTE_STORY_LAYOUT = "fumoso2-occupancy";
 
 export function digestSlotsFingerprint(slots: DigestSlotRow[]): string {
   const lines = slots
