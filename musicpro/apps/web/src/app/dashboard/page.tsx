@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import {
   getCurrentMemberWithRoles,
   getMemberCreditBalance,
+  getMyLessonFeesAccess,
   hasActiveCourseEnrollment,
   listLessonsInRange,
   listMyBookings,
@@ -14,6 +15,9 @@ import { MemberRole } from "@musicpro/shared";
 
 import { AssociatePageShell } from "@/components/associate/associate-page-shell";
 import { MemberHome } from "@/components/associate/member-home";
+import {
+  deadlinePreviewFromFee,
+} from "@/components/associate/my-deadlines-card";
 import { NextActionBanner } from "@/components/associate/next-action-banner";
 import { LessonsUnavailableNotice } from "@/components/lezioni/lessons-unavailable-notice";
 import {
@@ -157,6 +161,16 @@ export default async function DashboardPage({ searchParams }: PageProps) {
     const isAllievo =
       lessonsEnabled &&
       (await hasActiveCourseEnrollment(supabase, member.id));
+    const feesAccess = lessonsEnabled
+      ? await getMyLessonFeesAccess(supabase, member.id).catch(() => ({
+          canView: false,
+          openFees: [] as Awaited<
+            ReturnType<typeof getMyLessonFeesAccess>
+          >["openFees"],
+        }))
+      : { canView: false, openFees: [] as const };
+    const canViewFees = feesAccess.canView;
+    const openFees = feesAccess.openFees;
     const [associateLessons, upcomingBookings, creditBalance] = await Promise.all([
       isAllievo
         ? listLessonsInRange(supabase, {
@@ -170,6 +184,15 @@ export default async function DashboardPage({ searchParams }: PageProps) {
     ]);
     const nextAssociateLesson = associateLessons[0] ?? null;
     const nextAssociateBooking = upcomingBookings[0] ?? null;
+    const showStudentOnFees =
+      new Set(openFees.map((f) => f.memberId)).size > 1;
+    const deadlines = openFees.map((fee) =>
+      deadlinePreviewFromFee(fee, today, showStudentOnFees),
+    );
+    const openFeesTotalEur = openFees.reduce(
+      (sum, fee) => sum + fee.remainingEur,
+      0,
+    );
 
     const home = (
       <>
@@ -179,6 +202,9 @@ export default async function DashboardPage({ searchParams }: PageProps) {
         <MemberHome
           firstName={member.firstName}
           showNextLesson={isAllievo}
+          showLessonFees={canViewFees}
+          deadlines={deadlines}
+          openFeesTotalEur={openFeesTotalEur}
           nextLesson={
             nextAssociateLesson?.startsAt
               ? {

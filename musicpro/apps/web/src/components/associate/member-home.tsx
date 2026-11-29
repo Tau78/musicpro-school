@@ -2,6 +2,10 @@ import Link from "next/link";
 
 import { formatCreditsCount } from "@musicpro/database";
 
+import {
+  MyDeadlinesCard,
+  type DeadlinePreview,
+} from "@/components/associate/my-deadlines-card";
 import { formatLessonWhen } from "@/lib/ui/associate-theme";
 
 type NextLesson = {
@@ -19,18 +23,25 @@ type MemberHomeProps = {
   firstName: string;
   /** Solo se l'associato è allievo (iscrizione corso attiva). */
   showNextLesson?: boolean;
+  /** Rette / area pagamenti (allievo o tutore con scadenze). */
+  showLessonFees?: boolean;
   nextLesson: NextLesson | null;
   nextBooking: NextBooking | null;
   /** Crediti sala spendibili (1 credito = 1 €). */
   creditAvailable?: number;
+  deadlines?: DeadlinePreview[];
+  openFeesTotalEur?: number;
 };
 
 export function MemberHome({
   firstName,
   showNextLesson = false,
+  showLessonFees = false,
   nextLesson,
   nextBooking,
   creditAvailable = 0,
+  deadlines = [],
+  openFeesTotalEur = 0,
 }: MemberHomeProps) {
   const hasCredits = creditAvailable > 0;
   return (
@@ -46,6 +57,10 @@ export function MemberHome({
           Benvenuto nella tua area personale
         </p>
       </div>
+
+      {deadlines.length > 0 ? (
+        <MyDeadlinesCard deadlines={deadlines} totalOpenEur={openFeesTotalEur} />
+      ) : null}
 
       {showNextLesson ? (
         <section className="glass-card overflow-hidden p-0">
@@ -117,7 +132,7 @@ export function MemberHome({
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2">
-        {showNextLesson ? (
+        {showLessonFees ? (
           <Link
             href="/dashboard/rette"
             className="glass-card group block p-5 transition hover:border-[var(--brand)]/20"
