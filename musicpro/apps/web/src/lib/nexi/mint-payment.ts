@@ -6,6 +6,7 @@ export type NexiFlow =
   | "quota_associativa"
   | "quota_multi_pay"
   | "room_booking"
+  | "room_booking_participant"
   | "shop_credit_package"
   | "lesson_pack"
   | "market";
@@ -31,6 +32,7 @@ export type MintNexiPaymentOpts = {
   enrollmentId?: string | null;
   quotaPaymentId?: string | null;
   bookingId?: string | null;
+  bookingParticipantId?: string | null;
   memberId?: string | null;
   packageId?: string | null;
   lessonPackPaymentId?: string | null;
@@ -72,6 +74,11 @@ export async function mintNexiPayment(
       existingQuery = existingQuery.eq("enrollment_id", opts.enrollmentId);
     } else if (opts.quotaPaymentId) {
       existingQuery = existingQuery.eq("quota_payment_id", opts.quotaPaymentId);
+    } else if (opts.bookingParticipantId) {
+      existingQuery = existingQuery.eq(
+        "booking_participant_id",
+        opts.bookingParticipantId,
+      );
     } else if (opts.bookingId) {
       existingQuery = existingQuery.eq("booking_id", opts.bookingId);
     } else if (opts.lessonPackPaymentId) {
@@ -127,6 +134,7 @@ export async function mintNexiPayment(
     enrollment_id: opts.enrollmentId || null,
     quota_payment_id: opts.quotaPaymentId || null,
     booking_id: opts.bookingId || null,
+    booking_participant_id: opts.bookingParticipantId || null,
     member_id: opts.memberId || null,
     package_id: opts.packageId || null,
     lesson_pack_payment_id: opts.lessonPackPaymentId || null,
