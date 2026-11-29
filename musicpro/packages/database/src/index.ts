@@ -110,6 +110,18 @@ export {
   utcIsoToRomeLocalInput,
 } from "./bookings";
 export {
+  bookingParticipantNeedsPayment,
+  bookingParticipantStatusLabel,
+  describeBookingParticipantSummary,
+  getBookingParticipantByInviteToken,
+  requestBookingParticipantPaymentUrl,
+} from "./booking-participants";
+export type {
+  BookingParticipantLanding,
+  BookingParticipantPaymentUrlOptions,
+  BookingParticipantStatus,
+} from "./booking-participants";
+export {
   createCancellationPenaltyRule,
   deleteCancellationPenaltyRule,
   listCancellationPenaltyRules,
