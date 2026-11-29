@@ -1,6 +1,13 @@
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import {
+  PDFDocument,
+  StandardFonts,
+  rgb,
+  type PDFFont,
+} from "pdf-lib";
 
 import type { CalendarLesson } from "@musicpro/database";
+
+import { embedSchoolPdfLogo } from "./school-pdf-logo";
 
 export interface TeacherWeeklySchedulePdfInput {
   teacherLabel: string;
@@ -20,21 +27,42 @@ export interface GeneratedTeacherWeeklySchedulePdf {
 }
 
 const LANDSCAPE: [number, number] = [841.89, 595.28];
-const MARGIN = 24;
+const ML = 28;
+const MR = 28;
 
-const COLOR_RED = rgb(0.78, 0.12, 0.12);
-const COLOR_NAVY = rgb(0.12, 0.23, 0.37);
-const COLOR_ORANGE = rgb(0.98, 0.65, 0.35);
-const COLOR_PEACH = rgb(1, 0.93, 0.87);
+const NAVY = rgb(30 / 255, 58 / 255, 95 / 255);
+const NAVY_DARK = rgb(12 / 255, 24 / 255, 40 / 255);
+const GOLD = rgb(201 / 255, 162 / 255, 39 / 255);
+const CREAM = rgb(246 / 255, 243 / 255, 236 / 255);
+const TABLE_HEAD = rgb(232 / 255, 222 / 255, 198 / 255);
+const BOX_FILL = rgb(255 / 255, 253 / 255, 248 / 255);
+const ROW_ALT = rgb(250 / 255, 248 / 255, 243 / 255);
+const INK = rgb(26 / 255, 26 / 255, 26 / 255);
+const MUTED = rgb(107 / 255, 114 / 255, 128 / 255);
+const GRID_LINE = rgb(210 / 255, 200 / 255, 185 / 255);
+
+const ISSUER = "Associazione Culturale M.P. - MusicPro School";
+const ISSUER_ADDR = "Zona Loreto 42, 16042 Carasco (GE)";
 
 const DAY_LABELS = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
 
-function sanitizePdfText(value: string): string {
-  return value
+function sanitizePdfText(value: string, font?: PDFFont): string {
+  const mapped = value
     .replace(/\u2019/g, "'")
     .replace(/\u2013|\u2014/g, "-")
     .replace(/\u00A0/g, " ")
     .slice(0, 220);
+  if (!font) return mapped;
+  let out = "";
+  for (const ch of mapped) {
+    try {
+      font.encodeText(ch);
+      out += ch;
+    } catch {
+      out += "?";
+    }
+  }
+  return out;
 }
 
 function formatItDate(isoDate: string): string {
@@ -78,16 +106,18 @@ function lessonDurationHours(lesson: CalendarLesson): number {
   return Math.max(0, ms / 3_600_000);
 }
 
-function lessonCellLines(lesson: CalendarLesson): string[] {
+function lessonCellLines(lesson: CalendarLesson, font: PDFFont): string[] {
   const students =
     lesson.studentNames.length > 0
       ? lesson.studentNames.join(", ")
       : "—";
   const title = sanitizePdfText(
-    `${lesson.subjectName || lesson.courseName} per ${students}`,
+    `${lesson.subjectName || lesson.courseName} — ${students}`,
+    font,
   );
   const room = sanitizePdfText(
-    lesson.roomName ? `${lesson.roomName}, A.C. MusicPro` : "A.C. MusicPro",
+    lesson.roomName ? `${lesson.roomName}, sede Carasco` : "Sede Carasco",
+    font,
   );
   const start = romeHm(lesson.startsAt!);
   const end = romeHm(lesson.endsAt!);
@@ -113,92 +143,146 @@ export async function generateTeacherWeeklySchedulePdf(
   const pdf = await PDFDocument.create();
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const fontBold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const logo = await embedSchoolPdfLogo(pdf);
 
   const page = pdf.addPage(LANDSCAPE);
   const { width, height } = page.getSize();
+  const right = width - MR;
+
+  page.drawRectangle({ x: 0, y: 0, width, height, color: CREAM });
+
+  const logoH = 38;
+  const logoW = logo ? (logo.width / logo.height) * logoH : 0;
+  const headerBarH = 52;
+  const headerY = height - headerBarH;
+
+  page.drawRectangle({
+    x: 0,
+    y: headerY,
+    width,
+    height: headerBarH,
+    color: NAVY,
+  });
+
+  if (logo) {
+    page.drawImage(logo, {
+      x: ML,
+      y: headerY + (headerBarH - logoH) / 2,
+      width: logoW,
+      height: logoH,
+    });
+  }
+
+  const titleX = ML + logoW + (logo ? 14 : 0);
+  page.drawText(sanitizePdfText("Orario settimanale docente", fontBold), {
+    x: titleX,
+    y: headerY + headerBarH - 18,
+    size: 14,
+    font: fontBold,
+    color: rgb(1, 1, 1),
+  });
+  page.drawText(sanitizePdfText(ISSUER, font), {
+    x: titleX,
+    y: headerY + headerBarH - 32,
+    size: 8,
+    font,
+    color: GOLD,
+  });
+
+  page.drawRectangle({
+    x: 0,
+    y: headerY - 2.5,
+    width,
+    height: 2.5,
+    color: GOLD,
+  });
+
   const dayDatesList = dayDates(input.weekStart);
   const totalHours = input.lessons.reduce(
     (sum, lesson) => sum + lessonDurationHours(lesson),
     0,
   );
 
-  let y = height - MARGIN;
+  let y = headerY - 16;
   page.drawText(
-    sanitizePdfText(`Orario del docente: ${input.teacherLabel}`),
+    sanitizePdfText(`Docente: ${input.teacherLabel}`, fontBold),
     {
-      x: MARGIN,
-      y: y - 12,
-      size: 14,
+      x: ML,
+      y: y - 11,
+      size: 11,
       font: fontBold,
-      color: COLOR_RED,
+      color: NAVY_DARK,
     },
   );
-  y -= 18;
+
+  y -= 22;
   page.drawText(
-    `Periodo dal: ${formatItDate(input.weekStart)} al ${formatItDate(input.weekEndInclusive)}`,
-    { x: MARGIN, y: y - 10, size: 10, font, color: COLOR_RED },
+    `Periodo: ${formatItDate(input.weekStart)} – ${formatItDate(input.weekEndInclusive)}`,
+    { x: ML, y: y - 10, size: 9.5, font, color: INK },
   );
-  const totalLabel = `Totale ore ${Math.round(totalHours)}h`;
+
+  const totalLabel = `Totale ore: ${Math.round(totalHours)}h`;
   page.drawText(totalLabel, {
-    x: MARGIN + 280,
+    x: ML + 248,
     y: y - 10,
-    size: 10,
+    size: 9.5,
     font: fontBold,
-    color: COLOR_RED,
+    color: NAVY,
   });
 
-  const issue = `Data: ${formatItDate(input.issueDate)}`;
-  page.drawText(issue, {
-    x: width - MARGIN - 120,
-    y: height - MARGIN - 12,
-    size: 10,
+  const metaRight = `Data emissione: ${formatItDate(input.issueDate)}`;
+  page.drawText(metaRight, {
+    x: right - font.widthOfTextAtSize(metaRight, 9),
+    y: y - 10,
+    size: 9,
     font,
-    color: COLOR_RED,
+    color: MUTED,
   });
-  page.drawText("Firma: __________", {
-    x: width - MARGIN - 120,
-    y: height - MARGIN - 28,
-    size: 10,
+  page.drawText("Firma: ____________________", {
+    x: right - 160,
+    y: y - 24,
+    size: 9,
     font,
-    color: COLOR_RED,
+    color: MUTED,
   });
 
-  y -= 24;
-  const timeColW = 42;
-  const gridW = width - MARGIN * 2 - timeColW;
+  y -= 36;
+  const timeColW = 44;
+  const gridW = width - ML - MR - timeColW;
   const colW = gridW / 7;
-  const headerH = 22;
+  const headerH = 24;
   const slots = hourSlots(input.gridOpenMinute, input.gridCloseMinute);
-  const footerH = 28;
+  const footerH = 22;
   const gridTop = y - headerH;
-  const rowH =
-    (gridTop - MARGIN - footerH) / Math.max(slots.length, 1);
+  const rowH = (gridTop - 20 - footerH) / Math.max(slots.length, 1);
 
   page.drawRectangle({
-    x: MARGIN,
+    x: ML,
     y: gridTop,
-    width: width - MARGIN * 2,
+    width: width - ML - MR,
     height: headerH,
-    color: COLOR_NAVY,
+    color: TABLE_HEAD,
+    borderColor: GRID_LINE,
+    borderWidth: 0.6,
   });
 
-  page.drawText("ORA", {
-    x: MARGIN + 6,
-    y: gridTop + 6,
-    size: 9,
+  page.drawText("Ora", {
+    x: ML + 8,
+    y: gridTop + 8,
+    size: 8,
     font: fontBold,
-    color: rgb(1, 1, 1),
+    color: NAVY_DARK,
   });
 
   for (let d = 0; d < 7; d += 1) {
-    const x = MARGIN + timeColW + d * colW;
+    const x = ML + timeColW + d * colW;
     const label = `${DAY_LABELS[d]} ${formatItDate(dayDatesList[d]!)}`;
-    page.drawText(sanitizePdfText(label), {
-      x: x + 3,
-      y: gridTop + 6,
+    page.drawText(sanitizePdfText(label, fontBold), {
+      x: x + 4,
+      y: gridTop + 8,
       size: 7,
       font: fontBold,
-      color: rgb(1, 1, 1),
+      color: NAVY_DARK,
     });
   }
 
@@ -216,32 +300,33 @@ export async function generateTeacherWeeklySchedulePdf(
   for (let i = 0; i < slots.length; i += 1) {
     const hour = slots[i]!;
     const rowY = gridTop - (i + 1) * rowH;
-    const timeBg = i % 2 === 0 ? COLOR_ORANGE : rgb(1, 1, 1);
+    const timeBg = i % 2 === 0 ? ROW_ALT : rgb(1, 1, 1);
     page.drawRectangle({
-      x: MARGIN,
+      x: ML,
       y: rowY,
       width: timeColW,
       height: rowH,
       color: timeBg,
-      borderColor: rgb(0.85, 0.85, 0.85),
+      borderColor: GRID_LINE,
       borderWidth: 0.5,
     });
     page.drawText(formatHm(hour, 0), {
-      x: MARGIN + 6,
+      x: ML + 8,
       y: rowY + rowH / 2 - 4,
       size: 8,
       font,
-      color: COLOR_RED,
+      color: NAVY,
     });
 
     for (let d = 0; d < 7; d += 1) {
-      const x = MARGIN + timeColW + d * colW;
+      const x = ML + timeColW + d * colW;
       page.drawRectangle({
         x,
         y: rowY,
         width: colW,
         height: rowH,
-        borderColor: rgb(0.85, 0.85, 0.85),
+        color: i % 2 === 0 ? rgb(1, 1, 1) : ROW_ALT,
+        borderColor: GRID_LINE,
         borderWidth: 0.5,
       });
 
@@ -256,21 +341,21 @@ export async function generateTeacherWeeklySchedulePdf(
         y: rowY + inset,
         width: colW - inset * 2,
         height: rowH - inset * 2,
-        color: COLOR_PEACH,
-        borderColor: COLOR_RED,
-        borderWidth: 0.6,
+        color: BOX_FILL,
+        borderColor: GOLD,
+        borderWidth: 0.8,
       });
 
-      const lines = lessonCellLines(lesson);
-      let lineY = rowY + rowH - 8;
-      const size = rowH < 28 ? 5.5 : 6.5;
+      const lines = lessonCellLines(lesson, font);
+      let lineY = rowY + rowH - 7;
+      const size = rowH < 28 ? 5.5 : 6;
       for (const line of lines) {
         page.drawText(line, {
-          x: x + inset + 2,
+          x: x + inset + 3,
           y: lineY - size,
           size,
           font,
-          color: COLOR_RED,
+          color: INK,
         });
         lineY -= size + 2;
       }
@@ -278,11 +363,18 @@ export async function generateTeacherWeeklySchedulePdf(
   }
 
   page.drawText(`Progressivo ore: ${Math.round(totalHours)}h`, {
-    x: MARGIN,
-    y: MARGIN,
-    size: 10,
+    x: ML,
+    y: 14,
+    size: 9,
     font: fontBold,
-    color: COLOR_RED,
+    color: NAVY,
+  });
+  page.drawText(sanitizePdfText(ISSUER_ADDR, font), {
+    x: ML,
+    y: 4,
+    size: 7.5,
+    font,
+    color: MUTED,
   });
 
   const bytes = await pdf.save();
