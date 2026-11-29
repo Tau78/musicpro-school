@@ -110,6 +110,20 @@ export {
   utcIsoToRomeLocalInput,
 } from "./bookings";
 export {
+  MUSICA_INSIEME_SUBJECT_SLUG,
+  canOpenMusicaInsiemeBooking,
+  createMusicaInsiemeBooking,
+  memberTeachesSubjectSlug,
+  splitBookingPriceAmongParticipants,
+} from "./musica-insieme-booking";
+export type {
+  BookingKind,
+  CreateMusicaInsiemeBookingParams,
+  CreateMusicaInsiemeBookingResult,
+  MusicaInsiemeBookingStatus,
+  MusicaInsiemeCompanionDeclaration,
+} from "./musica-insieme-booking";
+export {
   bookingParticipantNeedsPayment,
   bookingParticipantStatusLabel,
   describeBookingParticipantSummary,
