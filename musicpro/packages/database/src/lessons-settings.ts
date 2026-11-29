@@ -101,6 +101,7 @@ export interface TeacherProfile {
   canReschedule: boolean;
   canCloseCourses: boolean;
   paymentVisibility: PaymentVisibility;
+  weeklyScheduleEmail: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -158,7 +159,7 @@ const PAY_RATE_TYPE_COLUMNS =
   "id, slug, label, unit, is_system, is_active, sort_order, created_at, updated_at";
 
 const TEACHER_PROFILE_COLUMNS =
-  "member_id, can_create_courses, can_reschedule, can_close_courses, payment_visibility, created_at, updated_at";
+  "member_id, can_create_courses, can_reschedule, can_close_courses, payment_visibility, weekly_schedule_email, created_at, updated_at";
 
 const TEACHER_PAY_RATE_COLUMNS =
   "id, member_id, pay_rate_type_id, amount_eur, created_at, updated_at";
@@ -289,6 +290,7 @@ function mapTeacherProfile(row: TeacherProfileRow): TeacherProfile {
     canReschedule: row.can_reschedule,
     canCloseCourses: row.can_close_courses,
     paymentVisibility: row.payment_visibility,
+    weeklyScheduleEmail: row.weekly_schedule_email,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

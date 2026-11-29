@@ -47,6 +47,7 @@ describe("lessons-module", () => {
     expect(isLessonsPath("/admin/lezioni/corsi")).toBe(true);
     expect(isLessonsPath("/lezioni/oggi")).toBe(true);
     expect(isLessonsPath("/api/lezioni/reminders")).toBe(true);
+    expect(isLessonsPath("/api/lezioni/weekly-schedule")).toBe(true);
     expect(isLessonsPath("/tabellone/abc")).toBe(true);
     expect(isLessonsPath("/prenotazioni")).toBe(false);
     expect(isLessonsPath("/admin/prenotazioni")).toBe(false);
