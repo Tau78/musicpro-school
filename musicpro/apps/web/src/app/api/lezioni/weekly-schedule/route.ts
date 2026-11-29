@@ -2,17 +2,18 @@ import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 
 import {
+  buildTeacherWeeklyScheduleEmail,
   claimTeacherWeeklyScheduleSend,
   incomingWeekBoundsIfDue,
   isoWeekdayInRome,
   listTeachersForWeeklyScheduleEmail,
   loadTeacherWeekLessons,
-  sendTeacherWeeklyScheduleEmail,
   weeklyScheduleGridMinutes,
   hourInRome,
   type Database,
 } from "@musicpro/database";
 
+import { sendEnrollmentEmail } from "@/lib/iscrizione/email-transport";
 import { generateTeacherWeeklySchedulePdf } from "@/lib/lezioni/teacher-weekly-schedule-pdf";
 import {
   isLessonsModuleEnabled,
@@ -152,17 +153,26 @@ export async function GET(request: Request) {
           gridCloseMinute: grid.closeMinute,
         });
 
-        const mail = await sendTeacherWeeklyScheduleEmail(service, {
-          to: teacher.email,
+        const template = buildTeacherWeeklyScheduleEmail({
           firstName: teacher.firstName,
           lastName: teacher.lastName,
           weekStart: bounds.weekStart,
           weekEndInclusive: bounds.weekEndInclusive,
-          pdfBase64: Buffer.from(pdf.bytes).toString("base64"),
-          filename: "OrarioSettimanale.pdf",
+        });
+        const mail = await sendEnrollmentEmail({
+          to: [teacher.email],
+          subject: template.subject,
+          text: template.text,
+          html: template.html,
+          attachments: [
+            {
+              filename: "OrarioSettimanale.pdf",
+              content: Buffer.from(pdf.bytes).toString("base64"),
+            },
+          ],
         });
 
-        if (!mail.ok) {
+        if (!mail.sent) {
           errors.push(
             `${teacherLabel}: ${mail.error ?? "Invio email fallito"}`,
           );
