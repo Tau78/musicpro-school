@@ -38,8 +38,32 @@ export async function GET(request: Request) {
     );
   }
 
+  const url = new URL(request.url);
+  const forceMemberId = url.searchParams.get("memberId")?.trim() || "";
+  const force = url.searchParams.get("force") === "1" && Boolean(forceMemberId);
+
   const now = new Date();
-  const bounds = incomingWeekBoundsIfDue(now);
+  let bounds = incomingWeekBoundsIfDue(now);
+  if (!bounds && force) {
+    const issueDate = new Date().toLocaleDateString("en-CA", {
+      timeZone: "Europe/Rome",
+    });
+    const addDays = (date: string, days: number) => {
+      const [y, m, d] = date.split("-").map(Number);
+      return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+    };
+  const weekStart =
+      isoWeekdayInRome(now) === 7
+        ? addDays(issueDate, 1)
+        : addDays(issueDate, 1 - isoWeekdayInRome(now));
+    bounds = {
+      weekStart,
+      weekEndInclusive: addDays(weekStart, 6),
+      weekEndExclusive: addDays(weekStart, 7),
+      issueDate,
+    };
+  }
+
   if (!bounds) {
     return NextResponse.json({
       success: true,
@@ -68,17 +92,44 @@ export async function GET(request: Request) {
   let skipped = 0;
 
   try {
-    const [teachers, grid] = await Promise.all([
-      listTeachersForWeeklyScheduleEmail(service),
-      weeklyScheduleGridMinutes(service),
-    ]);
+    const grid = await weeklyScheduleGridMinutes(service);
+
+    let teachers: Awaited<ReturnType<typeof listTeachersForWeeklyScheduleEmail>>;
+    if (force) {
+      const { data: member, error: memberError } = await service
+        .from("members")
+        .select("id, first_name, last_name, email")
+        .eq("id", forceMemberId)
+        .maybeSingle();
+      if (memberError || !member?.email?.trim()) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: memberError?.message ?? "Docente non trovato o senza email",
+          },
+          { status: 404 },
+        );
+      }
+      teachers = [
+        {
+          memberId: member.id,
+          email: member.email.trim(),
+          firstName: member.first_name,
+          lastName: member.last_name,
+        },
+      ];
+    } else {
+      teachers = await listTeachersForWeeklyScheduleEmail(service);
+    }
 
     for (const teacher of teachers) {
-      const claimed = await claimTeacherWeeklyScheduleSend(
-        service,
-        teacher.memberId,
-        bounds.weekStart,
-      );
+      const claimed = force
+        ? true
+        : await claimTeacherWeeklyScheduleSend(
+            service,
+            teacher.memberId,
+            bounds.weekStart,
+          );
       if (!claimed) {
         skipped += 1;
         continue;
