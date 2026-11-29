@@ -17,7 +17,8 @@ import type { Database } from "./types/database";
 type WeeklyClient = SupabaseClient<Database>;
 
 const ROME = "Europe/Rome";
-const TARGET_HOUR = 17;
+/** Target 17:00 Rome; 18 ammesso in estate (cron Hobby = 16 UTC ≈ 18 CEST). */
+const TARGET_HOURS_ROME = new Set([17, 18]);
 const SCHOOL_SIGNOFF = "MusicPro School Carasco";
 
 export type TeacherWeeklyScheduleRecipient = {
@@ -61,7 +62,7 @@ export function incomingWeekBoundsIfDue(
   now: Date = new Date(),
 ): IncomingWeekBounds | null {
   if (isoWeekdayInRome(now) !== 7) return null;
-  if (hourInRome(now) !== TARGET_HOUR) return null;
+  if (!TARGET_HOURS_ROME.has(hourInRome(now))) return null;
 
   const issueDate = todayInRome();
   const weekStart = addDaysIso(issueDate, 1);
