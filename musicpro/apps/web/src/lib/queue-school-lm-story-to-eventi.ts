@@ -6,7 +6,6 @@ import {
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import {
-  digestDayColumns,
   LAST_MINUTE_IG_DIGEST_SETTING_KEY,
   loadLastMinuteDigestDays,
   parseLastMinuteIgDigestSetting,
@@ -427,10 +426,9 @@ export async function publishSchoolLastMinuteDigestStories(
         previous?.planId,
       );
 
-      const columns = digestDayColumns(bundle.slots);
       const png = await renderLastMinuteDigestPng({
         dayRome: bundle.dayRome,
-        columns,
+        slotsLiberi: bundle.slots.length,
       });
 
       const queued = await queueDigestDayToEventi(eventi, bundle.dayRome, png);

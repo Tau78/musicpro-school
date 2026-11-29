@@ -1,17 +1,14 @@
 import { ImageResponse } from "next/og";
 
+import { romeToday } from "@musicpro/database";
+
 import {
   FONT_BEBAS_NEUE_BASE64,
   FONT_MONTSERRAT_BOLD_BASE64,
   FONT_MONTSERRAT_EXTRABOLD_BASE64,
   LM_DIGEST_BG_BASE64,
 } from "@/lib/last-minute/digest-assets-base64";
-import {
-  type DigestRoomName,
-  DIGEST_ROOM_ORDER,
-  formatDigestDateLabel,
-  ROOM_ACCENT_HEX,
-} from "@/lib/last-minute-digest-story";
+import { LM_LOGO_PNG_BASE64 } from "@/lib/last-minute/lm-logo-base64";
 
 const W = 1080;
 const H = 1920;
@@ -19,7 +16,7 @@ const SAFE_X = 65;
 
 const ALERT = "#F2453A";
 const WHITE = "#ffffff";
-const NAVY_PANEL = "rgba(10, 18, 32, 0.92)";
+const NAVY = "#1e3a5f";
 
 function b64ToArrayBuffer(b64: string): ArrayBuffer {
   const buf = Buffer.from(b64, "base64");
@@ -49,23 +46,35 @@ async function loadFonts() {
   ];
 }
 
+export function lastMinuteStoryWhenLabel(dayRome: string, todayRome = romeToday()): string {
+  if (dayRome === todayRome) return "STASERA";
+  const [y, m, d] = todayRome.split("-").map(Number);
+  const tomorrow = new Date(Date.UTC(y, m - 1, d + 1, 12, 0, 0));
+  const tomorrowRome = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Rome",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(tomorrow);
+  if (dayRome === tomorrowRome) return "DOMANI";
+  return "PRESTO";
+}
+
 export interface RenderDigestImageInput {
   dayRome: string;
-  columns: Record<DigestRoomName, string[]>;
+  slotsLiberi: number;
+  whenLabel?: string;
 }
 
 export async function renderLastMinuteDigestPng(
   input: RenderDigestImageInput,
 ): Promise<Buffer> {
   const bgDataUri = `data:image/jpeg;base64,${LM_DIGEST_BG_BASE64}`;
+  const logoDataUri = `data:image/png;base64,${LM_LOGO_PNG_BASE64}`;
   const fonts = await loadFonts();
-  const dateLabel = formatDigestDateLabel(input.dayRome);
-  const activeRooms = DIGEST_ROOM_ORDER.filter(
-    (name) => input.columns[name].length > 0,
-  );
-
-  const subtitle =
-    "Approfitta del LAST MINUTE per prenotare alcuni slot della sala prove.";
+  const when = input.whenLabel ?? lastMinuteStoryWhenLabel(input.dayRome);
+  const headline = `C'è una offerta last minute per ${when}!`;
+  const scarcity = `Slot ancora liberi: ${input.slotsLiberi}`;
 
   const response = new ImageResponse(
     (
@@ -113,7 +122,6 @@ export async function renderLastMinuteDigestPng(
             paddingLeft: SAFE_X,
             paddingRight: SAFE_X,
             width: W,
-            flex: 1,
           }}
         >
           <div
@@ -138,34 +146,82 @@ export async function renderLastMinuteDigestPng(
               marginBottom: 22,
             }}
           />
-
           <div
             style={{
               display: "flex",
               flexDirection: "column",
               fontFamily: "Montserrat",
-              fontWeight: 700,
-              fontSize: 30,
+              fontWeight: 800,
+              fontSize: 36,
               color: WHITE,
-              lineHeight: 1.35,
-              maxWidth: 620,
-              marginBottom: 22,
+              lineHeight: 1.3,
+              maxWidth: 920,
+              marginBottom: 28,
             }}
           >
-            {subtitle}
+            {headline}
           </div>
-
           <div
             style={{
               display: "flex",
               alignItems: "center",
-              paddingLeft: 22,
-              paddingRight: 22,
-              paddingTop: 14,
-              paddingBottom: 14,
-              backgroundColor: ALERT,
-              borderRadius: 28,
+              justifyContent: "center",
+              paddingLeft: 36,
+              paddingRight: 36,
+              paddingTop: 16,
+              paddingBottom: 16,
+              backgroundColor: NAVY,
+              borderRadius: 40,
               alignSelf: "flex-start",
+            }}
+          >
+            <span
+              style={{
+                fontFamily: "Montserrat",
+                fontWeight: 700,
+                fontSize: 30,
+                color: WHITE,
+              }}
+            >
+              Corri a prendertela!
+            </span>
+          </div>
+        </div>
+
+        <div
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: 72,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            width: W,
+          }}
+        >
+          <div
+            style={{
+              fontFamily: "Montserrat",
+              fontWeight: 700,
+              fontSize: 28,
+              color: WHITE,
+              marginBottom: 16,
+            }}
+          >
+            {scarcity}
+          </div>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              paddingLeft: 20,
+              paddingRight: 20,
+              paddingTop: 10,
+              paddingBottom: 10,
+              backgroundColor: ALERT,
+              borderRadius: 22,
               marginBottom: 14,
             }}
           >
@@ -173,156 +229,31 @@ export async function renderLastMinuteDigestPng(
               style={{
                 fontFamily: "Montserrat",
                 fontWeight: 800,
-                fontSize: 26,
+                fontSize: 22,
                 color: WHITE,
               }}
             >
               IN APP MUSICPRO SCHOOL
             </span>
           </div>
-
           <div
             style={{
               fontFamily: "Montserrat",
               fontWeight: 700,
-              fontSize: 24,
-              color: ALERT,
-              marginBottom: 6,
-            }}
-          >
-            o sul sito
-          </div>
-          <div
-            style={{
-              fontFamily: "Montserrat",
-              fontWeight: 700,
-              fontSize: 24,
+              fontSize: 22,
               color: WHITE,
-              marginBottom: 20,
+              marginBottom: 18,
             }}
           >
             school.musicproeventi.it/prenotazioni
           </div>
-
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              flex: 1,
-              backgroundColor: NAVY_PANEL,
-              borderRadius: 28,
-              padding: 12,
-              marginBottom: 48,
-              minHeight: 520,
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "center",
-                alignItems: "center",
-                backgroundColor: "rgba(10, 18, 32, 1)",
-                borderRadius: 24,
-                paddingTop: 18,
-                paddingBottom: 18,
-                marginBottom: 12,
-              }}
-            >
-              <span
-                style={{
-                  fontFamily: "Bebas Neue",
-                  fontSize: 96,
-                  color: ALERT,
-                  letterSpacing: 1,
-                }}
-              >
-                {dateLabel}
-              </span>
-            </div>
-
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "row",
-                flex: 1,
-                gap: 18,
-              }}
-            >
-              {activeRooms.map((room) => {
-                const times = input.columns[room];
-                const accent = ROOM_ACCENT_HEX[room];
-                return (
-                  <div
-                    key={room}
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      flex: 1,
-                      backgroundColor: "rgba(10, 18, 32, 1)",
-                      borderRadius: 24,
-                      overflow: "hidden",
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: "flex",
-                        justifyContent: "center",
-                        alignItems: "center",
-                        height: 56,
-                        backgroundColor: accent,
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontFamily: "Montserrat",
-                          fontWeight: 800,
-                          fontSize: 26,
-                          color: WHITE,
-                        }}
-                      >
-                        {room.toUpperCase()}
-                      </span>
-                    </div>
-                    <div
-                      style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        flex: 1,
-                        justifyContent: "space-around",
-                        paddingTop: 8,
-                        paddingBottom: 8,
-                      }}
-                    >
-                      {times.map((fascia, idx) => (
-                        <div
-                          key={`${room}-${idx}`}
-                          style={{
-                            display: "flex",
-                            justifyContent: "center",
-                            alignItems: "center",
-                            flex: 1,
-                            borderTop:
-                              idx > 0 ? "2px solid rgba(255,255,255,0.14)" : "none",
-                          }}
-                        >
-                          <span
-                            style={{
-                              fontFamily: "Bebas Neue",
-                              fontSize: 52,
-                              color: WHITE,
-                              textAlign: "center",
-                            }}
-                          >
-                            {fascia}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+          <img
+            src={logoDataUri}
+            alt=""
+            width={420}
+            height={107}
+            style={{ width: 420, height: 107 }}
+          />
         </div>
       </div>
     ),

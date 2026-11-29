@@ -32,5 +32,7 @@ test("last-minute-digest-image importa i base64", () => {
     "utf8",
   );
   assert.ok(img.includes("digest-assets-base64"));
+  assert.ok(img.includes("lm-logo-base64"));
+  assert.ok(img.includes("Corri a prendertela!"));
   assert.ok(!img.includes("readFileSync"));
 });
