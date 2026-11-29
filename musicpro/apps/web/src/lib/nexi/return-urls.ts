@@ -23,6 +23,19 @@ export function buildQuotaReturnUrl(
   return `${safeBase}${sep}${q.toString()}`;
 }
 
+export function buildParticipantBookingReturnUrl(
+  baseUrl: string,
+  payload: { token: string; importo: string },
+): string {
+  const safeBase = baseUrl.trim().replace(/[?&]$/, "");
+  const sep = safeBase.includes("?") ? "&" : "?";
+  const q = new URLSearchParams({
+    importo: payload.importo,
+    dopoPagamento: "1",
+  });
+  return `${safeBase}${sep}${q.toString()}`;
+}
+
 export function buildRoomBookingReturnUrl(
   baseUrl: string,
   payload: {

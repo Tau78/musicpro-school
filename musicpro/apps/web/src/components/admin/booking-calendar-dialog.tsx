@@ -44,6 +44,8 @@ export type BookingCalendarDraft = {
   durationMinutes: number;
 };
 
+export type AdminBookingCreateKind = "standard" | "musica_insieme";
+
 type ExternalPreview = {
   title: string;
   roomName: string | null;
@@ -95,6 +97,8 @@ export function BookingCalendarDialog({
 
   const [loading, setLoading] = useState(mode === "edit");
   const [booking, setBooking] = useState<AdminBookingDetail | null>(null);
+  const [bookingKind, setBookingKind] =
+    useState<AdminBookingCreateKind>("standard");
   const [memberQuery, setMemberQuery] = useState("");
   const [memberResults, setMemberResults] = useState<MemberSummary[]>([]);
   const [memberId, setMemberId] = useState("");
@@ -229,6 +233,9 @@ export function BookingCalendarDialog({
   const creditsCoverEstimate =
     creditsToApply > 0 && creditsToApply + 0.001 >= creditCost;
 
+  const isMusicaInsiemeCreate =
+    mode === "create" && bookingKind === "musica_insieme";
+
   useEffect(() => {
     if (!priceChanged) {
       setSettlementMethod(null);
@@ -249,6 +256,12 @@ export function BookingCalendarDialog({
       const endAt = addMinutesIso(startAt, durationMinutes);
 
       if (mode === "create") {
+        if (bookingKind === "musica_insieme") {
+          setError(
+            "Musica di Insieme: creazione da calendario in preparazione (RPC create_musica_insieme_booking e lista partecipanti). Usa per ora il wizard associato.",
+          );
+          return;
+        }
         if (!memberId) {
           setError("Seleziona un associato.");
           return;
@@ -520,14 +533,40 @@ export function BookingCalendarDialog({
             {mode === "create" ? (
               <div>
                 <label className="block text-xs font-medium text-neutral-600">
-                  Associato
+                  Tipo prenotazione
+                </label>
+                <select
+                  value={bookingKind}
+                  onChange={(e) =>
+                    setBookingKind(e.target.value as AdminBookingCreateKind)
+                  }
+                  className="mt-1 w-full min-w-0 max-w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
+                >
+                  <option value="standard">Standard (associato paga)</option>
+                  <option value="musica_insieme">
+                    Musica di Insieme (docente host)
+                  </option>
+                </select>
+              </div>
+            ) : null}
+
+            {mode === "create" ? (
+              <div>
+                <label className="block text-xs font-medium text-neutral-600">
+                  {isMusicaInsiemeCreate
+                    ? "Docente host (Musica di Insieme)"
+                    : "Associato"}
                 </label>
                 <input
                   type="search"
                   value={memberQuery}
                   onChange={(e) => setMemberQuery(e.target.value)}
-                  placeholder="Cerca per nome…"
-                  className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
+                  placeholder={
+                    isMusicaInsiemeCreate
+                      ? "Cerca docente per nome…"
+                      : "Cerca per nome…"
+                  }
+                  className="mt-1 w-full min-w-0 max-w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
                 />
                 {memberResults.length > 0 ? (
                   <ul className="mt-2 max-h-36 overflow-y-auto rounded-lg border border-neutral-200">
@@ -556,6 +595,13 @@ export function BookingCalendarDialog({
                       );
                     })}
                   </ul>
+                ) : null}
+                {isMusicaInsiemeCreate ? (
+                  <p className="mt-2 rounded-lg border border-[var(--brand)]/15 bg-[var(--brand)]/5 px-3 py-2 text-xs text-neutral-700">
+                    Il docente titolare non paga la sala. Ogni partecipante
+                    invitato riceve un link personale per la propria quota
+                    (pagamento Nexi per persona).
+                  </p>
                 ) : null}
               </div>
             ) : null}
@@ -643,10 +689,25 @@ export function BookingCalendarDialog({
             </div>
 
             <p className="text-sm text-neutral-600">
-              Totale stimato:{" "}
-              <span className="font-semibold text-neutral-900">
-                {formatEuro(computedPrice)}
-              </span>
+              {isMusicaInsiemeCreate ? (
+                <>
+                  Host:{" "}
+                  <span className="font-semibold text-neutral-900">
+                    {formatEuro(0)}
+                  </span>
+                  <span className="mt-0.5 block text-xs text-neutral-500">
+                    Tariffa sala stimata {formatEuro(computedPrice)} — ripartita
+                    tra i partecipanti paganti.
+                  </span>
+                </>
+              ) : (
+                <>
+                  Totale stimato:{" "}
+                  <span className="font-semibold text-neutral-900">
+                    {formatEuro(computedPrice)}
+                  </span>
+                </>
+              )}
             </p>
 
             {priceChanged ? (
@@ -661,7 +722,7 @@ export function BookingCalendarDialog({
               />
             ) : null}
 
-            {mode === "create" ? (
+            {mode === "create" && !isMusicaInsiemeCreate ? (
               <div className="space-y-2 rounded-lg border border-neutral-100 bg-neutral-50 px-3 py-3">
                 {creditsToApply > 0 ? (
                   <label className="flex items-start gap-2 text-sm text-neutral-700">

@@ -36,7 +36,10 @@ import {
   subscribeToBookings,
   invalidateRoomAvailabilityCache,
   todayInRome,
+  canOpenMusicaInsiemeBooking,
+  createMusicaInsiemeBooking,
   type MemberCreditBalance,
+  type MusicaInsiemeParticipantInput,
   type ProviScheduleEntry,
 } from "@musicpro/database";
 import { mapUserFacingError, MemberRole } from "@musicpro/shared";
@@ -54,6 +57,7 @@ import { PrenotazioniWelcomeHero } from "@/components/prenotazioni/welcome-hero"
 import {
   BookingCompanionInvite,
   type CompanionDeclaration,
+  type PayingGuestRow,
 } from "@/components/prenotazioni/booking-companion-invite";
 import {
   getMembershipStatus,
@@ -113,6 +117,10 @@ function PrenotazioniPageInner() {
   const [companionQuotaOkCount, setCompanionQuotaOkCount] = useState(0);
   const [quotaStatus, setQuotaStatus] = useState<MembershipStatus | null>(null);
   const [quotaBlocksBooking, setQuotaBlocksBooking] = useState(false);
+  const [canMusicaInsieme, setCanMusicaInsieme] = useState(false);
+  const [musicaInsiemeGuests, setMusicaInsiemeGuests] = useState<
+    PayingGuestRow[]
+  >([]);
 
   const selectedRoom = useMemo(
     () => rooms.find((r) => r.id === selectedRoomId) ?? null,
@@ -134,9 +142,15 @@ function PrenotazioniPageInner() {
     [myBands],
   );
 
-  const showBandFlow = bandRequired;
+  const showSessionStep = bandRequired || canMusicaInsieme;
+
+  const musicaInsiemeNeedsBandStep =
+    bandRequired || bookableBands.length > 0;
+
+  const isMusicaInsiemeSession = sessionType === "musica_insieme";
 
   const previewPrice = useMemo(() => {
+    if (isMusicaInsiemeSession) return 0;
     if (!selectedRoom) return null;
     const base =
       selectedSlot?.lastMinute?.finalPriceEur ??
@@ -144,7 +158,8 @@ function PrenotazioniPageInner() {
       calculateBookingPrice(selectedRoom, durationMinutes);
     let total = base;
     if (
-      (proviDaSolo || (showBandFlow && sessionType === "provi_da_solo")) &&
+      (proviDaSolo ||
+        (showSessionStep && sessionType === "provi_da_solo")) &&
       selectedRoom.provi_da_solo_enabled &&
       selectedRoom.provi_da_solo_discount_eur > 0
     ) {
@@ -162,7 +177,8 @@ function PrenotazioniPageInner() {
     selectedRoom,
     selectedSlot,
     sessionType,
-    showBandFlow,
+    isMusicaInsiemeSession,
+    showSessionStep,
   ]);
 
   const slotAllowsProviDaSolo = useMemo(() => {
@@ -198,9 +214,11 @@ function PrenotazioniPageInner() {
 
   const wizardSteps = useMemo(() => {
     const steps: { key: WizardStepKey; label: string }[] = [];
-    if (showBandFlow) {
+    if (showSessionStep) {
       steps.push({ key: "session", label: "Tipo sessione" });
       if (sessionType === "band") {
+        steps.push({ key: "band", label: "Band" });
+      } else if (sessionType === "musica_insieme" && musicaInsiemeNeedsBandStep) {
         steps.push({ key: "band", label: "Band" });
       }
     }
@@ -209,7 +227,7 @@ function PrenotazioniPageInner() {
     steps.push({ key: "slot", label: "Data e orario" });
     steps.push({ key: "confirm", label: "Conferma" });
     return steps;
-  }, [showBandFlow, sessionType]);
+  }, [musicaInsiemeNeedsBandStep, sessionType, showSessionStep]);
 
   const currentStepKey = wizardSteps[stepIndex]?.key ?? "room";
 
@@ -335,10 +353,12 @@ function PrenotazioniPageInner() {
         setMemberId(member?.id ?? null);
 
         if (member?.id) {
-          const membership = await getMembershipStatus(supabase, member.id).catch(
-            () => null,
-          );
+          const [membership, musicaGate] = await Promise.all([
+            getMembershipStatus(supabase, member.id).catch(() => null),
+            canOpenMusicaInsiemeBooking(supabase, member),
+          ]);
           if (!cancelled) {
+            setCanMusicaInsieme(musicaGate);
             setQuotaStatus(membership);
             setQuotaBlocksBooking(
               Boolean(
@@ -349,6 +369,7 @@ function PrenotazioniPageInner() {
             );
           }
         } else if (!cancelled) {
+          setCanMusicaInsieme(false);
           setQuotaStatus(null);
           setQuotaBlocksBooking(false);
         }
@@ -432,7 +453,11 @@ function PrenotazioniPageInner() {
   }, [currentStepKey, loadAvailability, selectedRoomId, supabase]);
 
   useEffect(() => {
-    if (currentStepKey !== "confirm" || !memberId) {
+    if (
+      currentStepKey !== "confirm" ||
+      !memberId ||
+      sessionType === "musica_insieme"
+    ) {
       setCreditBalance(null);
       return;
     }
@@ -450,7 +475,7 @@ function PrenotazioniPageInner() {
     return () => {
       cancelled = true;
     };
-  }, [memberId, currentStepKey, supabase]);
+  }, [memberId, currentStepKey, sessionType, supabase]);
 
   function goToStepIndex(next: number) {
     setError(null);
@@ -469,7 +494,10 @@ function PrenotazioniPageInner() {
   }
 
   function handleSessionContinue() {
-    if (sessionType === "provi_da_solo") {
+    const skipBand =
+      sessionType === "provi_da_solo" ||
+      (sessionType === "musica_insieme" && !musicaInsiemeNeedsBandStep);
+    if (skipBand) {
       const roomIndex = wizardSteps.findIndex((step) => step.key === "room");
       goToStepIndex(roomIndex >= 0 ? roomIndex : stepIndex + 1);
       return;
@@ -480,6 +508,7 @@ function PrenotazioniPageInner() {
   async function finalizeBooking(
     result: CreateBookingResult,
     paidWithCredits: boolean,
+    musicaInsieme = false,
   ): Promise<"redirect" | "done"> {
     const needsCardPayment =
       !paidWithCredits &&
@@ -509,7 +538,9 @@ function PrenotazioniPageInner() {
       return "done";
     }
 
-    let successMessage = "Prenotazione registrata.";
+    let successMessage = musicaInsieme
+      ? "Sessione Musica di Insieme registrata. Gli invitati riceveranno un'email con il link personale per saldare quota associativa e quota sala."
+      : "Prenotazione registrata.";
     if (paidWithCredits) {
       if (result.status === "pending_approval") {
         successMessage =
@@ -531,6 +562,7 @@ function PrenotazioniPageInner() {
     setCompanionDeclaration("all_ok");
     setCompanionInviteIds([]);
     setCompanionQuotaOkCount(0);
+    setMusicaInsiemeGuests([]);
     setSessionType("band");
     if (bookableBands.length > 0) {
       setSelectedBandId(bookableBands[0].id);
@@ -540,7 +572,7 @@ function PrenotazioniPageInner() {
 
     if (result.bookingId) {
       const isProvi =
-        (showBandFlow && sessionType === "provi_da_solo") ||
+        (showSessionStep && sessionType === "provi_da_solo") ||
         (proviDaSolo && slotAllowsProviDaSolo);
       if (!isProvi) {
         const savedDeclaration: CompanionDeclaration =
@@ -603,6 +635,71 @@ function PrenotazioniPageInner() {
       return;
     }
 
+    if (sessionType === "musica_insieme") {
+      const participants: MusicaInsiemeParticipantInput[] =
+        musicaInsiemeGuests
+          .map((row) => ({
+            firstName: row.firstName.trim(),
+            lastName: row.lastName.trim(),
+            email: row.email.trim(),
+          }))
+          .filter(
+            (row) =>
+              row.firstName.length > 0 &&
+              row.lastName.length > 0 &&
+              row.email.length > 0,
+          );
+      if (participants.length < 1) {
+        setError(
+          "Compila almeno un invitato (nome, cognome, email) per ripartire la quota sala.",
+        );
+        return;
+      }
+
+      setSubmitting(true);
+      setError(null);
+      setMessage(null);
+      let outcome: "redirect" | "done" = "done";
+      try {
+        const result = await createMusicaInsiemeBooking(supabase, {
+          roomId: selectedRoomId,
+          startAt: selectedSlot.startAt,
+          endAt: selectedSlot.endAt,
+          bandId:
+            musicaInsiemeNeedsBandStep && selectedBandId
+              ? selectedBandId
+              : undefined,
+          participants,
+        });
+        if (!result.success) {
+          setError(
+            result.errorMessage ??
+              "Impossibile registrare la sessione Musica di Insieme.",
+          );
+          return;
+        }
+        outcome = await finalizeBooking(
+          {
+            success: result.success,
+            bookingId: result.bookingId,
+            status: result.status ?? "pending_guests",
+            totalPriceEur: 0,
+            requiresApproval: false,
+            requiresPayment: false,
+            errorCode: result.errorCode as CreateBookingResult["errorCode"],
+            errorMessage: result.errorMessage,
+          },
+          false,
+          true,
+        );
+      } finally {
+        if (outcome !== "redirect") {
+          setSubmitting(false);
+        }
+      }
+      return;
+    }
+
     if (payMode === "credits_full" || payMode === "credits_partial") {
       setPayingWithCredits(true);
     } else {
@@ -612,7 +709,7 @@ function PrenotazioniPageInner() {
     setMessage(null);
 
     const isProviBooking =
-      showBandFlow && sessionType === "provi_da_solo"
+      showSessionStep && sessionType === "provi_da_solo"
         ? true
         : proviDaSolo && slotAllowsProviDaSolo;
 
@@ -627,11 +724,7 @@ function PrenotazioniPageInner() {
         proviDaSolo: isProviBooking,
         bandId: (() => {
           if (isProviBooking) return undefined;
-          if (
-            showBandFlow &&
-            sessionType === "band" &&
-            selectedBandId
-          ) {
+          if (showSessionStep && sessionType === "band" && selectedBandId) {
             return selectedBandId;
           }
           return defaultBookingBandId ?? undefined;
@@ -974,12 +1067,15 @@ function PrenotazioniPageInner() {
             <SessionTypeStep
               value={sessionType}
               onChange={setSessionType}
+              proviDaSoloAvailable={bandRequired}
+              musicaInsiemeAvailable={canMusicaInsieme}
               onContinue={handleSessionContinue}
             />
           </div>
         )}
 
-        {currentStepKey === "band" && sessionType === "band" && (
+        {currentStepKey === "band" &&
+          (sessionType === "band" || sessionType === "musica_insieme") && (
           <div className="mt-3 space-y-3 sm:mt-4">
             {myBands.length === 0 ? (
               <section className="space-y-6 rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm">
@@ -1046,7 +1142,7 @@ function PrenotazioniPageInner() {
               >
                 Continua
               </button>
-              {showBandFlow ? (
+              {showSessionStep ? (
                 <button
                   type="button"
                   onClick={() => goToStepIndex(stepIndex - 1)}
@@ -1216,13 +1312,20 @@ function PrenotazioniPageInner() {
                     {formatDurationLabel(durationMinutes)}
                   </dd>
                 </div>
-                {selectedBand && sessionType === "band" && (
+                {selectedBand &&
+                  (sessionType === "band" || sessionType === "musica_insieme") && (
                   <div className="flex justify-between gap-4">
                     <dt className="text-neutral-500">Band</dt>
                     <dd className="font-medium">{selectedBand.name}</dd>
                   </div>
                 )}
-                {(showBandFlow && sessionType === "provi_da_solo") && (
+                {sessionType === "musica_insieme" && (
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-neutral-500">Musica di Insieme</dt>
+                    <dd className="font-medium">Docente host</dd>
+                  </div>
+                )}
+                {(showSessionStep && sessionType === "provi_da_solo") && (
                   <div className="flex justify-between gap-4">
                     <dt className="text-neutral-500">PROVI DA SOLO</dt>
                     <dd className="font-medium">Sì</dd>
@@ -1231,15 +1334,25 @@ function PrenotazioniPageInner() {
                 <div className="flex justify-between gap-4 border-t border-neutral-100 pt-2">
                   <dt className="text-neutral-500">Totale</dt>
                   <dd className="text-lg font-semibold text-[var(--brand)]">
-                    {previewPrice != null ? formatEuro(previewPrice) : "—"}
+                    {isMusicaInsiemeSession
+                      ? "€ 0,00 (host)"
+                      : previewPrice != null
+                        ? formatEuro(previewPrice)
+                        : "—"}
                   </dd>
                 </div>
+                {isMusicaInsiemeSession ? (
+                  <p className="text-xs text-neutral-600 sm:text-sm">
+                    Il docente non paga la sala; ogni invitato riceverà il link
+                    per la propria quota.
+                  </p>
+                ) : null}
                 {collaboratorDiscountPercent > 0 ? (
                   <p className="text-sm text-neutral-600">
                     Sconto collaboratore −{collaboratorDiscountPercent}%
                   </p>
                 ) : null}
-                {slotAllowsProviDaSolo && !showBandFlow && (
+                {slotAllowsProviDaSolo && !showSessionStep && (
                   <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-3">
                     <label className="flex cursor-pointer items-start gap-3 text-sm">
                       <input
@@ -1262,7 +1375,7 @@ function PrenotazioniPageInner() {
                     </label>
                   </div>
                 )}
-                {creditBalance != null && (
+                {creditBalance != null && !isMusicaInsiemeSession && (
                   <div className="flex justify-between gap-4">
                     <dt className="text-neutral-500">Crediti</dt>
                     <dd className="text-right text-sm">
@@ -1286,7 +1399,7 @@ function PrenotazioniPageInner() {
               </dl>
               <BookingCompanionInvite
                 hidden={
-                  (showBandFlow && sessionType === "provi_da_solo") ||
+                  (showSessionStep && sessionType === "provi_da_solo") ||
                   (proviDaSolo && slotAllowsProviDaSolo)
                 }
                 declaration={companionDeclaration}
@@ -1294,6 +1407,10 @@ function PrenotazioniPageInner() {
                 inviteIds={companionInviteIds}
                 onInviteIds={setCompanionInviteIds}
                 onQuotaOkCount={setCompanionQuotaOkCount}
+                requirePayingGuestList={isMusicaInsiemeSession}
+                onPayingGuestsChange={
+                  isMusicaInsiemeSession ? setMusicaInsiemeGuests : undefined
+                }
               />
               {selectedSlot.leadTimeCategory === "approval" && !isCollaborator && (
                 <p className="mt-4 text-sm text-amber-800">
@@ -1304,55 +1421,68 @@ function PrenotazioniPageInner() {
             </div>
 
             <div className="flex flex-wrap gap-3">
-              {isCollaborator ? (
+              {isMusicaInsiemeSession ? (
                 <button
                   type="button"
-                  disabled={submitting || payingWithCredits}
-                  onClick={() => void handleConfirm("cash")}
+                  disabled={submitting}
+                  onClick={() => void handleConfirm("card")}
                   className="rounded-lg bg-[var(--brand)] px-5 py-2.5 text-sm font-medium text-white hover:bg-[var(--brand)]/90 disabled:opacity-60"
                 >
-                  {submitting ? "Conferma…" : "Contanti in sede"}
+                  {submitting ? "Registrazione…" : "Conferma sessione"}
                 </button>
-              ) : null}
-              <button
-                type="button"
-                disabled={submitting || payingWithCredits}
-                onClick={() => void handleConfirm("card")}
-                className={
-                  isCollaborator
-                    ? "rounded-lg border border-[var(--brand)] bg-white px-5 py-2.5 text-sm font-medium text-[var(--brand)] hover:bg-[var(--brand)]/5 disabled:opacity-60"
-                    : "rounded-lg bg-[var(--brand)] px-5 py-2.5 text-sm font-medium text-white hover:bg-[var(--brand)]/90 disabled:opacity-60"
-                }
-              >
-                {submitting
-                  ? "Reindirizzamento…"
-                  : canPayPartialCredits
-                    ? `Paga tutto con carta (${formatEuro(previewPrice ?? 0)})`
-                    : "Procedi al pagamento"}
-              </button>
-              {canPayPartialCredits && (
-                <button
-                  type="button"
-                  disabled={submitting || payingWithCredits}
-                  onClick={() => void handleConfirm("credits_partial")}
-                  className="rounded-lg border border-[var(--brand)] bg-white px-5 py-2.5 text-sm font-medium text-[var(--brand)] hover:bg-[var(--brand)]/5 disabled:opacity-60"
-                >
-                  {payingWithCredits
-                    ? "Preparazione…"
-                    : `Usa ${partialCredits} crediti + carta (${formatEuro(cardRemainderEur)})`}
-                </button>
-              )}
-              {canPayWithCredits && (
-                <button
-                  type="button"
-                  disabled={submitting || payingWithCredits}
-                  onClick={() => void handleConfirm("credits_full")}
-                  className="rounded-lg border border-[var(--brand)] bg-white px-5 py-2.5 text-sm font-medium text-[var(--brand)] hover:bg-[var(--brand)]/5 disabled:opacity-60"
-                >
-                  {payingWithCredits
-                    ? "Pagamento crediti…"
-                    : `Paga con crediti (${creditCost})`}
-                </button>
+              ) : (
+                <>
+                  {isCollaborator ? (
+                    <button
+                      type="button"
+                      disabled={submitting || payingWithCredits}
+                      onClick={() => void handleConfirm("cash")}
+                      className="rounded-lg bg-[var(--brand)] px-5 py-2.5 text-sm font-medium text-white hover:bg-[var(--brand)]/90 disabled:opacity-60"
+                    >
+                      {submitting ? "Conferma…" : "Contanti in sede"}
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    disabled={submitting || payingWithCredits}
+                    onClick={() => void handleConfirm("card")}
+                    className={
+                      isCollaborator
+                        ? "rounded-lg border border-[var(--brand)] bg-white px-5 py-2.5 text-sm font-medium text-[var(--brand)] hover:bg-[var(--brand)]/5 disabled:opacity-60"
+                        : "rounded-lg bg-[var(--brand)] px-5 py-2.5 text-sm font-medium text-white hover:bg-[var(--brand)]/90 disabled:opacity-60"
+                    }
+                  >
+                    {submitting
+                      ? "Reindirizzamento…"
+                      : canPayPartialCredits
+                        ? `Paga tutto con carta (${formatEuro(previewPrice ?? 0)})`
+                        : "Procedi al pagamento"}
+                  </button>
+                  {canPayPartialCredits && (
+                    <button
+                      type="button"
+                      disabled={submitting || payingWithCredits}
+                      onClick={() => void handleConfirm("credits_partial")}
+                      className="rounded-lg border border-[var(--brand)] bg-white px-5 py-2.5 text-sm font-medium text-[var(--brand)] hover:bg-[var(--brand)]/5 disabled:opacity-60"
+                    >
+                      {payingWithCredits
+                        ? "Preparazione…"
+                        : `Usa ${partialCredits} crediti + carta (${formatEuro(cardRemainderEur)})`}
+                    </button>
+                  )}
+                  {canPayWithCredits && (
+                    <button
+                      type="button"
+                      disabled={submitting || payingWithCredits}
+                      onClick={() => void handleConfirm("credits_full")}
+                      className="rounded-lg border border-[var(--brand)] bg-white px-5 py-2.5 text-sm font-medium text-[var(--brand)] hover:bg-[var(--brand)]/5 disabled:opacity-60"
+                    >
+                      {payingWithCredits
+                        ? "Pagamento crediti…"
+                        : `Paga con crediti (${creditCost})`}
+                    </button>
+                  )}
+                </>
               )}
               <button
                 type="button"

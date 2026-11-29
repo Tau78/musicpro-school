@@ -511,6 +511,46 @@ export interface Database {
         };
         Relationships: [];
       };
+      booking_participants: {
+        Row: {
+          id: string;
+          booking_id: string;
+          member_id: string | null;
+          first_name: string;
+          last_name: string;
+          email: string;
+          price_eur: number;
+          status: "pending_payment" | "paid" | "waived";
+          payment_method: "stripe" | "credits" | "nexi" | "cash" | null;
+          invite_token: string;
+          payment_link_url: string | null;
+          payment_link_id: string | null;
+          paid_at: string | null;
+          nexi_cod_trans: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          booking_id: string;
+          member_id?: string | null;
+          first_name: string;
+          last_name: string;
+          email: string;
+          price_eur: number;
+          status?: "pending_payment" | "paid" | "waived";
+          payment_method?: "stripe" | "credits" | "nexi" | "cash" | null;
+          invite_token?: string;
+          payment_link_url?: string | null;
+          payment_link_id?: string | null;
+          paid_at?: string | null;
+          nexi_cod_trans?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["booking_participants"]["Insert"]
+        >;
+        Relationships: [];
+      };
       booking_email_log: {
         Row: {
           id: string;
@@ -2262,6 +2302,7 @@ export interface Database {
             | "quota_associativa"
             | "quota_multi_pay"
             | "room_booking"
+            | "room_booking_participant"
             | "shop_credit_package"
             | "lesson_pack"
             | "market";
@@ -2277,6 +2318,7 @@ export interface Database {
           enrollment_id: string | null;
           quota_payment_id: string | null;
           booking_id: string | null;
+          booking_participant_id: string | null;
           member_id: string | null;
           package_id: string | null;
           lesson_pack_payment_id: string | null;
@@ -2292,6 +2334,7 @@ export interface Database {
             | "quota_associativa"
             | "quota_multi_pay"
             | "room_booking"
+            | "room_booking_participant"
             | "shop_credit_package"
             | "lesson_pack"
             | "market";
@@ -2307,6 +2350,7 @@ export interface Database {
           enrollment_id?: string | null;
           quota_payment_id?: string | null;
           booking_id?: string | null;
+          booking_participant_id?: string | null;
           member_id?: string | null;
           package_id?: string | null;
           lesson_pack_payment_id?: string | null;
@@ -2504,6 +2548,16 @@ export interface Database {
           p_option_ids?: string[] | null;
           p_notes?: string | null;
           p_microphone_count?: number;
+        };
+        Returns: Json;
+      };
+      create_musica_insieme_booking: {
+        Args: {
+          p_room_id: string;
+          p_start_at: string;
+          p_end_at: string;
+          p_band_id?: string | null;
+          p_participants?: Json;
         };
         Returns: Json;
       };

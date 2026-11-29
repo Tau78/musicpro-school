@@ -92,6 +92,7 @@ export const SLOT_DURATION_MINUTES = 60;
 
 export type BookingStatus =
   | "pending"
+  | "pending_guests"
   | "pending_approval"
   | "confirmed"
   | "cancelled";
@@ -2365,6 +2366,8 @@ export function bookingStatusLabel(
       return "In attesa pagamento";
     case "pending_approval":
       return "In attesa approvazione";
+    case "pending_guests":
+      return "In attesa pagamenti invitati";
     case "cancelled":
       return "Annullata";
     default:

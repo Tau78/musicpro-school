@@ -110,6 +110,33 @@ export {
   utcIsoToRomeLocalInput,
 } from "./bookings";
 export {
+  MUSICA_INSIEME_SUBJECT_SLUG,
+  canOpenMusicaInsiemeBooking,
+  createMusicaInsiemeBooking,
+  memberTeachesSubjectSlug,
+  splitBookingPriceAmongParticipants,
+} from "./musica-insieme-booking";
+export type {
+  BookingKind,
+  CreateMusicaInsiemeBookingParams,
+  CreateMusicaInsiemeBookingResult,
+  MusicaInsiemeBookingStatus,
+  MusicaInsiemeCompanionDeclaration,
+  MusicaInsiemeParticipantInput,
+} from "./musica-insieme-booking";
+export {
+  bookingParticipantNeedsPayment,
+  bookingParticipantStatusLabel,
+  describeBookingParticipantSummary,
+  getBookingParticipantByInviteToken,
+  requestBookingParticipantPaymentUrl,
+} from "./booking-participants";
+export type {
+  BookingParticipantLanding,
+  BookingParticipantPaymentUrlOptions,
+  BookingParticipantStatus,
+} from "./booking-participants";
+export {
   createCancellationPenaltyRule,
   deleteCancellationPenaltyRule,
   listCancellationPenaltyRules,

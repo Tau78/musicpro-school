@@ -290,7 +290,10 @@ Deno.serve(async (req) => {
     if (enrollmentId) triggerCompletaInvioIscrizione(enrollmentId);
   }
 
-  if (flow === 'room_booking' && !duplicate) {
+  if (
+    (flow === 'room_booking' || flow === 'room_booking_participant') &&
+    !duplicate
+  ) {
     const bookingId = String(result.booking_id ?? '').trim();
     if (bookingId) {
       try {

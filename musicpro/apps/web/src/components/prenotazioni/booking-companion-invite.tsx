@@ -29,6 +29,12 @@ function emptyRow(): GuestRow {
   };
 }
 
+export type PayingGuestRow = {
+  firstName: string;
+  lastName: string;
+  email: string;
+};
+
 export function BookingCompanionInvite({
   hidden,
   declaration,
@@ -36,6 +42,8 @@ export function BookingCompanionInvite({
   inviteIds,
   onInviteIds,
   onQuotaOkCount,
+  requirePayingGuestList = false,
+  onPayingGuestsChange,
 }: {
   hidden: boolean;
   declaration: CompanionDeclaration;
@@ -43,6 +51,9 @@ export function BookingCompanionInvite({
   inviteIds: string[];
   onInviteIds: (ids: string[]) => void;
   onQuotaOkCount: (count: number) => void;
+  /** Musica di Insieme: elenco invitati obbligatorio per split pagamento sala. */
+  requirePayingGuestList?: boolean;
+  onPayingGuestsChange?: (guests: PayingGuestRow[]) => void;
 }) {
   const [rows, setRows] = useState<GuestRow[]>([emptyRow()]);
   const [sending, setSending] = useState(false);
@@ -57,6 +68,20 @@ export function BookingCompanionInvite({
   useEffect(() => {
     onQuotaOkCount(quotaOkCount);
   }, [onQuotaOkCount, quotaOkCount]);
+
+  useEffect(() => {
+    if (!requirePayingGuestList || !onPayingGuestsChange) return;
+    const guests = rows
+      .map((row) => ({
+        firstName: row.firstName.trim(),
+        lastName: row.lastName.trim(),
+        email: row.email.trim(),
+      }))
+      .filter(
+        (row) => row.firstName || row.lastName || row.email,
+      );
+    onPayingGuestsChange(guests);
+  }, [onPayingGuestsChange, requirePayingGuestList, rows]);
 
   useEffect(() => {
     if (declaration !== "need_quota") return;
@@ -247,7 +272,56 @@ export function BookingCompanionInvite({
         </label>
       </fieldset>
 
-      {declaration === "need_quota" && (
+      {requirePayingGuestList && (
+        <div className="space-y-2 rounded-lg border border-neutral-200 bg-neutral-50/80 p-3">
+          <p className="text-sm font-medium text-neutral-900">
+            Invitati che pagano la quota sala
+          </p>
+          <p className="text-xs text-neutral-600">
+            Almeno una riga con nome, cognome e email.
+          </p>
+          {rows.map((row) => (
+            <div
+              key={`pay-${row.key}`}
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              <input
+                type="text"
+                value={row.firstName}
+                onChange={(e) => updateRow(row.key, { firstName: e.target.value })}
+                placeholder="Nome"
+                autoComplete="given-name"
+                className={inputClass}
+              />
+              <input
+                type="text"
+                value={row.lastName}
+                onChange={(e) => updateRow(row.key, { lastName: e.target.value })}
+                placeholder="Cognome"
+                autoComplete="family-name"
+                className={inputClass}
+              />
+              <input
+                type="email"
+                value={row.email}
+                onChange={(e) => updateRow(row.key, { email: e.target.value })}
+                placeholder="Email"
+                autoComplete="email"
+                className={`${inputClass} min-w-[10rem] sm:flex-[1.4]`}
+              />
+            </div>
+          ))}
+          <button
+            type="button"
+            onClick={() => setRows((prev) => [...prev, emptyRow()])}
+            className="rounded-lg border border-neutral-300 px-2.5 py-1.5 text-sm font-medium text-neutral-700 hover:bg-white"
+          >
+            + Invitato
+          </button>
+        </div>
+      )}
+
+      {declaration === "need_quota" && !requirePayingGuestList && (
         <div className="space-y-2">
           {rows.map((row) => (
             <div
