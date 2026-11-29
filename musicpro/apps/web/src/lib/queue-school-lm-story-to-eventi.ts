@@ -426,9 +426,13 @@ export async function publishSchoolLastMinuteDigestStories(
         previous?.planId,
       );
 
+      const occupancyEndAt = bundle.slots.reduce((latest, slot) => {
+        return Date.parse(slot.endAt) > Date.parse(latest) ? slot.endAt : latest;
+      }, bundle.slots[0].endAt);
       const png = await renderLastMinuteDigestPng({
         dayRome: bundle.dayRome,
         slotsLiberi: bundle.slots.length,
+        occupancyEndAt,
       });
 
       const queued = await queueDigestDayToEventi(eventi, bundle.dayRome, png);

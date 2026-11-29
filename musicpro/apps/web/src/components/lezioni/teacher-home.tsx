@@ -2,10 +2,12 @@ import Link from "next/link";
 import { Children, type ReactNode } from "react";
 
 import {
+  getTeacherProfile,
   listCoordinatedCourses,
   listCourses,
   listIntentsForTeacher,
   listLessonsInRange,
+  listRoomsForLessons,
   listUnplacedLessons,
   todayInRome,
   type CalendarLesson,
@@ -23,7 +25,6 @@ import {
   UpcomingLessonsSection,
 } from "@/components/lezioni/teacher-home-blocks";
 import { courseSlotLabel } from "@/components/lezioni/course-labels";
-import { formatLessonWhen } from "@/lib/ui/associate-theme";
 import { createClient } from "@/lib/supabase/server";
 
 const PREVIEW = 4;
@@ -35,6 +36,8 @@ export type TeacherHomeData = {
   courses: Course[];
   coordinatedCount: number;
   enrollmentIntentCount: number;
+  canReschedule: boolean;
+  rooms: { id: string; name: string }[];
 };
 
 export async function loadTeacherHomeData(
@@ -42,7 +45,7 @@ export async function loadTeacherHomeData(
 ): Promise<TeacherHomeData> {
   const supabase = await createClient();
   const today = todayInRome();
-  const [past, upcoming, unplaced, courses, coordinated, enrollmentIntents] =
+  const [past, upcoming, unplaced, courses, coordinated, enrollmentIntents, rooms, profile] =
     await Promise.all([
     listLessonsInRange(supabase, {
       from: addRomeDays(today, -14),
@@ -58,6 +61,8 @@ export async function loadTeacherHomeData(
     listCourses(supabase, { titularMemberId: memberId, status: "attivo" }),
     listCoordinatedCourses(supabase, memberId),
     listIntentsForTeacher(supabase).catch(() => []),
+    listRoomsForLessons(supabase),
+    getTeacherProfile(supabase, memberId),
   ]);
 
   return {
@@ -77,6 +82,8 @@ export async function loadTeacherHomeData(
     enrollmentIntentCount: enrollmentIntents.filter(
       (row) => row.paymentState !== "converted",
     ).length,
+    canReschedule: profile?.canReschedule ?? false,
+    rooms: rooms.map((room) => ({ id: room.id, name: room.name })),
   };
 }
 
@@ -133,12 +140,15 @@ export function TeacherHome({
 
       <UpcomingLessonsSection
         actorMemberId={actorMemberId}
-        lessons={data.upcoming.map((lesson) => ({
+        canReschedule={data.canReschedule}
+        rooms={data.rooms}
+        lessons={data.upcoming.slice(0, PREVIEW).map((lesson) => ({
           id: lesson.id,
           title: lessonLabel(lesson),
           meta: lessonMeta(lesson),
           href: `/lezioni/corsi/${lesson.courseId}`,
           canCancel: !lesson.hasAttendance && !lesson.id.startsWith("hold:"),
+          lesson,
         }))}
       />
 
@@ -333,10 +343,26 @@ function attendanceWhenLabel(lesson: CalendarLesson): string {
 }
 
 function lessonMeta(lesson: CalendarLesson): string {
-  const when = lesson.startsAt ? formatLessonWhen(lesson.startsAt) : "—";
+  const when = lesson.startsAt ? lessonWhenWithDate(lesson.startsAt) : "—";
   const who = lesson.studentNames.slice(0, 2).join(", ");
   const room = lesson.roomName?.trim();
   return [when, who, room].filter(Boolean).join(" · ");
+}
+
+function lessonWhenWithDate(startsAt: string): string {
+  const date = new Date(startsAt);
+  const day = new Intl.DateTimeFormat("it-IT", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "Europe/Rome",
+  }).format(date);
+  const time = new Intl.DateTimeFormat("it-IT", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/Rome",
+  }).format(date);
+  return `${day} · ${time}`;
 }
 
 function addRomeDays(date: string, days: number): string {

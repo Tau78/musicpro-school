@@ -46,8 +46,27 @@ async function loadFonts() {
   ];
 }
 
-export function lastMinuteStoryWhenLabel(dayRome: string, todayRome = romeToday()): string {
-  if (dayRome === todayRome) return "STASERA";
+function romeMinutesFromIso(iso: string): number {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Rome",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(iso));
+  const hour = Number(parts.find((p) => p.type === "hour")?.value ?? 0);
+  const minute = Number(parts.find((p) => p.type === "minute")?.value ?? 0);
+  return hour * 60 + minute;
+}
+
+export function lastMinuteStoryWhenLabel(
+  dayRome: string,
+  todayRome = romeToday(),
+  occupancyEndAt?: string,
+): string {
+  const eveningOccupancy =
+    occupancyEndAt == null ? true : romeMinutesFromIso(occupancyEndAt) > 20 * 60;
+
+  if (dayRome === todayRome) return eveningOccupancy ? "STASERA" : "OGGI";
   const [y, m, d] = todayRome.split("-").map(Number);
   const tomorrow = new Date(Date.UTC(y, m - 1, d + 1, 12, 0, 0));
   const tomorrowRome = new Intl.DateTimeFormat("en-CA", {
@@ -64,6 +83,7 @@ export interface RenderDigestImageInput {
   dayRome: string;
   slotsLiberi: number;
   whenLabel?: string;
+  occupancyEndAt?: string;
 }
 
 export async function renderLastMinuteDigestPng(
@@ -72,7 +92,9 @@ export async function renderLastMinuteDigestPng(
   const bgDataUri = `data:image/jpeg;base64,${LM_DIGEST_BG_BASE64}`;
   const logoDataUri = `data:image/png;base64,${LM_LOGO_PNG_BASE64}`;
   const fonts = await loadFonts();
-  const when = input.whenLabel ?? lastMinuteStoryWhenLabel(input.dayRome);
+  const when =
+    input.whenLabel ??
+    lastMinuteStoryWhenLabel(input.dayRome, romeToday(), input.occupancyEndAt);
   const headline = `C'è una offerta last minute per ${when}!`;
   const scarcity = `Slot ancora liberi: ${input.slotsLiberi}`;
 
