@@ -6,6 +6,7 @@ import {
   getCurrentMemberWithRoles,
   getMemberById,
   getMemberCreditBalance,
+  getTeacherProfile,
   listAnnualQuotaSettings,
   listMemberAnnualQuotas,
   listMyBands,
@@ -28,6 +29,7 @@ import { DeleteAccountButton } from "@/components/auth/delete-account-button";
 import { PasskeySettings } from "@/components/auth/passkey-settings";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { MailingOptInToggle } from "@/components/dashboard/mailing-opt-in-toggle";
+import { TeacherWeeklyScheduleEmailToggle } from "@/components/dashboard/teacher-weekly-schedule-toggle";
 import { MyReimbursements } from "@/components/dashboard/my-reimbursements";
 import { MemberBandNameForm } from "@/components/dashboard/member-band-name-form";
 import { ProfileSettingsForm } from "@/components/dashboard/profile-settings-form";
@@ -53,6 +55,7 @@ export default async function DashboardImpostazioniPage() {
   const showQuotaUi = isAssociatoMember(ui.roles);
   const showPersonalCredits = !ui.switching || ui.view === "associato";
   const showMyNotule = !ui.switching || ui.view === "docente";
+  const isDocente = member.roles.includes(MemberRole.Docente);
 
   const [
     profile,
@@ -64,6 +67,7 @@ export default async function DashboardImpostazioniPage() {
     quotaSettings,
     tutorWards,
     membershipStatus,
+    teacherProfile,
   ] = await Promise.all([
     getMemberById(supabase, member.id),
     listReimbursements(supabase, { memberId: member.id }),
@@ -80,6 +84,9 @@ export default async function DashboardImpostazioniPage() {
       : Promise.resolve([]),
     listTutorWards(supabase, member.id).catch(() => []),
     getMembershipStatus(supabase, member.id).catch(() => null),
+    isDocente
+      ? getTeacherProfile(supabase, member.id).catch(() => null)
+      : Promise.resolve(null),
   ]);
 
   const inAdminShell = canAccessAdmin(ui.roles);
@@ -306,10 +313,17 @@ export default async function DashboardImpostazioniPage() {
         summary={detail?.mailingOptIn !== false ? "Aggiornamenti attivi" : "Disiscritto"}
         icon="✉️"
       >
-        <MailingOptInToggle
-          memberId={member.id}
-          initialOptIn={detail?.mailingOptIn ?? true}
-        />
+        <div className="space-y-5">
+          <MailingOptInToggle
+            memberId={member.id}
+            initialOptIn={detail?.mailingOptIn ?? true}
+          />
+          {isDocente ? (
+            <TeacherWeeklyScheduleEmailToggle
+              initialEnabled={teacherProfile?.weeklyScheduleEmail ?? false}
+            />
+          ) : null}
+        </div>
       </MemberSettingsSection>
 
       <MemberSettingsSection

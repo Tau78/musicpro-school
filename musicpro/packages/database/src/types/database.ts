@@ -1381,6 +1381,7 @@ export interface Database {
           can_reschedule: boolean;
           can_close_courses: boolean;
           payment_visibility: "status" | "amounts" | "hidden";
+          weekly_schedule_email: boolean;
           created_at: string;
           updated_at: string;
         };
@@ -1390,8 +1391,27 @@ export interface Database {
           can_reschedule?: boolean;
           can_close_courses?: boolean;
           payment_visibility?: "status" | "amounts" | "hidden";
+          weekly_schedule_email?: boolean;
         };
         Update: Partial<Database["public"]["Tables"]["teacher_profiles"]["Insert"]>;
+        Relationships: [];
+      };
+      teacher_weekly_schedule_log: {
+        Row: {
+          id: string;
+          member_id: string;
+          week_start: string;
+          sent_at: string;
+        };
+        Insert: {
+          id?: string;
+          member_id: string;
+          week_start: string;
+          sent_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["teacher_weekly_schedule_log"]["Insert"]
+        >;
         Relationships: [];
       };
       teacher_default_tutors: {
@@ -2751,6 +2771,12 @@ export interface Database {
       assign_default_tutor_on_course: {
         Args: {
           p_course_id: string;
+        };
+        Returns: undefined;
+      };
+      teacher_set_weekly_schedule_email: {
+        Args: {
+          p_enabled: boolean;
         };
         Returns: undefined;
       };

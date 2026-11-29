@@ -550,6 +550,22 @@ export {
   setTeacherPayRate,
   setTeacherSubjects,
 } from "./lessons-settings";
+export {
+  buildTeacherWeeklyScheduleEmail,
+  claimTeacherWeeklyScheduleSend,
+  incomingWeekBoundsIfDue,
+  isoWeekdayInRome,
+  listTeachersForWeeklyScheduleEmail,
+  loadTeacherWeekLessons,
+  sendTeacherWeeklyScheduleEmail,
+  setTeacherWeeklyScheduleEmail,
+  weeklyScheduleGridMinutes,
+} from "./teacher-weekly-schedule";
+export type {
+  IncomingWeekBounds,
+  SendTeacherWeeklyScheduleEmailInput,
+  TeacherWeeklyScheduleRecipient,
+} from "./teacher-weekly-schedule";
 export type {
   CourseKind,
   CoursePackPrice,
