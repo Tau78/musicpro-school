@@ -2510,15 +2510,10 @@ export interface Database {
       create_musica_insieme_booking: {
         Args: {
           p_room_id: string;
-          p_member_id: string;
           p_start_at: string;
           p_end_at: string;
           p_band_id?: string | null;
-          p_companion_declaration: "all_ok" | "need_quota";
-          p_companion_invite_ids: string[];
-          p_companion_quota_ok_count: number;
-          p_notes?: string | null;
-          p_microphone_count?: number;
+          p_participants?: Json;
         };
         Returns: Json;
       };

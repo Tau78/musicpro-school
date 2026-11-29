@@ -18,17 +18,20 @@ export type MusicaInsiemeBookingStatus =
 
 export type MusicaInsiemeCompanionDeclaration = "all_ok" | "need_quota";
 
+export type MusicaInsiemeParticipantInput = {
+  firstName: string;
+  lastName: string;
+  email: string;
+  memberId?: string | null;
+};
+
 export type CreateMusicaInsiemeBookingParams = {
   roomId: string;
-  memberId: string;
   startAt: string;
   endAt: string;
   bandId?: string | null;
-  companionDeclaration: MusicaInsiemeCompanionDeclaration;
-  companionInviteIds: string[];
-  companionQuotaOkCount: number;
-  notes?: string | null;
-  microphoneCount?: number;
+  /** Almeno un invitato pagante (RPC richiede nome, cognome, email). */
+  participants: MusicaInsiemeParticipantInput[];
 };
 
 export type CreateMusicaInsiemeBookingResult = Omit<
@@ -174,23 +177,35 @@ export async function createMusicaInsiemeBooking(
   client: MusicaInsiemeClient,
   params: CreateMusicaInsiemeBookingParams,
 ): Promise<CreateMusicaInsiemeBookingResult> {
-  const micRaw = params.microphoneCount ?? 0;
-  const microphoneCount = Math.min(
-    4,
-    Math.max(0, Number.isFinite(micRaw) ? Math.trunc(micRaw) : 0),
-  );
+  const participants = params.participants
+    .map((row) => ({
+      first_name: row.firstName.trim(),
+      last_name: row.lastName.trim(),
+      email: row.email.trim().toLowerCase(),
+      ...(row.memberId ? { member_id: row.memberId } : {}),
+    }))
+    .filter(
+      (row) =>
+        row.first_name.length > 0 &&
+        row.last_name.length > 0 &&
+        row.email.length > 0,
+    );
+
+  if (participants.length < 1) {
+    return {
+      success: false,
+      errorCode: "INVALID_PARTICIPANTS",
+      errorMessage:
+        "Aggiungi almeno un invitato con nome, cognome e email per la ripartizione della quota sala.",
+    };
+  }
 
   const { data, error } = await client.rpc("create_musica_insieme_booking", {
     p_room_id: params.roomId,
-    p_member_id: params.memberId,
     p_start_at: params.startAt,
     p_end_at: params.endAt,
     p_band_id: params.bandId ?? null,
-    p_companion_declaration: params.companionDeclaration,
-    p_companion_invite_ids: params.companionInviteIds,
-    p_companion_quota_ok_count: params.companionQuotaOkCount,
-    p_notes: params.notes?.trim() || null,
-    p_microphone_count: microphoneCount,
+    p_participants: participants,
   });
 
   if (error) {

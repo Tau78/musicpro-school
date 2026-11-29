@@ -1,11 +1,12 @@
 "use client";
 
-export type SessionType = "band" | "provi_da_solo";
+export type SessionType = "band" | "provi_da_solo" | "musica_insieme";
 
 interface SessionTypeStepProps {
   value: SessionType;
   onChange: (value: SessionType) => void;
   proviDaSoloAvailable?: boolean;
+  musicaInsiemeAvailable?: boolean;
   onContinue: () => void;
 }
 
@@ -13,6 +14,7 @@ export function SessionTypeStep({
   value,
   onChange,
   proviDaSoloAvailable = true,
+  musicaInsiemeAvailable = false,
   onContinue,
 }: SessionTypeStepProps) {
   return (
@@ -22,7 +24,8 @@ export function SessionTypeStep({
           Tipo di sessione
         </h2>
         <p className="mt-2 text-sm text-neutral-600">
-          Scegli se prenotare con la tua band o in modalità prova da solo.
+          Band, prova da solo
+          {musicaInsiemeAvailable ? " o sessione Musica di Insieme" : ""}.
         </p>
       </div>
 
@@ -73,6 +76,28 @@ export function SessionTypeStep({
             </span>
           </span>
         </label>
+
+        {musicaInsiemeAvailable ? (
+          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-neutral-200 p-4 hover:border-[var(--brand)]">
+            <input
+              type="radio"
+              name="session-type"
+              value="musica_insieme"
+              checked={value === "musica_insieme"}
+              onChange={() => onChange("musica_insieme")}
+              className="mt-1"
+            />
+            <span>
+              <span className="block font-medium text-neutral-900">
+                Musica di Insieme
+              </span>
+              <span className="mt-1 block text-sm text-neutral-600">
+                Sessione collettiva in sala: tu confermi senza pagare; gli
+                invitati riceveranno il link per la propria quota.
+              </span>
+            </span>
+          </label>
+        ) : null}
       </div>
 
       <button

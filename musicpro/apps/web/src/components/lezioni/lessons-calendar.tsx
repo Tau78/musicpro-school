@@ -77,7 +77,12 @@ export interface CalendarLesson {
   hasAttendance?: boolean;
   bookingId?: string | null;
   source?: "lesson" | "booking" | "external";
-  bookingStatus?: "pending" | "pending_approval" | "confirmed" | "cancelled";
+  bookingStatus?:
+    | "pending"
+    | "pending_guests"
+    | "pending_approval"
+    | "confirmed"
+    | "cancelled";
   proviDaSolo?: boolean;
   calendarColorId?: string | null;
   placement?: "scheduled" | "da_piazzare" | "da_recuperare";

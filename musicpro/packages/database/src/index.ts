@@ -122,6 +122,7 @@ export type {
   CreateMusicaInsiemeBookingResult,
   MusicaInsiemeBookingStatus,
   MusicaInsiemeCompanionDeclaration,
+  MusicaInsiemeParticipantInput,
 } from "./musica-insieme-booking";
 export {
   bookingParticipantNeedsPayment,
