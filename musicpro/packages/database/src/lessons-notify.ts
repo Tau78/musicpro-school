@@ -26,6 +26,20 @@ export type LessonScheduleNotifyKind =
   | "to_recover"
   | "substitute";
 
+/** Snapshot orario/sala per email di spostamento (prima del reload DB). */
+export type LessonMoveChange = {
+  before: {
+    startsAt: string;
+    endsAt: string | null;
+    roomId: string | null;
+  };
+  after: {
+    startsAt: string;
+    endsAt: string | null;
+    roomId: string | null;
+  };
+};
+
 type CourseNotifyRow = {
   id: string;
   name: string;
@@ -71,6 +85,62 @@ function whenLabel(
   const iso = startsAt ?? originalStartsAt;
   if (!iso) return "data da definire";
   return formatRomeDateTime(iso);
+}
+
+function formatRomeTime(iso: string): string {
+  return new Intl.DateTimeFormat("it-IT", {
+    timeZone: ROME,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date(iso));
+}
+
+function formatRomeDateShort(iso: string): string {
+  return new Intl.DateTimeFormat("it-IT", {
+    timeZone: ROME,
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(new Date(iso));
+}
+
+export function formatLessonSlotRange(
+  startsAt: string,
+  endsAt: string | null,
+): string {
+  const date = formatRomeDateShort(startsAt);
+  const startTime = formatRomeTime(startsAt);
+  if (!endsAt) return `${date} ${startTime}`;
+  const endTime = formatRomeTime(endsAt);
+  return `${date} ${startTime}–${endTime}`;
+}
+
+async function loadTeacherDisplayName(
+  client: NotifyClient,
+  memberId: string,
+): Promise<string> {
+  const id = memberId.trim();
+  if (!id) return "—";
+  const { data, error } = await client
+    .from("members")
+    .select("first_name, last_name")
+    .eq("id", id)
+    .maybeSingle();
+  if (error || !data) return "—";
+  const first = String(data.first_name ?? "").trim();
+  const last = String(data.last_name ?? "").trim();
+  const full = `${last} ${first}`.trim();
+  return full || "—";
+}
+
+async function roomLabelForId(
+  client: NotifyClient,
+  roomId: string | null,
+  courseKind: CourseNotifyRow["course_kind"],
+): Promise<string> {
+  const name = await loadRoomName(client, roomId);
+  return roomLabel(name, courseKind);
 }
 
 function roomLabel(
@@ -146,6 +216,45 @@ function scheduleBody(params: {
     );
   }
   lines.push("", "MusicPro School");
+  return lines.join("\n");
+}
+
+function scheduleBodyMoved(params: {
+  courseName: string;
+  beforeWhen: string;
+  afterWhen: string;
+  beforeRoom: string;
+  afterRoom: string;
+  teacherLabel: string;
+  alsoFollowing?: boolean;
+  audience: "family" | "teacher";
+}): string {
+  const intro =
+    params.audience === "family"
+      ? `abbiamo aggiornato l'appuntamento della lezione di ${params.courseName}.`
+      : `la lezione di ${params.courseName} è stata spostata in calendario.`;
+  const lines = [
+    "Ciao,",
+    "",
+    intro,
+    "",
+    "Riepilogo (prima → dopo):",
+    `Data e ora: ${params.beforeWhen} → ${params.afterWhen}`,
+    `Docente: ${params.teacherLabel}`,
+    `Sala: ${params.beforeRoom} → ${params.afterRoom}`,
+  ];
+  if (params.alsoFollowing) {
+    lines.push(
+      "",
+      "Anche le lezioni successive dello stesso corso sono state spostate dello stesso intervallo.",
+    );
+  }
+  lines.push(
+    "",
+    "Per dettagli e altre lezioni apri MusicPro School.",
+    "",
+    "MusicPro School",
+  );
   return lines.join("\n");
 }
 
@@ -243,6 +352,8 @@ export async function notifyLessonScheduleChange(
     notifyFamily?: boolean;
     notifyTeachers?: boolean;
     alsoFollowing?: boolean;
+    /** Per kind `moved`: confronto prima/dopo (se assente, testo legacy). */
+    moveChange?: LessonMoveChange;
   },
 ): Promise<void> {
   const { data: lesson, error: lessonError } = await client
@@ -267,39 +378,96 @@ export async function notifyLessonScheduleChange(
   const when = whenLabel(lesson.starts_at, lesson.original_starts_at);
   const room = roomLabel(roomName, course.course_kind);
   const copy = scheduleCopy(input.kind);
-  const subject = `${copy.subjectPrefix} — ${course.name}`;
   const alsoFollowing = input.kind === "moved" && input.alsoFollowing;
-  const familyBody = scheduleBody({
-    lead: copy.familyLead,
-    courseName: course.name,
-    when,
-    room,
-    alsoFollowing,
-  });
+  const moveChange =
+    input.kind === "moved" ? input.moveChange : undefined;
+  const subject =
+    moveChange && input.kind === "moved"
+      ? `${copy.subjectPrefix} — ${course.name} (${formatRomeDateShort(moveChange.before.startsAt)})`
+      : `${copy.subjectPrefix} — ${course.name}`;
+
+  let familyBody: string;
+  let teacherBody: string;
+  if (moveChange) {
+    const teacherLabel = await loadTeacherDisplayName(
+      client,
+      course.titular_member_id,
+    );
+    const [beforeRoom, afterRoom] = await Promise.all([
+      roomLabelForId(
+        client,
+        moveChange.before.roomId,
+        course.course_kind,
+      ),
+      roomLabelForId(
+        client,
+        moveChange.after.roomId,
+        course.course_kind,
+      ),
+    ]);
+    const beforeWhen = formatLessonSlotRange(
+      moveChange.before.startsAt,
+      moveChange.before.endsAt,
+    );
+    const afterWhen = formatLessonSlotRange(
+      moveChange.after.startsAt,
+      moveChange.after.endsAt,
+    );
+    const movedBase = {
+      courseName: course.name,
+      beforeWhen,
+      afterWhen,
+      beforeRoom,
+      afterRoom,
+      teacherLabel,
+      alsoFollowing,
+    };
+    familyBody = scheduleBodyMoved({ ...movedBase, audience: "family" });
+    teacherBody = scheduleBodyMoved({ ...movedBase, audience: "teacher" });
+  } else {
+    familyBody = scheduleBody({
+      lead: copy.familyLead,
+      courseName: course.name,
+      when,
+      room,
+      alsoFollowing,
+    });
+    teacherBody = scheduleBody({
+      lead: copy.teacherLead,
+      courseName: course.name,
+      when,
+      room,
+      alsoFollowing,
+    });
+  }
+
+  const mailCta = {
+    title: copy.subjectPrefix,
+    cta: { href: SCHOOL_APP_URL, label: "Apri MusicPro School" } as const,
+  };
 
   if (input.notifyFamily !== false) {
     const memberIds = await familyMemberIdsForLesson(client, lesson);
-    await notifyFamilies(client, memberIds, subject, familyBody, {
-      title: copy.subjectPrefix,
-      cta: { href: SCHOOL_APP_URL, label: "Apri MusicPro School" },
-    });
+    await notifyFamilies(client, memberIds, subject, familyBody, mailCta);
   }
 
   if (!input.notifyTeachers) return;
 
-  // lessons / course_teachers non hanno colonna supplente o teacher override.
   const teacherEmails = await loadTeacherEmails(client, [
     course.titular_member_id,
   ]);
-  const teacherBody = scheduleBody({
-    lead: copy.teacherLead,
-    courseName: course.name,
-    when,
-    room,
-    alsoFollowing,
-  });
+  const { html: teacherHtml, text: teacherText } = brandedLessonMail(
+    mailCta.title,
+    teacherBody,
+    mailCta.cta,
+  );
   for (const to of teacherEmails) {
-    await sendSingleEmail(client, { to, subject, body: teacherBody });
+    await sendSingleEmail(client, {
+      to,
+      subject,
+      body: teacherText,
+      html: teacherHtml,
+    });
   }
 }
 
