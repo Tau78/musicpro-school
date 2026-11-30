@@ -13,6 +13,7 @@ import {
   bookingStatusLabel,
   calculateBookingPrice,
   createBooking,
+  createMusicaInsiemeBooking,
   creditsForBookingPrice,
   debitBookingCredits,
   describeBookingPaymentForAdmin,
@@ -36,6 +37,7 @@ import { BookingEmailLogPanel } from "@/components/admin/booking-email-log-panel
 import { SettlementMethodPicker } from "@/components/admin/settlement-method-picker";
 import { requestBookingCalendarSync } from "@/lib/calendar/sync-booking";
 import { requestBookingConfirmationEmail } from "@/lib/booking/send-confirmation-email";
+import { requestParticipantInviteEmails } from "@/lib/booking/send-participant-invite-emails";
 import { createClient } from "@/lib/supabase/client";
 
 export type BookingCalendarDraft = {
@@ -122,6 +124,15 @@ export function BookingCalendarDialog({
   const [deleting, setDeleting] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [musicaGuests, setMusicaGuests] = useState<
+    { firstName: string; lastName: string; email: string }[]
+  >([{ firstName: "", lastName: "", email: "" }]);
+
+  useEffect(() => {
+    if (bookingKind === "musica_insieme" && mode === "create") {
+      setSendConfirmEmail(true);
+    }
+  }, [bookingKind, mode]);
 
   useEffect(() => {
     if (mode !== "edit" || !bookingId) return;
@@ -257,9 +268,50 @@ export function BookingCalendarDialog({
 
       if (mode === "create") {
         if (bookingKind === "musica_insieme") {
-          setError(
-            "Musica di Insieme: creazione da calendario in preparazione (RPC create_musica_insieme_booking e lista partecipanti). Usa per ora il wizard associato.",
-          );
+          if (!memberId) {
+            setError("Seleziona il docente host Musica di Insieme.");
+            return;
+          }
+          const participants = musicaGuests
+            .map((row) => ({
+              firstName: row.firstName.trim(),
+              lastName: row.lastName.trim(),
+              email: row.email.trim(),
+            }))
+            .filter(
+              (row) =>
+                row.firstName.length > 0 &&
+                row.lastName.length > 0 &&
+                row.email.length > 0,
+            );
+          if (participants.length < 1) {
+            setError(
+              "Aggiungi almeno un partecipante con nome, cognome e email.",
+            );
+            return;
+          }
+
+          const result = await createMusicaInsiemeBooking(supabase, {
+            roomId,
+            startAt,
+            endAt,
+            hostMemberId: memberId,
+            participants,
+          });
+          if (!result.success || !result.bookingId) {
+            setError(
+              result.errorMessage ??
+                "Creazione Musica di Insieme non riuscita.",
+            );
+            return;
+          }
+
+          await requestBookingCalendarSync(result.bookingId);
+          if (sendConfirmEmail) {
+            void requestParticipantInviteEmails(result.bookingId);
+          }
+          onSaved();
+          onClose();
           return;
         }
         if (!memberId) {
@@ -606,6 +658,76 @@ export function BookingCalendarDialog({
               </div>
             ) : null}
 
+            {mode === "create" && isMusicaInsiemeCreate ? (
+              <div className="space-y-2 rounded-lg border border-neutral-200 bg-neutral-50/80 p-3">
+                <p className="text-xs font-medium text-neutral-700">
+                  Partecipanti (quota sala)
+                </p>
+                {musicaGuests.map((row, index) => (
+                  <div
+                    key={`musica-guest-${index}`}
+                    className="flex flex-wrap items-center gap-1.5"
+                  >
+                    <input
+                      type="text"
+                      value={row.firstName}
+                      onChange={(e) =>
+                        setMusicaGuests((prev) =>
+                          prev.map((g, i) =>
+                            i === index
+                              ? { ...g, firstName: e.target.value }
+                              : g,
+                          ),
+                        )
+                      }
+                      placeholder="Nome"
+                      className="min-w-0 flex-1 rounded-lg border border-neutral-300 px-2 py-1.5 text-sm"
+                    />
+                    <input
+                      type="text"
+                      value={row.lastName}
+                      onChange={(e) =>
+                        setMusicaGuests((prev) =>
+                          prev.map((g, i) =>
+                            i === index
+                              ? { ...g, lastName: e.target.value }
+                              : g,
+                          ),
+                        )
+                      }
+                      placeholder="Cognome"
+                      className="min-w-0 flex-1 rounded-lg border border-neutral-300 px-2 py-1.5 text-sm"
+                    />
+                    <input
+                      type="email"
+                      value={row.email}
+                      onChange={(e) =>
+                        setMusicaGuests((prev) =>
+                          prev.map((g, i) =>
+                            i === index ? { ...g, email: e.target.value } : g,
+                          ),
+                        )
+                      }
+                      placeholder="Email"
+                      className="min-w-0 flex-[1.4] rounded-lg border border-neutral-300 px-2 py-1.5 text-sm"
+                    />
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setMusicaGuests((prev) => [
+                      ...prev,
+                      { firstName: "", lastName: "", email: "" },
+                    ])
+                  }
+                  className="rounded-lg border border-neutral-300 px-2.5 py-1.5 text-sm font-medium text-neutral-700 hover:bg-white"
+                >
+                  + Partecipante
+                </button>
+              </div>
+            ) : null}
+
             <div>
               <label className="block text-xs font-medium text-neutral-600">
                 Sala
@@ -720,6 +842,23 @@ export function BookingCalendarDialog({
                 originalPaymentMethod={booking?.payment_method ?? null}
                 allowUpgradeGratuito={priceIncrease}
               />
+            ) : null}
+
+            {mode === "create" && isMusicaInsiemeCreate ? (
+              <label className="flex items-start gap-2 text-sm text-neutral-700">
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={sendConfirmEmail}
+                  onChange={(e) => setSendConfirmEmail(e.target.checked)}
+                />
+                <span>
+                  Invia email invito ai partecipanti
+                  <span className="mt-0.5 block text-xs text-neutral-500">
+                    Link personale per pagare la quota sala.
+                  </span>
+                </span>
+              </label>
             ) : null}
 
             {mode === "create" && !isMusicaInsiemeCreate ? (

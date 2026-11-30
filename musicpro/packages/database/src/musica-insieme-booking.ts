@@ -30,6 +30,8 @@ export type CreateMusicaInsiemeBookingParams = {
   startAt: string;
   endAt: string;
   bandId?: string | null;
+  /** Solo staff: docente host (admin calendario). */
+  hostMemberId?: string | null;
   /** Almeno un invitato pagante (RPC richiede nome, cognome, email). */
   participants: MusicaInsiemeParticipantInput[];
 };
@@ -200,12 +202,14 @@ export async function createMusicaInsiemeBooking(
     };
   }
 
+  const hostMemberId = params.hostMemberId?.trim() || null;
   const { data, error } = await client.rpc("create_musica_insieme_booking", {
     p_room_id: params.roomId,
     p_start_at: params.startAt,
     p_end_at: params.endAt,
     p_band_id: params.bandId ?? null,
     p_participants: participants,
+    ...(hostMemberId ? { p_host_member_id: hostMemberId } : {}),
   });
 
   if (error) {

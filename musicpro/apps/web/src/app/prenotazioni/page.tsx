@@ -67,6 +67,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { requestLastMinuteSyncAfterConfirm } from "@/lib/booking/request-lm-sync-after-confirm";
 import { requestBookingConfirmationEmail } from "@/lib/booking/send-confirmation-email";
+import { requestParticipantInviteEmails } from "@/lib/booking/send-participant-invite-emails";
 import { requestBookingCalendarSync } from "@/lib/calendar/sync-booking";
 
 type WizardStepKey =
@@ -592,6 +593,9 @@ function PrenotazioniPageInner() {
         });
       }
       await requestBookingCalendarSync(result.bookingId);
+      if (musicaInsieme) {
+        void requestParticipantInviteEmails(result.bookingId);
+      }
       if (
         result.status === "confirmed" ||
         result.status === "pending_approval"
