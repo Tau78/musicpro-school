@@ -30,6 +30,8 @@ export type WebsiteHubContent = {
     app: string;
     rewavier: string;
     contatti: string;
+    scaricaApp: string;
+    scaricaAppHref: string;
     iscriviti: string;
     iscrivitiHref: string;
   };
@@ -217,6 +219,8 @@ export const DEFAULT_WEBSITE_HUB_CONTENT: WebsiteHubContent = {
     app: "App",
     rewavier: "ReWavier",
     contatti: "Contatti",
+    scaricaApp: "Scarica l'app",
+    scaricaAppHref: "https://www.musicproeventi.it/appmusicpro",
     iscriviti: "Iscriviti",
     iscrivitiHref: "https://iscrizione.musicproeventi.it",
   },
@@ -235,7 +239,7 @@ export const DEFAULT_WEBSITE_HUB_CONTENT: WebsiteHubContent = {
     cta1: { label: "Iscriviti alla scuola", href: "https://iscrizione.musicproeventi.it" },
     cta2: {
       label: "Scarica l'app School",
-      href: "https://school.musicproeventi.it/app",
+      href: "https://www.musicproeventi.it/appmusicpro",
     },
     listTitle: "Strumenti",
     instruments: [
@@ -288,7 +292,7 @@ export const DEFAULT_WEBSITE_HUB_CONTENT: WebsiteHubContent = {
       {
         name: "MusicPro School",
         text: "Lezioni, presenze e area riservata. Per associati e docenti.",
-        href: "https://school.musicproeventi.it/app",
+        href: "https://www.musicproeventi.it/appmusicpro",
         cta: "Scarica School",
       },
       {

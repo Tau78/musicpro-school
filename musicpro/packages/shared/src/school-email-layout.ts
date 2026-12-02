@@ -13,7 +13,8 @@ export const SCHOOL_APP_STORE_URL =
   "https://apps.apple.com/it/app/musicpro-school/id6806407450";
 export const SCHOOL_PLAY_STORE_URL =
   "https://play.google.com/store/apps/details?id=it.musicproeventi.school";
-export const SCHOOL_APP_LANDING_URL = `${SCHOOL_APP_URL}/app`;
+export const SCHOOL_APP_LANDING_URL =
+  "https://www.musicproeventi.it/appmusicpro";
 export const SCHOOL_INSTAGRAM_URL = "https://www.instagram.com/musicproeventi/";
 export const SCHOOL_FACEBOOK_URL = "https://www.facebook.com/musicproeventi";
 export const SCHOOL_YOUTUBE_URL =

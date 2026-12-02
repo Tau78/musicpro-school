@@ -408,6 +408,16 @@ function HeaderFields({
         <Field label="Voce App" value={nav.app} onChange={(app) => patchNav({ app })} />
         <Field label="Voce ReWavier" value={nav.rewavier} onChange={(rewavier) => patchNav({ rewavier })} />
         <Field label="Voce Contatti" value={nav.contatti} onChange={(contatti) => patchNav({ contatti })} />
+        <Field
+          label="CTA menu — Scarica app"
+          value={nav.scaricaApp}
+          onChange={(scaricaApp) => patchNav({ scaricaApp })}
+        />
+        <Field
+          label="Link CTA Scarica app"
+          value={nav.scaricaAppHref}
+          onChange={(scaricaAppHref) => patchNav({ scaricaAppHref })}
+        />
         <Field label="Pulsante Iscriviti" value={nav.iscriviti} onChange={(iscriviti) => patchNav({ iscriviti })} />
         <Field label="Link Iscriviti" value={nav.iscrivitiHref} onChange={(iscrivitiHref) => patchNav({ iscrivitiHref })} />
       </div>
