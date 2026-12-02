@@ -1,16 +1,18 @@
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 
-import { QUOTA_ASSOCIATIVA_CENTESIMI, eurosToCents } from "@/lib/nexi/cod-trans";
+import { eurosToCents } from "@/lib/nexi/cod-trans";
 import { mintNexiPayment } from "@/lib/nexi/mint-payment";
 import {
   authPublicOrigin,
   isLocalDevOrigin,
 } from "@/lib/auth/redirect-url";
+import {
+  findReusableNexiLessonPackAmongCandidates,
+  LESSON_PACK_NEXI_FLOW,
+  resolveLessonPackMintAmounts,
+} from "@/lib/nexi/lesson-pack-payment-link-core";
 
-export const LESSON_PACK_FLOW = "lesson_pack";
-
-/** Max age for a reusable pending pack payment when nexi order has no expires_at. */
-const REUSABLE_PENDING_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+export const LESSON_PACK_FLOW = LESSON_PACK_NEXI_FLOW;
 
 export interface LessonPackPaymentLinkResult {
   success: boolean;
@@ -48,8 +50,6 @@ export async function findReusableLessonPackPayment(opts: {
   if (!Number.isFinite(targetCents) || targetCents < 50) return null;
 
   const service = createServiceRoleClient();
-  const now = Date.now();
-  const nowIso = new Date(now).toISOString();
 
   const { data: candidates, error } = await service
     .from("lesson_pack_payments")
@@ -65,62 +65,16 @@ export async function findReusableLessonPackPayment(opts: {
     .order("created_at", { ascending: false })
     .limit(20);
 
-  if (error || !candidates?.length) return null;
+  if (error) return null;
 
-  for (const row of candidates) {
-    if (eurosToCents(Number(row.amount_eur)) !== targetCents) continue;
-    const packUrl = String(row.stripe_payment_link_url || "").trim();
-    if (!packUrl) continue;
-
-    const { data: order } = await service
-      .from("nexi_payment_orders")
-      .select(
-        "provider_payment_id, payment_link_url, expires_at, metadata, created_at",
-      )
-      .eq("lesson_pack_payment_id", row.id)
-      .eq("flow", LESSON_PACK_FLOW)
-      .eq("status", "pending")
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (!order) continue;
-
-    const meta =
-      order.metadata && typeof order.metadata === "object"
-        ? (order.metadata as Record<string, unknown>)
-        : {};
-    const orderEnrollment = String(meta.mp_enrollment_id || "").trim();
-    if (orderEnrollment !== enrollmentId) continue;
-
-    if (order.expires_at) {
-      if (String(order.expires_at) <= nowIso) continue;
-    } else {
-      const createdMs = new Date(
-        String(order.created_at || row.created_at),
-      ).getTime();
-      if (
-        !Number.isFinite(createdMs) ||
-        now - createdMs > REUSABLE_PENDING_MAX_AGE_MS
-      ) {
-        continue;
-      }
-    }
-
-    const url = String(order.payment_link_url || packUrl).trim();
-    if (!url) continue;
-
-    return {
-      paymentId: row.id,
-      url,
-      stripeId:
-        String(order.provider_payment_id || "").trim() ||
-        row.stripe_payment_link_id,
-      reused: true,
-    };
-  }
-
-  return null;
+  return findReusableNexiLessonPackAmongCandidates({
+    service,
+    candidates,
+    targetCents,
+    expectedEnrollmentId: enrollmentId,
+    enrollmentMetaVariant: "course_enrollment",
+    flow: LESSON_PACK_FLOW,
+  });
 }
 
 function usablePublicUrl(value: string): string {
@@ -161,22 +115,14 @@ export async function createLessonPackPaymentLink(opts: {
     return { success: false, message: "ID associato mancante." };
   }
 
-  const packCents = eurosToCents(opts.packAmountEur);
-  if (!Number.isFinite(packCents) || packCents < 50) {
-    return { success: false, message: "Importo pacchetto non valido." };
-  }
+  const amounts = resolveLessonPackMintAmounts({
+    packAmountEur: opts.packAmountEur,
+    includeQuota: opts.includeQuota,
+    quotaAmountCents: opts.quotaAmountCents,
+  });
+  if (!amounts.ok) return amounts.result;
 
-  const quotaCents = opts.includeQuota
-    ? opts.quotaAmountCents != null
-      ? parseInt(String(opts.quotaAmountCents), 10)
-      : QUOTA_ASSOCIATIVA_CENTESIMI
-    : 0;
-
-  if (opts.includeQuota && (!Number.isFinite(quotaCents) || quotaCents < 50)) {
-    return { success: false, message: "Importo quota non valido." };
-  }
-
-  const totaleCents = packCents + quotaCents;
+  const { totaleCents } = amounts;
   const studentName = String(opts.studentName || "").trim();
   const nameParts = studentName.split(/\s+/);
   const description = opts.includeQuota

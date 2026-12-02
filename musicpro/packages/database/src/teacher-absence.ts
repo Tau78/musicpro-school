@@ -239,6 +239,122 @@ async function lessonIdsWithAttendance(
   return new Set((data ?? []).map((row) => row.lesson_id));
 }
 
+type MemberNameRow = { first_name: string; last_name: string };
+
+async function loadRoomNamesByIds(
+  client: AbsenceClient,
+  roomIds: string[],
+): Promise<Map<string, string>> {
+  const roomById = new Map<string, string>();
+  if (roomIds.length === 0) return roomById;
+  const { data: rooms } = await client
+    .from("rooms")
+    .select("id, name")
+    .in("id", roomIds);
+  for (const room of rooms ?? []) {
+    roomById.set(room.id, room.name);
+  }
+  return roomById;
+}
+
+async function loadMemberNamesByIds(
+  client: AbsenceClient,
+  studentIds: string[],
+  studentsLoadErrorMessage: string | null,
+): Promise<Map<string, MemberNameRow>> {
+  const studentsById = new Map<string, MemberNameRow>();
+  if (studentIds.length === 0) return studentsById;
+  const { data: students, error: studentsError } = await client
+    .from("members")
+    .select("id, first_name, last_name")
+    .in("id", studentIds);
+  if (studentsLoadErrorMessage && studentsError) {
+    throw new Error(
+      studentsError.message || studentsLoadErrorMessage,
+    );
+  }
+  for (const student of students ?? []) {
+    studentsById.set(student.id, student);
+  }
+  return studentsById;
+}
+
+function buildStudentAndFamilyMapsByCourse(
+  enrollments: Array<{ course_id: string; member_id: string }>,
+  studentsById: Map<string, MemberNameRow>,
+): {
+  studentsByCourse: Map<string, string[]>;
+  familyIdsByCourse: Map<string, string[]>;
+} {
+  const studentsByCourse = new Map<string, string[]>();
+  const familyIdsByCourse = new Map<string, string[]>();
+  for (const enrollment of enrollments) {
+    const student = studentsById.get(enrollment.member_id);
+    if (!student) continue;
+    const name = studentLabel(student.last_name, student.first_name);
+    const names = studentsByCourse.get(enrollment.course_id) ?? [];
+    names.push(name);
+    studentsByCourse.set(enrollment.course_id, names);
+    const ids = familyIdsByCourse.get(enrollment.course_id) ?? [];
+    ids.push(enrollment.member_id);
+    familyIdsByCourse.set(enrollment.course_id, ids);
+  }
+  for (const [courseId, names] of studentsByCourse) {
+    names.sort((a, b) => a.localeCompare(b, "it"));
+    studentsByCourse.set(courseId, names);
+  }
+  return { studentsByCourse, familyIdsByCourse };
+}
+
+function lessonStartsDateLabelEnCa(startsAt: string): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: ROME,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(startsAt));
+}
+
+function buildLessonContextFromRow(
+  row: LessonRow,
+  course: CourseRow,
+  roomById: Map<string, string>,
+  studentsByCourse: Map<string, string[]>,
+  familyIdsByCourse: Map<string, string[]>,
+  studentsById: Map<string, MemberNameRow>,
+  attended: Set<string>,
+): LessonContext {
+  const startsAt = row.starts_at!;
+  let studentNames = studentsByCourse.get(course.id) ?? [];
+  let familyMemberIds = familyIdsByCourse.get(course.id) ?? [];
+  if (row.kind === "recupero" && row.makeup_member_id) {
+    const makeup = studentsById.get(row.makeup_member_id);
+    studentNames = makeup
+      ? [studentLabel(makeup.last_name, makeup.first_name)]
+      : [];
+    familyMemberIds = [row.makeup_member_id];
+  }
+  return {
+    id: row.id,
+    courseId: course.id,
+    courseName: course.name,
+    courseKind: course.course_kind,
+    durationMinutes: course.duration_minutes,
+    startsAt,
+    endsAt: row.ends_at ?? addMinutesIso(startsAt, course.duration_minutes),
+    roomId: row.room_id,
+    roomName: row.room_id ? roomById.get(row.room_id) ?? null : null,
+    bookingId: row.booking_id,
+    kind: row.kind,
+    makeupMemberId: row.makeup_member_id,
+    studentNames,
+    familyMemberIds,
+    hasAttendance: attended.has(row.id),
+    dateLabel: lessonStartsDateLabelEnCa(startsAt),
+    timeLabel: romeTimeLabel(startsAt),
+  };
+}
+
 async function lessonIdsWithPayroll(
   client: AbsenceClient,
   lessonIds: string[],
@@ -312,16 +428,7 @@ async function loadLessonContexts(
         .filter((id): id is string => Boolean(id)),
     ),
   ];
-  const roomById = new Map<string, string>();
-  if (roomIds.length > 0) {
-    const { data: rooms } = await client
-      .from("rooms")
-      .select("id, name")
-      .in("id", roomIds);
-    for (const room of rooms ?? []) {
-      roomById.set(room.id, room.name);
-    }
-  }
+  const roomById = await loadRoomNamesByIds(client, roomIds);
 
   const { data: enrollments, error: enrollError } = await client
     .from("course_enrollments")
@@ -335,85 +442,32 @@ async function loadLessonContexts(
   }
 
   const studentIds = [...new Set((enrollments ?? []).map((row) => row.member_id))];
-  const studentsById = new Map<
-    string,
-    { first_name: string; last_name: string }
-  >();
-  if (studentIds.length > 0) {
-    const { data: students, error: studentsError } = await client
-      .from("members")
-      .select("id, first_name, last_name")
-      .in("id", studentIds);
-    if (studentsError) {
-      throw new Error(
-        studentsError.message || "Impossibile caricare gli allievi.",
-      );
-    }
-    for (const student of students ?? []) {
-      studentsById.set(student.id, student);
-    }
-  }
-
-  const studentsByCourse = new Map<string, string[]>();
-  const familyIdsByCourse = new Map<string, string[]>();
-  for (const enrollment of enrollments ?? []) {
-    const student = studentsById.get(enrollment.member_id);
-    if (!student) continue;
-    const name = studentLabel(student.last_name, student.first_name);
-    const names = studentsByCourse.get(enrollment.course_id) ?? [];
-    names.push(name);
-    studentsByCourse.set(enrollment.course_id, names);
-    const ids = familyIdsByCourse.get(enrollment.course_id) ?? [];
-    ids.push(enrollment.member_id);
-    familyIdsByCourse.set(enrollment.course_id, ids);
-  }
-  for (const [courseId, names] of studentsByCourse) {
-    names.sort((a, b) => a.localeCompare(b, "it"));
-    studentsByCourse.set(courseId, names);
-  }
+  const studentsById = await loadMemberNamesByIds(
+    client,
+    studentIds,
+    "Impossibile caricare gli allievi.",
+  );
+  const { studentsByCourse, familyIdsByCourse } = buildStudentAndFamilyMapsByCourse(
+    enrollments ?? [],
+    studentsById,
+  );
 
   const lessonIds = lessonRows.map((row) => row.id);
   const attended = await lessonIdsWithAttendance(client, lessonIds);
 
   return lessonRows
     .filter((row) => coursesById.has(row.course_id))
-    .map((row) => {
-      const course = coursesById.get(row.course_id)!;
-      const startsAt = row.starts_at!;
-      let studentNames = studentsByCourse.get(course.id) ?? [];
-      let familyMemberIds = familyIdsByCourse.get(course.id) ?? [];
-      if (row.kind === "recupero" && row.makeup_member_id) {
-        const makeup = studentsById.get(row.makeup_member_id);
-        studentNames = makeup
-          ? [studentLabel(makeup.last_name, makeup.first_name)]
-          : [];
-        familyMemberIds = [row.makeup_member_id];
-      }
-      return {
-        id: row.id,
-        courseId: course.id,
-        courseName: course.name,
-        courseKind: course.course_kind,
-        durationMinutes: course.duration_minutes,
-        startsAt,
-        endsAt: row.ends_at ?? addMinutesIso(startsAt, course.duration_minutes),
-        roomId: row.room_id,
-        roomName: row.room_id ? roomById.get(row.room_id) ?? null : null,
-        bookingId: row.booking_id,
-        kind: row.kind,
-        makeupMemberId: row.makeup_member_id,
-        studentNames,
-        familyMemberIds,
-        hasAttendance: attended.has(row.id),
-        dateLabel: new Intl.DateTimeFormat("en-CA", {
-          timeZone: ROME,
-          year: "numeric",
-          month: "2-digit",
-          day: "2-digit",
-        }).format(new Date(startsAt)),
-        timeLabel: romeTimeLabel(startsAt),
-      };
-    });
+    .map((row) =>
+      buildLessonContextFromRow(
+        row,
+        coursesById.get(row.course_id)!,
+        roomById,
+        studentsByCourse,
+        familyIdsByCourse,
+        studentsById,
+        attended,
+      ),
+    );
 }
 
 function toPublicLesson(ctx: LessonContext): TeacherAbsenceLesson {
@@ -479,16 +533,7 @@ async function loadLessonsByIds(
         .filter((id): id is string => Boolean(id)),
     ),
   ];
-  const roomById = new Map<string, string>();
-  if (roomIds.length > 0) {
-    const { data: rooms } = await client
-      .from("rooms")
-      .select("id, name")
-      .in("id", roomIds);
-    for (const room of rooms ?? []) {
-      roomById.set(room.id, room.name);
-    }
-  }
+  const roomById = await loadRoomNamesByIds(client, roomIds);
 
   const { data: enrollments, error: enrollError } = await client
     .from("course_enrollments")
@@ -502,76 +547,28 @@ async function loadLessonsByIds(
   }
 
   const studentIds = [...new Set((enrollments ?? []).map((row) => row.member_id))];
-  const studentsById = new Map<
-    string,
-    { first_name: string; last_name: string }
-  >();
-  if (studentIds.length > 0) {
-    const { data: students } = await client
-      .from("members")
-      .select("id, first_name, last_name")
-      .in("id", studentIds);
-    for (const student of students ?? []) {
-      studentsById.set(student.id, student);
-    }
-  }
-
-  const studentsByCourse = new Map<string, string[]>();
-  const familyIdsByCourse = new Map<string, string[]>();
-  for (const enrollment of enrollments ?? []) {
-    const student = studentsById.get(enrollment.member_id);
-    if (!student) continue;
-    const name = studentLabel(student.last_name, student.first_name);
-    const names = studentsByCourse.get(enrollment.course_id) ?? [];
-    names.push(name);
-    studentsByCourse.set(enrollment.course_id, names);
-    const ids = familyIdsByCourse.get(enrollment.course_id) ?? [];
-    ids.push(enrollment.member_id);
-    familyIdsByCourse.set(enrollment.course_id, ids);
-  }
+  const studentsById = await loadMemberNamesByIds(client, studentIds, null);
+  const { studentsByCourse, familyIdsByCourse } = buildStudentAndFamilyMapsByCourse(
+    enrollments ?? [],
+    studentsById,
+  );
 
   const attended = await lessonIdsWithAttendance(
     client,
     filteredRows.map((row) => row.id),
   );
 
-  const contexts: LessonContext[] = filteredRows.map((row) => {
-    const course = coursesById.get(row.course_id)!;
-    const startsAt = row.starts_at!;
-    let studentNames = studentsByCourse.get(course.id) ?? [];
-    let familyMemberIds = familyIdsByCourse.get(course.id) ?? [];
-    if (row.kind === "recupero" && row.makeup_member_id) {
-      const makeup = studentsById.get(row.makeup_member_id);
-      studentNames = makeup
-        ? [studentLabel(makeup.last_name, makeup.first_name)]
-        : [];
-      familyMemberIds = [row.makeup_member_id];
-    }
-    return {
-      id: row.id,
-      courseId: course.id,
-      courseName: course.name,
-      courseKind: course.course_kind,
-      durationMinutes: course.duration_minutes,
-      startsAt,
-      endsAt: row.ends_at ?? addMinutesIso(startsAt, course.duration_minutes),
-      roomId: row.room_id,
-      roomName: row.room_id ? roomById.get(row.room_id) ?? null : null,
-      bookingId: row.booking_id,
-      kind: row.kind,
-      makeupMemberId: row.makeup_member_id,
-      studentNames,
-      familyMemberIds,
-      hasAttendance: attended.has(row.id),
-      dateLabel: new Intl.DateTimeFormat("en-CA", {
-        timeZone: ROME,
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-      }).format(new Date(startsAt)),
-      timeLabel: romeTimeLabel(startsAt),
-    };
-  });
+  const contexts: LessonContext[] = filteredRows.map((row) =>
+    buildLessonContextFromRow(
+      row,
+      coursesById.get(row.course_id)!,
+      roomById,
+      studentsByCourse,
+      familyIdsByCourse,
+      studentsById,
+      attended,
+    ),
+  );
 
   return new Map(contexts.map((ctx) => [ctx.id, ctx]));
 }
