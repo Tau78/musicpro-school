@@ -8,6 +8,10 @@ import {
 } from "@musicpro/database";
 
 import type { PrepaidPackRow } from "@/components/associate/my-lesson-fees-panel";
+import {
+  type CoursePackMeta,
+  filterPrepaidPackWallets,
+} from "@/lib/lezioni/associate-lesson-packs";
 
 import { AssociatePageShell } from "@/components/associate/associate-page-shell";
 import { MyLessonFeesPanel } from "@/components/associate/my-lesson-fees-panel";
@@ -51,11 +55,6 @@ export default async function DashboardRettePage({ searchParams }: PageProps) {
       const wallets = await listMyEnrollmentWallets(supabase);
       const courseIds = [...new Set(wallets.map((w) => w.courseId))];
       const memberIds = [...new Set(wallets.map((w) => w.memberId))];
-      const openPackEnrollmentIds = new Set(
-        fees
-          .filter((f) => f.kind === "pack" && f.courseEnrollmentId)
-          .map((f) => f.courseEnrollmentId as string),
-      );
 
       const [coursesRes, membersRes] = await Promise.all([
         courseIds.length > 0
@@ -83,7 +82,7 @@ export default async function DashboardRettePage({ searchParams }: PageProps) {
         );
       }
 
-      const courseById = new Map(
+      const courseById = new Map<string, CoursePackMeta>(
         (coursesRes.data ?? []).map((row) => [row.id, row]),
       );
       const memberLabelById = new Map(
@@ -94,27 +93,14 @@ export default async function DashboardRettePage({ searchParams }: PageProps) {
       );
       const multiStudent = memberIds.length > 1;
 
-      prepaidPacks = wallets
-        .filter((w) => {
-          const course = courseById.get(w.courseId);
-          if (!course || course.is_trial || course.status !== "attivo") {
-            return false;
-          }
-          const price = Number(course.price_eur ?? 0);
-          if (!Number.isFinite(price) || price <= 0) return false;
-          if (w.balance <= 0) return false;
-          if (openPackEnrollmentIds.has(w.enrollmentId)) return false;
-          return true;
-        })
-        .map((w) => ({
-          enrollmentId: w.enrollmentId,
-          memberId: w.memberId,
-          courseName: w.courseName,
-          balance: w.balance,
+      prepaidPacks = filterPrepaidPackWallets(wallets, fees, courseById).map(
+        (w) => ({
+          ...w,
           studentLabel: multiStudent
             ? memberLabelById.get(w.memberId) || undefined
             : undefined,
-        }));
+        }),
+      );
     } catch (err) {
       loadError =
         err instanceof Error ? err.message : "Impossibile caricare le rette.";

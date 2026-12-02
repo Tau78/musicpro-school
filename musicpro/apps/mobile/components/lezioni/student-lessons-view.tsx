@@ -7,7 +7,10 @@ import {
   View,
 } from "react-native";
 
-import type { CalendarLesson } from "@musicpro/database";
+import {
+  getLessonPackProgress,
+  type CalendarLesson,
+} from "@musicpro/database";
 
 import { lessonColor } from "@/lib/lezioni-colors";
 import {
@@ -208,21 +211,21 @@ function CreditsSection({ wallets }: { wallets: StudentWalletRow[] }) {
 }
 
 function CreditRow({ wallet }: { wallet: StudentWalletRow }) {
+  const progress = getLessonPackProgress(wallet.balance);
   const exhausted = wallet.balance <= 0;
-  const low = !exhausted && wallet.balance <= 1;
-  const warn = exhausted || low;
+  const warn =
+    exhausted ||
+    progress.status === "last_lesson" ||
+    progress.status === "pay_required";
 
   const balanceLabel = exhausted
     ? "0 residue"
-    : wallet.balance === 1
-      ? "1 residua"
-      : `${wallet.balance} residue`;
+    : `${progress.progressFraction} · ${progress.totalAvailable} ${progress.totalAvailable === 1 ? "residua" : "residue"}`;
 
-  const statusText = exhausted
-    ? "Nessun credito — contatta la segreteria"
-    : low
-      ? "Pacchetto in esaurimento"
-      : null;
+  const statusText =
+    warn || progress.status === "prepaid_extra"
+      ? [progress.headline, progress.detail].filter(Boolean).join(" · ")
+      : progress.detail;
 
   return (
     <View

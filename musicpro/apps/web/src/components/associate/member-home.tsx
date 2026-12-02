@@ -2,10 +2,12 @@ import Link from "next/link";
 
 import { formatCreditsCount } from "@musicpro/database";
 
+import { LessonPacksHomeCard } from "@/components/associate/lesson-packs-home-card";
 import {
   MyDeadlinesCard,
   type DeadlinePreview,
 } from "@/components/associate/my-deadlines-card";
+import type { LessonPackHomeRow } from "@/lib/lezioni/associate-lesson-packs";
 import { formatLessonWhen } from "@/lib/ui/associate-theme";
 
 type NextLesson = {
@@ -31,6 +33,7 @@ type MemberHomeProps = {
   creditAvailable?: number;
   deadlines?: DeadlinePreview[];
   openFeesTotalEur?: number;
+  lessonPacks?: LessonPackHomeRow[];
 };
 
 export function MemberHome({
@@ -42,6 +45,7 @@ export function MemberHome({
   creditAvailable = 0,
   deadlines = [],
   openFeesTotalEur = 0,
+  lessonPacks = [],
 }: MemberHomeProps) {
   const hasCredits = creditAvailable > 0;
   return (
@@ -60,6 +64,10 @@ export function MemberHome({
 
       {deadlines.length > 0 ? (
         <MyDeadlinesCard deadlines={deadlines} totalOpenEur={openFeesTotalEur} />
+      ) : null}
+
+      {lessonPacks.length > 0 ? (
+        <LessonPacksHomeCard rows={lessonPacks} />
       ) : null}
 
       {showNextLesson ? (

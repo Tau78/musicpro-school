@@ -729,6 +729,14 @@ export {
   sendFeeDunning,
   waiveLessonFee,
 } from "./lessons-wallet";
+export {
+  LESSON_PACK_LESSON_COUNT,
+  getLessonPackProgress,
+} from "./lesson-pack-progress";
+export type {
+  LessonPackProgress,
+  LessonPackProgressStatus,
+} from "./lesson-pack-progress";
 export type {
   EnrollmentWallet,
   LessonCreditKind,
