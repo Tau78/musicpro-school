@@ -21,6 +21,7 @@ import {
 } from "@/lib/lessons-module";
 import { canActorPayLessonFeesForMember } from "@/lib/lezioni/can-actor-pay-lesson-fees";
 import { getApiAuthSupabase } from "@/lib/supabase/api-auth";
+import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
