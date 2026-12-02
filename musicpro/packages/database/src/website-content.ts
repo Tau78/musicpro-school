@@ -233,7 +233,10 @@ export const DEFAULT_WEBSITE_HUB_CONTENT: WebsiteHubContent = {
     p1: "La scuola è per tutti i livelli. I docenti costruiscono un percorso adatto a te, alla tua personalità e alle tue ambizioni. Tra associati e allievi ci sono bambini, adulti, pensionati, ragazzi, dilettanti e professionisti.",
     p2: "Il primo passo è semplice: passa in sede, chiedi i corsi e iscriviti. Oppure apri il modulo da qui.",
     cta1: { label: "Iscriviti alla scuola", href: "https://iscrizione.musicproeventi.it" },
-    cta2: { label: "Apri MusicPro School", href: "https://school.musicproeventi.it" },
+    cta2: {
+      label: "Scarica l'app School",
+      href: "https://school.musicproeventi.it/app",
+    },
     listTitle: "Strumenti",
     instruments: [
       "Canto",
@@ -285,8 +288,8 @@ export const DEFAULT_WEBSITE_HUB_CONTENT: WebsiteHubContent = {
       {
         name: "MusicPro School",
         text: "Lezioni, presenze e area riservata. Per associati e docenti.",
-        href: "https://school.musicproeventi.it",
-        cta: "Apri School",
+        href: "https://school.musicproeventi.it/app",
+        cta: "Scarica School",
       },
       {
         name: "MusicPro Eventi",

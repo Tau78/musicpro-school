@@ -4,6 +4,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { MemberRole, type MemberRoleValue } from "@musicpro/shared";
 
 const PUBLIC_PATHS = [
+  "/app",
   "/login",
   "/signup",
   "/forgot-password",
