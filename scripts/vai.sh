@@ -289,8 +289,13 @@ for fn in "${EDGE_FUNCTIONS[@]}"; do
   if [[ "$DRY_RUN" -eq 1 ]]; then
     note "dry-run: supabase functions deploy $fn --no-verify-jwt"
   else
-    supabase functions deploy "$fn" --no-verify-jwt \
-      || die "Deploy Edge Function fallito: $fn"
+    if [[ "$fn" == "lesson-pack-last-push" ]]; then
+      supabase functions deploy "$fn" \
+        || die "Deploy Edge Function fallito: $fn"
+    else
+      supabase functions deploy "$fn" --no-verify-jwt \
+        || die "Deploy Edge Function fallito: $fn"
+    fi
   fi
   ok "function $fn"
 done
