@@ -300,6 +300,7 @@ export type {
   CreateBookingResult,
   LeadTimeCategory,
   ReviewBookingResult,
+  ReleaseExpiredPendingResult,
   ProviScheduleEntry,
   Room,
   RoomAvailability,

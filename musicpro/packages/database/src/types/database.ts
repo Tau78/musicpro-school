@@ -2497,7 +2497,7 @@ export interface Database {
     Functions: {
       release_expired_pending_bookings: {
         Args: Record<string, never>;
-        Returns: number;
+        Returns: Json;
       };
       deactivate_own_account: {
         Args: Record<string, never>;
