@@ -1,82 +1,33 @@
 ---
-description: Aggiorna le mappe skill quando tocchi path trigger; evita agenti senza contesto fresco.
+description: Routing automatico verso le skill modulari del repository MusicPro School e aggiornamento obbligatorio dei file MAP_REPO.md, MAP_DATA.md e RELEASE.md prima di ogni commit o merge.
+globs: ["**/*"]
 alwaysApply: true
 ---
 
-# Skill map — auto-aggiornamento (MusicPro School)
+# Skill Map Router & Auto-Update Protocol
 
-Prima di chiudere un task che ha modificato file nei **path trigger** sotto: aggiungi **2–4 righe** nella mappa skill indicata (user store o repo), oppure apri PR dedicata solo docs skill se il task era solo codice.
+## 1. Avvio Sessione & Routing Contesto
+- All'avvio di una task operativa o architetturale, verifica `docs/AGENT_INBOX.md` per eventuali blocchi o handoff tra agenti.
+- Prima di modificare file in uno dei domini sottostanti, carica la rispettiva skill canonica (`~/Library/Application Support/Cursor/AgentStores/cursor_agent_stores/u317575614/files/skills/<skill>/`):
 
-**Vietato:** mergiare/VAI con mappe palesemente stale su path toccati in quella sessione.
+| Pattern Path nel Repository | Skill Target | Tipo |
+| :--- | :--- | :--- |
+| `supabase/**`, `musicpro/packages/database/**` | `school-data` | 4-file (`SKILL`, `MAP_REPO`, `MAP_DATA`, `RELEASE`) |
+| `musicpro/apps/web/src/app/api/**` (no `iscrizione`), `src/lib/{booking,nexi,calendar,supersaas,email}/**`, `supabase/functions/**`, `musicpro/apps/web/vercel.json` | `school-api` | 4-file (`SKILL`, `MAP_REPO`, `MAP_DATA`, `RELEASE`) |
+| `musicpro/apps/web/src/app/admin/**`, `src/components/admin/**`, `src/lib/{admin,documenti,reimbursements,lezioni,last-minute,market,tabellone}/**` | `school-admin` | 4-file (`SKILL`, `MAP_REPO`, `MAP_DATA`, `RELEASE`) |
+| `musicpro/apps/web/**` (esclusi `admin/` e `api/`), `musicpro/apps/mobile/**`, `musicpro/packages/shared/**`, `musicpro/apps/web/scripts/check-*.mjs` | `school-web` | 4-file (`SKILL`, `MAP_REPO`, `MAP_DATA`, `RELEASE`) |
+| `iscrizione.html`, `index.html`, `firma.html`, `deploy-iscrizione.js`, `.deploy-iscrizione/**`, `**/api/iscrizione/**`, `**/lib/iscrizione/**`, `Codice.js`, `iscrizioni.js`, `StripePagamenti.js` | `iscrizione` | 4-file (`SKILL`, `MAP_REPO`, `MAP_DATA`, `RELEASE`) |
+| `scripts/vai.sh`, `scripts/smoke-*` | `vai` | Single-file |
+| `school-shell/**`, `school-shell-android/**`, `store/**`, `scripts/asc-*`, `scripts/play-submit.mjs` | `store-release` | Single-file |
+| `assets/**`, `scripts/compose-*.py` | `file-grafici` | Single-file |
+| `scripts/import-scuola-semplice*`, `scripts/scuola-semplice/**` | `scuola-semplice-import` | Single-file |
 
-## Tabella skill
+## 2. Regola di Auto-Aggiornamento (Prima di Commit / VAI / PR)
+Ogni volta che introduci modifiche strutturali, prima di proporre un commit o eseguire `scripts/vai.sh`, aggiorna in **2–4 righe sintetiche** i file satellite della skill coinvolta:
+1. **`MAP_REPO.md`:** aggiunta/rimozione/rinomina di route UI, Route Handler, Edge Function, componenti chiave, worker/cron o script.
+2. **`MAP_DATA.md`:** nuove migration SQL, modifiche a tabelle/colonne/enum, nuove RPC/trigger, nuove chiavi `.env` (SOLO nome della variabile, MAI il valore).
+3. **`RELEASE.md`:** nuovi gate di verifica, nuovi script `smoke:*`, cambi a sequence di deploy, incidenti risolti o lezioni apprese durante il debug (sezione *Lessons & Changelog*).
 
-| Skill | Dove | File mappa |
-|-------|------|------------|
-| `/school` | user store `skills/school/` | `MAP_REPO.md`, `MAP_DATA.md`, `RELEASE.md` |
-| `/vai` | repo `.cursor/skills/vai/` | `SKILL.md` |
-| `/file-grafici` | user + repo `.cursor/skills/file-grafici/` | `reference-school.md`, `reference-storie-last-minute.md` |
-| `/store-release` | user + repo `.cursor/skills/store-release/` | `SKILL.md`, `lessons.md` |
-| `/scuola-semplice-import` | user + repo | `reference.md` |
-| `/nexi` | user store `skills/nexi-xpay/` | `SKILL.md`, `templates/` |
-| `/stripe` | user store `skills/stripe-billing/` | legacy School → preferire Nexi in mappe School |
-| `/smoke` | user store `skills/smoke/` | elenco `smoke:*` in `package.json` |
-| `/onda` | user store `skills/onda/` | backlog wave, non MAP School |
-| `/skill-architect` | user store | meta — non duplicare nel repo |
-
-Puntatore repo: `.cursor/skills/school/SKILL.md` → user store.
-
-## Percorsi trigger
-
-### `/school`
-
-- `musicpro/apps/web/**`
-- `musicpro/packages/**`
-- `supabase/migrations/**`
-- `supabase/functions/**`
-- `scripts/**`
-- `deploy-iscrizione.js`, `.deploy-iscrizione/**`
-- `school-shell/**`, `school-shell-android/**`
-- `docs/PIANO_*.md`, `docs/LEZIONI_*.md`, `docs/NEXI_MIGRATION.md`, `docs/AGENT_INBOX.md`
-- `package.json` (script `smoke:*`, `deploy:*`, `vai`)
-
-### `/vai`
-
-- `scripts/vai.sh`
-- `.cursor/rules/vai*.mdc`
-
-### `/file-grafici`
-
-- `docs/assets/school/**`
-- `scripts/compose-*.py` (School outputs)
-- `.cursor/skills/file-grafici/**`
-
-### `/store-release`
-
-- `school-shell/**`, `store/ios/**`, `school-shell-android/**`
-- `scripts/testflight.sh`, `scripts/asc-*.sh`, `scripts/play-submit.mjs`
-
-### `/scuola-semplice-import`
-
-- `docs/scuola-semplice/**`
-- `scripts/import-scuola-semplice-*.mjs`
-- `scripts/import-archivio-conti-*.mjs`
-
-### `/nexi`
-
-- `supabase/functions/nexi-xpay-*`, `supabase/functions/_shared/nexi-xpay.ts`
-- `musicpro/apps/web/public/paga-nexi.html`
-- `musicpro/apps/web/src/lib/nexi/**`
-- `docs/NEXI_MIGRATION.md`
-- `scripts/smoke-nexi-*.mjs`, `scripts/smoke-*-nexi-*.mjs`
-
-## Apprendimento dalla sessione
-
-Annota solo ciò che **non** è già in MAP_* o `docs/AGENT_INBOX.md`:
-
-- incidente risolto (sintomo → causa → fix one-liner)
-- nuovo script/smoke o rename route
-- limite quota/API o vincolo deploy scoperto in prod
-- workaround WKWebView / iPhone / FTP
-
-Maschera segreti; solo **nomi** env.
+## 3. Regole Inviolabili di Scrittura nelle Skill
+- **Zero secrets in chiaro:** non scrivere mai chiavi API, password FTP, token Supabase, MAC key Nexi o URL firmati nei file delle skill.
+- **Sintesi operativa:** mantieni ogni file compatto (tabelle densamente informative ed elenchi puntati; niente prosa discorsiva). Se un file supera ~250 righe, compatta le voci obsolete.
