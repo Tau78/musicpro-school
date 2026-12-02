@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import {
   DEFAULT_PAYMENT_METHODS,
@@ -1460,6 +1460,262 @@ export function ReimbursementsPanel({
   );
 }
 
+type AssociateOption = {
+  memberId: string;
+  label: string;
+};
+
+function memberSearchLabel(member: MemberSummary): string {
+  return `${member.lastName} ${member.firstName}`.trim();
+}
+
+function associateLabel(
+  members: MemberSummary[],
+  recentAssociates: RecentReimbursementAssociate[],
+  memberId: string,
+): string {
+  if (!memberId) return "";
+  const member = members.find((row) => row.id === memberId);
+  if (member) return memberSearchLabel(member);
+  return (
+    recentAssociates.find((row) => row.memberId === memberId)?.associateName ??
+    ""
+  );
+}
+
+function memberMatchesQuery(member: MemberSummary, query: string): boolean {
+  const hay =
+    `${member.lastName} ${member.firstName} ${member.firstName} ${member.lastName}`.toLocaleLowerCase(
+      "it",
+    );
+  return query
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((token) => hay.includes(token));
+}
+
+function AssociateSearch({
+  members,
+  recentAssociates,
+  memberId,
+  onMemberChange,
+  onOpenChange,
+}: {
+  members: MemberSummary[];
+  recentAssociates: RecentReimbursementAssociate[];
+  memberId: string;
+  onMemberChange: (memberId: string) => void;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const listId = useId();
+  const labelId = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const activeRef = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState(() =>
+    associateLabel(members, recentAssociates, memberId),
+  );
+  const [activeIndex, setActiveIndex] = useState(0);
+  const wasOpen = useRef(false);
+
+  const committedLabel = associateLabel(members, recentAssociates, memberId);
+  const queryRef = useRef(query);
+  const committedRef = useRef(committedLabel);
+  const memberIdRef = useRef(memberId);
+  queryRef.current = query;
+  committedRef.current = committedLabel;
+  memberIdRef.current = memberId;
+
+  useEffect(() => {
+    onOpenChange(open);
+  }, [open, onOpenChange]);
+
+  useEffect(() => {
+    return () => onOpenChange(false);
+  }, [onOpenChange]);
+
+  const showingRecents =
+    !query.trim() ||
+    (Boolean(memberId) &&
+      query.trim().toLocaleLowerCase("it") ===
+        committedLabel.trim().toLocaleLowerCase("it"));
+
+  const options: AssociateOption[] = useMemo(() => {
+    if (showingRecents) {
+      return recentAssociates.map((assoc) => ({
+        memberId: assoc.memberId,
+        label:
+          associateLabel(members, recentAssociates, assoc.memberId) ||
+          assoc.associateName,
+      }));
+    }
+    const q = query.trim().toLocaleLowerCase("it");
+    return members
+      .filter((member) => memberMatchesQuery(member, q))
+      .slice(0, 12)
+      .map((member) => ({
+        memberId: member.id,
+        label: memberSearchLabel(member),
+      }));
+  }, [showingRecents, recentAssociates, members, query]);
+
+  const safeIndex =
+    options.length === 0 ? 0 : Math.min(activeIndex, options.length - 1);
+
+  useEffect(() => {
+    if (open && !wasOpen.current) {
+      const selected = options.findIndex(
+        (option) => option.memberId === memberId,
+      );
+      setActiveIndex(selected >= 0 ? selected : 0);
+    }
+    wasOpen.current = open;
+  }, [open, options, memberId]);
+
+  useEffect(() => {
+    if (!open) return;
+    activeRef.current?.scrollIntoView({ block: "nearest" });
+  }, [open, safeIndex, showingRecents]);
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointerDown(event: PointerEvent) {
+      if (rootRef.current?.contains(event.target as Node)) return;
+      setOpen(false);
+      const current = queryRef.current.trim();
+      if (!current) {
+        if (memberIdRef.current) onMemberChange("");
+        setQuery("");
+        return;
+      }
+      if (memberIdRef.current) setQuery(committedRef.current);
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [open, onMemberChange]);
+
+  function choose(option: AssociateOption) {
+    onMemberChange(option.memberId);
+    setQuery(option.label);
+    setOpen(false);
+  }
+
+  function onQueryChange(value: string) {
+    setQuery(value);
+    setOpen(true);
+    setActiveIndex(0);
+    const next = value.trim().toLocaleLowerCase("it");
+    const committed = committedLabel.trim().toLocaleLowerCase("it");
+    if (memberId && next !== committed) onMemberChange("");
+  }
+
+  return (
+    <div ref={rootRef} className="relative block min-w-0 max-w-full text-sm">
+      <span
+        id={labelId}
+        className="mb-1.5 block font-medium text-neutral-700"
+      >
+        Associato *
+      </span>
+      <input
+        type="search"
+        value={query}
+        placeholder="Cerca"
+        autoComplete="off"
+        aria-labelledby={labelId}
+        aria-autocomplete="list"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-activedescendant={
+          open && options[safeIndex]
+            ? `${listId}-opt-${options[safeIndex].memberId}`
+            : undefined
+        }
+        onFocus={(event) => {
+          setOpen(true);
+          event.currentTarget.select();
+        }}
+        onClick={() => setOpen(true)}
+        onChange={(event) => onQueryChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown") {
+            event.preventDefault();
+            setOpen(true);
+            setActiveIndex((index) =>
+              Math.min(index + 1, Math.max(options.length - 1, 0)),
+            );
+            return;
+          }
+          if (event.key === "ArrowUp") {
+            event.preventDefault();
+            setOpen(true);
+            setActiveIndex((index) => Math.max(index - 1, 0));
+            return;
+          }
+          if (event.key === "Enter" && open && options[safeIndex]) {
+            event.preventDefault();
+            choose(options[safeIndex]);
+            return;
+          }
+          if (event.key === "Escape") {
+            event.preventDefault();
+            setOpen(false);
+            setQuery(committedLabel);
+          }
+        }}
+        className={`${inputClass} min-w-0 max-w-full`}
+      />
+      {open ? (
+        <ul
+          id={listId}
+          role="listbox"
+          aria-label={showingRecents ? "Ultimi usati" : "Associati"}
+          className="absolute z-30 mt-1 max-h-60 w-full min-w-0 overflow-y-auto rounded-xl border border-neutral-200 bg-white py-1 shadow-lg"
+        >
+          {showingRecents ? (
+            <li className="px-3 pb-1 pt-1.5 text-xs font-medium text-neutral-500">
+              Ultimi usati
+            </li>
+          ) : null}
+          {options.length === 0 ? (
+            <li className="px-3 py-2 text-sm text-neutral-500">
+              {showingRecents
+                ? "Nessun recente. Digita per cercare."
+                : "Nessun associato."}
+            </li>
+          ) : (
+            options.map((option, index) => {
+              const active = index === safeIndex;
+              const selected = option.memberId === memberId;
+              return (
+                <li key={option.memberId} role="presentation">
+                  <button
+                    id={`${listId}-opt-${option.memberId}`}
+                    ref={active ? activeRef : undefined}
+                    type="button"
+                    role="option"
+                    aria-selected={selected}
+                    onMouseEnter={() => setActiveIndex(index)}
+                    onPointerDown={(event) => {
+                      event.preventDefault();
+                      choose(option);
+                    }}
+                    className={`flex w-full min-w-0 items-center px-3 py-2 text-left text-sm text-neutral-800 ${
+                      active ? "bg-neutral-100" : "hover:bg-neutral-50"
+                    } ${selected ? "font-medium" : ""}`}
+                  >
+                    <span className="truncate">{option.label}</span>
+                  </button>
+                </li>
+              );
+            })
+          )}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
 function GenerateCard({
   index,
   card,
@@ -1487,6 +1743,7 @@ function GenerateCard({
   onToggleSurplus: (use: boolean) => void;
   onGrossBlur: () => void;
 }) {
+  const [associateMenuOpen, setAssociateMenuOpen] = useState(false);
   const parts: PaymentPart[] = card.paymentLines.map((line) => ({
     method: line.method,
     amount: parseAmount(line.amount) || 0,
@@ -1522,8 +1779,8 @@ function GenerateCard({
     <div
       className={
         showCardLabel
-          ? "relative rounded-xl border border-neutral-200 bg-neutral-50/40 p-4 sm:p-5"
-          : "relative"
+          ? `relative rounded-xl border border-neutral-200 bg-neutral-50/40 p-4 sm:p-5${associateMenuOpen ? " z-20" : ""}`
+          : `relative${associateMenuOpen ? " z-20" : ""}`
       }
     >
       {canRemove ? (
@@ -1545,52 +1802,15 @@ function GenerateCard({
 
       <div className="space-y-5">
         {/* Chi */}
-        <div className="space-y-3">
-          {!isDocenteOnly && recentAssociates.length > 0 ? (
-            <div>
-              <p className="mb-1.5 text-sm font-medium text-neutral-700">
-                Recenti
-              </p>
-              <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:thin]">
-                {recentAssociates.map((assoc) => {
-                  const selected = card.memberId === assoc.memberId;
-                  return (
-                    <button
-                      key={assoc.memberId}
-                      type="button"
-                      onClick={() => onMemberChange(assoc.memberId)}
-                      className={
-                        selected
-                          ? "shrink-0 rounded-full bg-[var(--brand)] px-3 py-1.5 text-xs font-medium text-white"
-                          : "shrink-0 rounded-full bg-neutral-100 px-3 py-1.5 text-xs text-neutral-700 ring-1 ring-neutral-200 hover:bg-neutral-200/70"
-                      }
-                    >
-                      {assoc.associateName}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ) : null}
-
-          {!isDocenteOnly ? (
-            <Field label="Associato *">
-              <select
-                required
-                value={card.memberId}
-                onChange={(e) => onMemberChange(e.target.value)}
-                className={selectClass}
-              >
-                <option value="">Seleziona…</option>
-                {members.map((member) => (
-                  <option key={member.id} value={member.id}>
-                    {member.lastName} {member.firstName}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          ) : null}
-        </div>
+        {!isDocenteOnly ? (
+          <AssociateSearch
+            members={members}
+            recentAssociates={recentAssociates}
+            memberId={card.memberId}
+            onMemberChange={onMemberChange}
+            onOpenChange={setAssociateMenuOpen}
+          />
+        ) : null}
 
         {/* Quanto + Quando */}
         <div className="grid gap-3 sm:grid-cols-3">

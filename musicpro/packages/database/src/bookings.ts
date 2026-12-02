@@ -477,16 +477,71 @@ export function bookingOccupiesSlot(
   return createdMs + holdHours * 3_600_000 > nowMs;
 }
 
+export type ReleaseExpiredPendingResult = {
+  count: number;
+  bookingIds: string[];
+  /** Numero di delete Google Calendar avviati (best-effort). */
+  calendarDeletesAttempted: number;
+};
+
+function parseReleaseExpiredPendingRpc(data: unknown): {
+  count: number;
+  bookingIds: string[];
+} {
+  if (typeof data === "number") {
+    return { count: data, bookingIds: [] };
+  }
+  if (!data || typeof data !== "object") {
+    return { count: 0, bookingIds: [] };
+  }
+  const row = data as { count?: unknown; booking_ids?: unknown };
+  const count = typeof row.count === "number" ? row.count : 0;
+  const rawIds = row.booking_ids;
+  const bookingIds = Array.isArray(rawIds)
+    ? rawIds.filter((id): id is string => typeof id === "string" && id.length > 0)
+    : [];
+  return { count, bookingIds };
+}
+
+async function deleteGoogleCalendarForReleasedBookings(
+  bookingIds: string[],
+): Promise<number> {
+  if (bookingIds.length === 0) return 0;
+  const hasServiceSync = Boolean(
+    (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL)?.trim() &&
+      process.env.SUPABASE_SERVICE_ROLE_KEY?.trim(),
+  );
+  if (!hasServiceSync) return 0;
+
+  await Promise.all(
+    bookingIds.map((bookingId) =>
+      syncBookingCalendarBestEffort(bookingId, "delete"),
+    ),
+  );
+  return bookingIds.length;
+}
+
+/**
+ * Annulla pending scaduti e, quando possibile (service role / server), elimina
+ * l'evento Google collegato — evita ghost sul calendario condiviso.
+ */
 export async function releaseExpiredPendingBookings(
   client: BookingsClient,
-): Promise<number> {
+): Promise<ReleaseExpiredPendingResult> {
   const { data, error } = await client.rpc("release_expired_pending_bookings");
   if (error) {
     throw new Error(
       `Impossibile liberare i pending scaduti: ${error.message}`,
     );
   }
-  return typeof data === "number" ? data : 0;
+  const parsed = parseReleaseExpiredPendingRpc(data);
+  const calendarDeletesAttempted =
+    await deleteGoogleCalendarForReleasedBookings(parsed.bookingIds);
+  return {
+    count: parsed.count,
+    bookingIds: parsed.bookingIds,
+    calendarDeletesAttempted,
+  };
 }
 
 export type RequestBookingCreditsPaymentOptions = {
@@ -1150,7 +1205,7 @@ export async function getRoomAvailability(
 ): Promise<RoomAvailability> {
   const excludeBookingId = options?.excludeBookingId ?? null;
   const released = await releaseExpiredPendingBookings(client);
-  if (released > 0) invalidateRoomAvailabilityCache(roomId);
+  if (released.count > 0) invalidateRoomAvailabilityCache(roomId);
   const durationHint = durationMinutes;
   if (durationHint != null) {
     const cached = peekRoomAvailabilityCache(

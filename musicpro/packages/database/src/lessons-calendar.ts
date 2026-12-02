@@ -12,7 +12,10 @@ import {
   type Lesson,
   type LessonScheduleActor,
 } from "./courses";
-import { notifyLessonScheduleChange } from "./lessons-notify";
+import {
+  notifyLessonScheduleChange,
+  type LessonMoveChange,
+} from "./lessons-notify";
 import type { Database } from "./types/database";
 
 type CalendarClient = SupabaseClient<Database>;
@@ -1255,12 +1258,25 @@ export async function moveLesson(
   const notifyTeacher =
     input.notifyTeacher ?? Boolean(input.actor?.isStaff);
   if (notifyFamily || notifyTeacher) {
+    const moveChange: LessonMoveChange = {
+      before: {
+        startsAt: originalStartsAt,
+        endsAt: lesson.endsAt,
+        roomId: lesson.roomId ?? course.roomId,
+      },
+      after: {
+        startsAt,
+        endsAt,
+        roomId,
+      },
+    };
     void notifyLessonScheduleChange(client, {
       lessonId,
       kind: "moved",
       notifyFamily,
       notifyTeachers: notifyTeacher,
       alsoFollowing: followingMoved > 0,
+      moveChange,
     }).catch(() => undefined);
   }
 

@@ -338,9 +338,11 @@ export interface Database {
           end_at: string;
           status:
             | "pending"
+            | "pending_guests"
             | "pending_approval"
             | "confirmed"
             | "cancelled";
+          booking_kind: string;
           total_price_eur: number | null;
           duration_minutes: number | null;
           payment_status:
@@ -357,7 +359,13 @@ export interface Database {
           notes: string | null;
           cancelled_at: string | null;
           cancelled_by: string | null;
-          payment_method: "stripe" | "nexi" | "credits" | "cash" | null;
+          payment_method:
+            | "stripe"
+            | "nexi"
+            | "credits"
+            | "cash"
+            | "musica_insieme_host"
+            | null;
           credits_held: number;
           credits_used: number | null;
           google_calendar_event_id: string | null;
@@ -2489,7 +2497,7 @@ export interface Database {
     Functions: {
       release_expired_pending_bookings: {
         Args: Record<string, never>;
-        Returns: number;
+        Returns: Json;
       };
       deactivate_own_account: {
         Args: Record<string, never>;
@@ -2558,6 +2566,7 @@ export interface Database {
           p_end_at: string;
           p_band_id?: string | null;
           p_participants?: Json;
+          p_host_member_id?: string | null;
         };
         Returns: Json;
       };

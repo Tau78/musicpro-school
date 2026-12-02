@@ -300,6 +300,7 @@ export type {
   CreateBookingResult,
   LeadTimeCategory,
   ReviewBookingResult,
+  ReleaseExpiredPendingResult,
   ProviScheduleEntry,
   Room,
   RoomAvailability,
@@ -783,7 +784,11 @@ export {
   notifyPackPaymentLink,
   sendDueLessonReminders,
 } from "./lessons-notify";
-export type { LessonScheduleNotifyKind } from "./lessons-notify";
+export type {
+  LessonMoveChange,
+  LessonScheduleNotifyKind,
+} from "./lessons-notify";
+export { formatLessonSlotRange } from "./lessons-notify";
 export {
   addLessonPayrollExtra,
   addMonths,
