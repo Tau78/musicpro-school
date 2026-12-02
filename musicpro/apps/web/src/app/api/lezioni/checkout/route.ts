@@ -20,6 +20,7 @@ import {
   lessonsModuleApiDisabledBody,
 } from "@/lib/lessons-module";
 import { canActorPayLessonFeesForMember } from "@/lib/lezioni/can-actor-pay-lesson-fees";
+import { getApiAuthSupabase } from "@/lib/supabase/api-auth";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -97,7 +98,11 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const supabase = await createClient();
+    const { supabase: authSupabase, user } = await getApiAuthSupabase(request);
+    if (!authSupabase || !user) {
+      return jsonError("Devi effettuare l'accesso.", 401);
+    }
+    const supabase = authSupabase;
     const actor = await getCurrentMemberWithRoles(supabase);
 
     if (!actor) {

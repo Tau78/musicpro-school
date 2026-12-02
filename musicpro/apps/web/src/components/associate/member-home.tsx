@@ -1,11 +1,13 @@
 import Link from "next/link";
 
-import { formatCreditsCount } from "@musicpro/database";
+import { formatCreditsCount, type LessonPackProgress } from "@musicpro/database";
 
+import { LessonPacksHomeCard } from "@/components/associate/lesson-packs-home-card";
 import {
   MyDeadlinesCard,
   type DeadlinePreview,
 } from "@/components/associate/my-deadlines-card";
+import type { LessonPackHomeRow } from "@/lib/lezioni/associate-lesson-packs";
 import { formatLessonWhen } from "@/lib/ui/associate-theme";
 
 type NextLesson = {
@@ -26,11 +28,13 @@ type MemberHomeProps = {
   /** Rette / area pagamenti (allievo o tutore con scadenze). */
   showLessonFees?: boolean;
   nextLesson: NextLesson | null;
+  nextLessonPack?: LessonPackProgress | null;
   nextBooking: NextBooking | null;
   /** Crediti sala spendibili (1 credito = 1 €). */
   creditAvailable?: number;
   deadlines?: DeadlinePreview[];
   openFeesTotalEur?: number;
+  lessonPacks?: LessonPackHomeRow[];
 };
 
 export function MemberHome({
@@ -38,10 +42,12 @@ export function MemberHome({
   showNextLesson = false,
   showLessonFees = false,
   nextLesson,
+  nextLessonPack = null,
   nextBooking,
   creditAvailable = 0,
   deadlines = [],
   openFeesTotalEur = 0,
+  lessonPacks = [],
 }: MemberHomeProps) {
   const hasCredits = creditAvailable > 0;
   return (
@@ -62,6 +68,10 @@ export function MemberHome({
         <MyDeadlinesCard deadlines={deadlines} totalOpenEur={openFeesTotalEur} />
       ) : null}
 
+      {lessonPacks.length > 0 ? (
+        <LessonPacksHomeCard rows={lessonPacks} />
+      ) : null}
+
       {showNextLesson ? (
         <section className="glass-card overflow-hidden p-0">
           <div className="border-b border-white/60 bg-gradient-to-br from-[var(--brand)]/[0.06] to-transparent px-5 py-4">
@@ -80,6 +90,12 @@ export function MemberHome({
                     {formatLessonWhen(nextLesson.startsAt)} · Docente{" "}
                     {nextLesson.teacherLabel}
                   </p>
+                  {nextLessonPack ? (
+                    <p className="mt-2 text-sm font-medium text-[var(--brand)]">
+                      Pacchetto {nextLessonPack.progressFraction} svolte ·{" "}
+                      {nextLessonPack.headline}
+                    </p>
+                  ) : null}
                 </>
               ) : (
                 <>

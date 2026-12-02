@@ -1,0 +1,82 @@
+---
+description: Aggiorna le mappe skill quando tocchi path trigger; evita agenti senza contesto fresco.
+alwaysApply: true
+---
+
+# Skill map — auto-aggiornamento (MusicPro School)
+
+Prima di chiudere un task che ha modificato file nei **path trigger** sotto: aggiungi **2–4 righe** nella mappa skill indicata (user store o repo), oppure apri PR dedicata solo docs skill se il task era solo codice.
+
+**Vietato:** mergiare/VAI con mappe palesemente stale su path toccati in quella sessione.
+
+## Tabella skill
+
+| Skill | Dove | File mappa |
+|-------|------|------------|
+| `/school` | user store `skills/school/` | `MAP_REPO.md`, `MAP_DATA.md`, `RELEASE.md` |
+| `/vai` | repo `.cursor/skills/vai/` | `SKILL.md` |
+| `/file-grafici` | user + repo `.cursor/skills/file-grafici/` | `reference-school.md`, `reference-storie-last-minute.md` |
+| `/store-release` | user + repo `.cursor/skills/store-release/` | `SKILL.md`, `lessons.md` |
+| `/scuola-semplice-import` | user + repo | `reference.md` |
+| `/nexi` | user store `skills/nexi-xpay/` | `SKILL.md`, `templates/` |
+| `/stripe` | user store `skills/stripe-billing/` | legacy School → preferire Nexi in mappe School |
+| `/smoke` | user store `skills/smoke/` | elenco `smoke:*` in `package.json` |
+| `/onda` | user store `skills/onda/` | backlog wave, non MAP School |
+| `/skill-architect` | user store | meta — non duplicare nel repo |
+
+Puntatore repo: `.cursor/skills/school/SKILL.md` → user store.
+
+## Percorsi trigger
+
+### `/school`
+
+- `musicpro/apps/web/**`
+- `musicpro/packages/**`
+- `supabase/migrations/**`
+- `supabase/functions/**`
+- `scripts/**`
+- `deploy-iscrizione.js`, `.deploy-iscrizione/**`
+- `school-shell/**`, `school-shell-android/**`
+- `docs/PIANO_*.md`, `docs/LEZIONI_*.md`, `docs/NEXI_MIGRATION.md`, `docs/AGENT_INBOX.md`
+- `package.json` (script `smoke:*`, `deploy:*`, `vai`)
+
+### `/vai`
+
+- `scripts/vai.sh`
+- `.cursor/rules/vai*.mdc`
+
+### `/file-grafici`
+
+- `docs/assets/school/**`
+- `scripts/compose-*.py` (School outputs)
+- `.cursor/skills/file-grafici/**`
+
+### `/store-release`
+
+- `school-shell/**`, `store/ios/**`, `school-shell-android/**`
+- `scripts/testflight.sh`, `scripts/asc-*.sh`, `scripts/play-submit.mjs`
+
+### `/scuola-semplice-import`
+
+- `docs/scuola-semplice/**`
+- `scripts/import-scuola-semplice-*.mjs`
+- `scripts/import-archivio-conti-*.mjs`
+
+### `/nexi`
+
+- `supabase/functions/nexi-xpay-*`, `supabase/functions/_shared/nexi-xpay.ts`
+- `musicpro/apps/web/public/paga-nexi.html`
+- `musicpro/apps/web/src/lib/nexi/**`
+- `docs/NEXI_MIGRATION.md`
+- `scripts/smoke-nexi-*.mjs`, `scripts/smoke-*-nexi-*.mjs`
+
+## Apprendimento dalla sessione
+
+Annota solo ciò che **non** è già in MAP_* o `docs/AGENT_INBOX.md`:
+
+- incidente risolto (sintomo → causa → fix one-liner)
+- nuovo script/smoke o rename route
+- limite quota/API o vincolo deploy scoperto in prod
+- workaround WKWebView / iPhone / FTP
+
+Maschera segreti; solo **nomi** env.

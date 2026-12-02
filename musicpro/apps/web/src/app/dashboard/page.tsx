@@ -8,6 +8,8 @@ import {
   hasActiveCourseEnrollment,
   listLessonsInRange,
   listMyBookings,
+  getLessonPackProgress,
+  listMyEnrollmentWallets,
   listTutorWards,
   todayInRome,
 } from "@musicpro/database";
@@ -36,6 +38,10 @@ import {
 } from "@/lib/admin/roles";
 import { getUiContext } from "@/lib/admin/ui-view.server";
 import { getMembershipStatus } from "@/lib/membership";
+import {
+  buildLessonPackHomeRows,
+  type CoursePackMeta,
+} from "@/lib/lezioni/associate-lesson-packs";
 import { createClient } from "@/lib/supabase/server";
 import { formatBookingWhen } from "@/lib/ui/associate-theme";
 
@@ -194,6 +200,63 @@ export default async function DashboardPage({ searchParams }: PageProps) {
       0,
     );
 
+    let lessonPacks: Awaited<
+      ReturnType<typeof buildLessonPackHomeRows>
+    > = [];
+    if (lessonsEnabled && canViewFees) {
+      try {
+        const wallets = await listMyEnrollmentWallets(supabase);
+        const courseIds = [...new Set(wallets.map((w) => w.courseId))];
+        const memberIds = [...new Set(wallets.map((w) => w.memberId))];
+        const [coursesRes, membersRes] = await Promise.all([
+          courseIds.length > 0
+            ? supabase
+                .from("courses")
+                .select("id, is_trial, price_eur, status")
+                .in("id", courseIds)
+            : Promise.resolve({ data: [], error: null }),
+          memberIds.length > 0
+            ? supabase
+                .from("members")
+                .select("id, first_name, last_name")
+                .in("id", memberIds)
+            : Promise.resolve({ data: [], error: null }),
+        ]);
+        if (!coursesRes.error && !membersRes.error) {
+          const courseById = new Map<string, CoursePackMeta>(
+            (coursesRes.data ?? []).map((row) => [row.id, row]),
+          );
+          const memberLabelById = new Map(
+            (membersRes.data ?? []).map((row) => [
+              row.id,
+              `${row.last_name ?? ""} ${row.first_name ?? ""}`.trim(),
+            ]),
+          );
+          lessonPacks = buildLessonPackHomeRows(
+            wallets,
+            [...openFees],
+            courseById,
+            memberLabelById,
+          );
+        }
+      } catch {
+        lessonPacks = [];
+      }
+    }
+
+    const nextLessonPack =
+      nextAssociateLesson && lessonPacks.length > 0
+        ? (() => {
+            const row = lessonPacks.find(
+              (pack) => pack.courseId === nextAssociateLesson.courseId,
+            );
+            if (!row) return null;
+            return getLessonPackProgress(row.balance, {
+              hasOpenPackFee: row.hasOpenPackFee,
+            });
+          })()
+        : null;
+
     const home = (
       <>
         {paymentNotice}
@@ -205,6 +268,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
           showLessonFees={canViewFees}
           deadlines={deadlines}
           openFeesTotalEur={openFeesTotalEur}
+          lessonPacks={lessonPacks}
           nextLesson={
             nextAssociateLesson?.startsAt
               ? {
@@ -214,6 +278,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
                 }
               : null
           }
+          nextLessonPack={nextLessonPack}
           nextBooking={
             nextAssociateBooking
               ? {

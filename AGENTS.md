@@ -8,6 +8,10 @@ Segreti: skill `secrets.md` / `~/.app-store/asc-api/`. Telefono pubblico `+39371
 
 Banner, card, icone, foto sale, screenshot: skill `file-grafici` (`.cursor/skills/file-grafici/` o `~/.cursor/skills/file-grafici/`). In questo repo l’agente è il grafico e usa **sempre ONDA** (`~/.cursor/skills/onda/`).
 
+# School (dominio)
+
+Skill `/school` — user store `skills/school/` (MAP_REPO, MAP_DATA, RELEASE); puntatore `.cursor/skills/school/`. Auto-update: `.cursor/rules/skill-map-auto-update.mdc`.
+
 # Agent inbox
 
 A inizio sessione leggi `docs/AGENT_INBOX.md` (voci senza `✓ letto`). Pagamenti Nexi: anche `docs/NEXI_MIGRATION.md`.

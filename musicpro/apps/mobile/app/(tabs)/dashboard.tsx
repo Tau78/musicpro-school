@@ -20,7 +20,9 @@ import {
   requestBookingConfirmationEmail,
   cancelLessonAsSchool,
   formatCreditsCount,
+  getLessonPackProgress,
   getMemberCreditBalance,
+  listMyEnrollmentWallets,
   getRomeMinutesFromMidnight,
   getTeacherProfile,
   hasActiveCourseEnrollment,
@@ -154,6 +156,9 @@ export default function DashboardScreen() {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [nextLesson, setNextLesson] = useState<CalendarLesson | null>(null);
+  const [nextLessonPackLabel, setNextLessonPackLabel] = useState<string | null>(
+    null,
+  );
   const [nextBooking, setNextBooking] = useState<BookingWithRoom | null>(null);
   const [isAllievo, setIsAllievo] = useState(false);
   const [creditAvailable, setCreditAvailable] = useState(0);
@@ -234,7 +239,22 @@ export default function DashboardScreen() {
         setLessons(lessonRows);
         setIsAllievo(allievo);
         setCreditAvailable(credits?.available ?? 0);
-        setNextLesson(studentLessons[0] ?? null);
+        const next = studentLessons[0] ?? null;
+        setNextLesson(next);
+        if (next) {
+          const wallets = await listMyEnrollmentWallets(supabase);
+          const wallet = wallets.find((row) => row.courseId === next.courseId);
+          if (wallet) {
+            const progress = getLessonPackProgress(wallet.balance);
+            setNextLessonPackLabel(
+              `Pacchetto ${progress.progressFraction} svolte · ${progress.headline}`,
+            );
+          } else {
+            setNextLessonPackLabel(null);
+          }
+        } else {
+          setNextLessonPackLabel(null);
+        }
         setNextBooking(upcomingMine[0] ?? null);
         setCanReschedule(Boolean(profile?.canReschedule) || isStaff);
         setSelectedBooking((current) =>
@@ -606,6 +626,9 @@ export default function DashboardScreen() {
                       {formatNextLessonWhen(nextLesson.startsAt)} · Docente{" "}
                       {`${nextLesson.titularFirstName} ${nextLesson.titularLastName}`.trim()}
                     </Text>
+                    {nextLessonPackLabel ? (
+                      <Text style={styles.heroPackMeta}>{nextLessonPackLabel}</Text>
+                    ) : null}
                   </>
                 ) : (
                   <>
@@ -1074,6 +1097,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: "#666",
     lineHeight: 20,
+  },
+  heroPackMeta: {
+    marginTop: 8,
+    fontSize: 13,
+    fontWeight: "600",
+    color: theme.brand,
   },
   actionRow: {
     flexDirection: "row",

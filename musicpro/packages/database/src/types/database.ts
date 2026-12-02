@@ -727,6 +727,44 @@ export interface Database {
         >;
         Relationships: [];
       };
+      member_expo_push_tokens: {
+        Row: {
+          id: string;
+          member_id: string;
+          expo_push_token: string;
+          platform: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          member_id: string;
+          expo_push_token: string;
+          platform?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["member_expo_push_tokens"]["Insert"]
+        >;
+        Relationships: [];
+      };
+      lesson_pack_push_sent: {
+        Row: {
+          course_enrollment_id: string;
+          kind: string;
+          sent_at: string;
+        };
+        Insert: {
+          course_enrollment_id: string;
+          kind?: string;
+          sent_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["lesson_pack_push_sent"]["Insert"]
+        >;
+        Relationships: [];
+      };
       app_settings: {
         Row: {
           key: string;

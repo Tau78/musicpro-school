@@ -14,9 +14,11 @@ import {
   listLessonsInRange,
   listLessonsOnDate,
   listMyEnrollmentWallets,
+  listPrepaidPackCheckoutTargets,
   todayInRome,
   type CalendarLesson,
   type MemberEnrollmentWallet,
+  type PrepaidPackCheckoutTarget,
 } from "@musicpro/database";
 import { MemberRole } from "@musicpro/shared";
 
@@ -67,6 +69,9 @@ export default function LezioniScreen() {
   const [wallets, setWallets] = useState<MemberEnrollmentWallet[] | undefined>(
     undefined,
   );
+  const [prepaidTargets, setPrepaidTargets] = useState<
+    PrepaidPackCheckoutTarget[]
+  >([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -156,18 +161,20 @@ export default function LezioniScreen() {
       setNowIso(now);
 
       try {
-        const [rows, walletRows] = await Promise.all([
+        const [rows, walletRows, prepaidRows] = await Promise.all([
           listLessonsInRange(supabase, {
             from: addRomeDays(day, -21),
             to: addRomeDays(day, 29),
           }),
           listMyEnrollmentWallets(supabase),
+          listPrepaidPackCheckoutTargets(supabase),
         ]);
 
         const { upcoming, past } = splitStudentLessons(rows, now);
         setLessonsUpcoming(upcoming);
         setLessonsPast(past);
         setWallets(walletRows);
+        setPrepaidTargets(prepaidRows);
       } catch (err) {
         setError(
           err instanceof Error
@@ -227,6 +234,7 @@ export default function LezioniScreen() {
           error={error}
           nowIso={nowIso}
           wallets={wallets}
+          prepaidTargets={prepaidTargets}
         />
       </ScrollView>
     );
