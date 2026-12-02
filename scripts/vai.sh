@@ -32,6 +32,7 @@ EDGE_FUNCTIONS=(
   send-booking-email
   external-calendar-sync
   last-minute-on-booking
+  lesson-pack-last-push
 )
 
 STAMP="$(date +%Y%m%d-%H%M)"
