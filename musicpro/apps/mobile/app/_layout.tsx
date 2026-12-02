@@ -7,6 +7,7 @@ import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { StyleSheet } from "react-native";
 
+import { PushTokenRegistrar } from "@/components/push-token-registrar";
 import { UsageTracker } from "@/components/usage-tracker";
 import { AuthProvider } from "@/contexts/AuthContext";
 
@@ -15,6 +16,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={styles.root}>
       <AuthProvider>
         <UsageTracker />
+        <PushTokenRegistrar />
         <StatusBar style="auto" />
         <Stack>
           <Stack.Screen name="index" options={{ headerShown: false }} />

@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { formatCreditsCount } from "@musicpro/database";
+import { formatCreditsCount, type LessonPackProgress } from "@musicpro/database";
 
 import { LessonPacksHomeCard } from "@/components/associate/lesson-packs-home-card";
 import {
@@ -28,6 +28,7 @@ type MemberHomeProps = {
   /** Rette / area pagamenti (allievo o tutore con scadenze). */
   showLessonFees?: boolean;
   nextLesson: NextLesson | null;
+  nextLessonPack?: LessonPackProgress | null;
   nextBooking: NextBooking | null;
   /** Crediti sala spendibili (1 credito = 1 €). */
   creditAvailable?: number;
@@ -41,6 +42,7 @@ export function MemberHome({
   showNextLesson = false,
   showLessonFees = false,
   nextLesson,
+  nextLessonPack = null,
   nextBooking,
   creditAvailable = 0,
   deadlines = [],
@@ -88,6 +90,12 @@ export function MemberHome({
                     {formatLessonWhen(nextLesson.startsAt)} · Docente{" "}
                     {nextLesson.teacherLabel}
                   </p>
+                  {nextLessonPack ? (
+                    <p className="mt-2 text-sm font-medium text-[var(--brand)]">
+                      Pacchetto {nextLessonPack.progressFraction} svolte ·{" "}
+                      {nextLessonPack.headline}
+                    </p>
+                  ) : null}
                 </>
               ) : (
                 <>

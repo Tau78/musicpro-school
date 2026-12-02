@@ -10,6 +10,7 @@ export type CoursePackMeta = {
 export type LessonPackHomeRow = {
   enrollmentId: string;
   memberId: string;
+  courseId: string;
   courseName: string;
   balance: number;
   studentLabel?: string;
@@ -75,6 +76,7 @@ export function buildLessonPackHomeRows(
     .map((w) => ({
       enrollmentId: w.enrollmentId,
       memberId: w.memberId,
+      courseId: w.courseId,
       courseName: w.courseName,
       balance: w.balance,
       studentLabel: multiStudent

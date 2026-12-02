@@ -11,6 +11,7 @@ import {
   type Lesson,
   type LessonParkedReason,
 } from "./courses";
+import { invokeLastLessonPackPush } from "./lesson-pack-push";
 import { notifyLessonScheduleChange } from "./lessons-notify";
 import { isPayrollMonthClosed } from "./lessons-payroll";
 import { getLessonSchoolSettings } from "./lessons-settings";
@@ -544,6 +545,7 @@ export async function saveLessonAttendance(
 
   const warnings: string[] = [];
   let walletSync: unknown = null;
+  let walletSyncOk = false;
 
   if (input.rows.length > 0) {
     const markedAt = new Date().toISOString();
@@ -582,10 +584,24 @@ export async function saveLessonAttendance(
           ? message
           : "Impossibile aggiornare i crediti lezione.",
       );
+    } else {
+      walletSyncOk = true;
     }
   }
 
   const packOpenedEnrollmentIds = parsePackOpenedEnrollmentIds(walletSync);
+
+  const consumedMemberIds = input.rows
+    .filter(
+      (row) => row.status === "presente" || row.status === "assente",
+    )
+    .map((row) => row.memberId);
+  if (consumedMemberIds.length > 0 && walletSyncOk) {
+    void invokeLastLessonPackPush(client, {
+      lessonId: input.lessonId,
+      consumedMemberIds,
+    });
+  }
 
   const loaded = await loadLesson(client, input.lessonId);
   if (loaded.errorMessage) return fail(loaded.errorMessage);

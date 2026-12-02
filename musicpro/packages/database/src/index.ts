@@ -737,6 +737,18 @@ export type {
   LessonPackProgress,
   LessonPackProgressStatus,
 } from "./lesson-pack-progress";
+export {
+  invokeLastLessonPackPush,
+} from "./lesson-pack-push";
+export { upsertMemberExpoPushToken } from "./expo-push";
+export {
+  listPrepaidPackCheckoutTargets,
+  requestLessonPackCheckoutUrl,
+} from "./lesson-pack-checkout";
+export type {
+  PrepaidPackCheckoutTarget,
+  RequestLessonPackCheckoutUrlOptions,
+} from "./lesson-pack-checkout";
 export type {
   EnrollmentWallet,
   LessonCreditKind,

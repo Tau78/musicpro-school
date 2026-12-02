@@ -450,3 +450,6 @@ verify_jwt = false
 
 [functions.last-minute-on-booking]
 verify_jwt = false
+
+[functions.lesson-pack-last-push]
+verify_jwt = true

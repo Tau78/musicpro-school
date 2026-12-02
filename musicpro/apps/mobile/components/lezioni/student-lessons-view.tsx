@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -10,7 +10,10 @@ import {
 import {
   getLessonPackProgress,
   type CalendarLesson,
+  type PrepaidPackCheckoutTarget,
 } from "@musicpro/database";
+
+import { PrepaidPackCheckoutButton } from "@/components/lezioni/prepaid-pack-checkout-button";
 
 import { lessonColor } from "@/lib/lezioni-colors";
 import {
@@ -46,6 +49,7 @@ export type StudentLessonsViewProps = {
    * `undefined` → sezione nascosta; `[]` → empty muted; non-vuoto → elenco.
    */
   wallets?: StudentWalletRow[];
+  prepaidTargets?: PrepaidPackCheckoutTarget[];
 };
 
 function dateInRome(iso: string | null | undefined): string | null {
@@ -107,7 +111,23 @@ export function StudentLessonsView({
   error = null,
   nowIso,
   wallets,
+  prepaidTargets = [],
 }: StudentLessonsViewProps) {
+  const prepaidByEnrollment = useMemo(() => {
+    const map = new Map<string, PrepaidPackCheckoutTarget>();
+    for (const row of prepaidTargets) {
+      map.set(row.enrollmentId, row);
+    }
+    return map;
+  }, [prepaidTargets]);
+
+  const walletByCourseId = useMemo(() => {
+    const map = new Map<string, StudentWalletRow>();
+    for (const row of wallets ?? []) {
+      map.set(row.courseId, row);
+    }
+    return map;
+  }, [wallets]);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [liveNowIso, setLiveNowIso] = useState(() => new Date().toISOString());
 
@@ -154,9 +174,16 @@ export function StudentLessonsView({
         lesson={next}
         nowIso={effectiveNowIso}
         compactEmpty={hasAny && !next}
+        wallet={next ? walletByCourseId.get(next.courseId) : undefined}
+        prepaid={prepaidByEnrollment}
       />
 
-      {wallets != null ? <CreditsSection wallets={wallets} /> : null}
+      {wallets != null ? (
+        <CreditsSection
+          wallets={wallets}
+          prepaidByEnrollment={prepaidByEnrollment}
+        />
+      ) : null}
 
       {upcomingRest.length > 0 ? (
         <View style={styles.section}>
@@ -190,7 +217,13 @@ export function StudentLessonsView({
   );
 }
 
-function CreditsSection({ wallets }: { wallets: StudentWalletRow[] }) {
+function CreditsSection({
+  wallets,
+  prepaidByEnrollment,
+}: {
+  wallets: StudentWalletRow[];
+  prepaidByEnrollment: Map<string, PrepaidPackCheckoutTarget>;
+}) {
   if (wallets.length === 0) {
     return (
       <View style={styles.section} accessibilityLabel="Crediti lezione">
@@ -204,13 +237,23 @@ function CreditsSection({ wallets }: { wallets: StudentWalletRow[] }) {
     <View style={styles.section} accessibilityLabel="Crediti lezione">
       <Text style={styles.sectionTitle}>Crediti lezione</Text>
       {wallets.map((wallet) => (
-        <CreditRow key={wallet.enrollmentId} wallet={wallet} />
+        <CreditRow
+          key={wallet.enrollmentId}
+          wallet={wallet}
+          canPrepay={prepaidByEnrollment.has(wallet.enrollmentId)}
+        />
       ))}
     </View>
   );
 }
 
-function CreditRow({ wallet }: { wallet: StudentWalletRow }) {
+function CreditRow({
+  wallet,
+  canPrepay = false,
+}: {
+  wallet: StudentWalletRow;
+  canPrepay?: boolean;
+}) {
   const progress = getLessonPackProgress(wallet.balance);
   const exhausted = wallet.balance <= 0;
   const warn =
@@ -254,6 +297,9 @@ function CreditRow({ wallet }: { wallet: StudentWalletRow }) {
       {statusText ? (
         <Text style={styles.creditStatus}>{statusText}</Text>
       ) : null}
+      {canPrepay ? (
+        <PrepaidPackCheckoutButton enrollmentId={wallet.enrollmentId} />
+      ) : null}
     </View>
   );
 }
@@ -262,11 +308,15 @@ function NextHero({
   lesson,
   nowIso,
   compactEmpty = false,
+  wallet,
+  prepaid,
 }: {
   lesson: CalendarLesson | null;
   nowIso?: string;
   /** True se ci sono recenti ma nessuna prossima: banner corto, non empty pieno. */
   compactEmpty?: boolean;
+  wallet?: StudentWalletRow;
+  prepaid?: Map<string, PrepaidPackCheckoutTarget>;
 }) {
   if (!lesson) {
     if (compactEmpty) {
@@ -302,6 +352,11 @@ function NextHero({
     lesson.endsAt,
   );
   const subject = lesson.subjectName?.trim();
+  const packProgress = wallet
+    ? getLessonPackProgress(wallet.balance)
+    : null;
+  const prepaidTarget =
+    wallet && prepaid ? prepaid.get(wallet.enrollmentId) : undefined;
 
   return (
     <View
@@ -335,6 +390,14 @@ function NextHero({
         {" · "}
         {kindLabel(lesson)}
       </Text>
+      {packProgress ? (
+        <Text style={styles.heroPackProgress}>
+          Pacchetto {packProgress.progressFraction} svolte · {packProgress.headline}
+        </Text>
+      ) : null}
+      {prepaidTarget ? (
+        <PrepaidPackCheckoutButton enrollmentId={prepaidTarget.enrollmentId} />
+      ) : null}
     </View>
   );
 }
@@ -572,6 +635,12 @@ const styles = StyleSheet.create({
     marginTop: 6,
     fontSize: 14,
     color: "#444",
+  },
+  heroPackProgress: {
+    marginTop: 10,
+    fontSize: 13,
+    fontWeight: "600",
+    color: NAVY,
   },
   heroMetaSecondary: {
     marginTop: 4,

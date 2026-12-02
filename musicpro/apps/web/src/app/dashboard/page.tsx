@@ -8,6 +8,7 @@ import {
   hasActiveCourseEnrollment,
   listLessonsInRange,
   listMyBookings,
+  getLessonPackProgress,
   listMyEnrollmentWallets,
   listTutorWards,
   todayInRome,
@@ -243,6 +244,19 @@ export default async function DashboardPage({ searchParams }: PageProps) {
       }
     }
 
+    const nextLessonPack =
+      nextAssociateLesson && lessonPacks.length > 0
+        ? (() => {
+            const row = lessonPacks.find(
+              (pack) => pack.courseId === nextAssociateLesson.courseId,
+            );
+            if (!row) return null;
+            return getLessonPackProgress(row.balance, {
+              hasOpenPackFee: row.hasOpenPackFee,
+            });
+          })()
+        : null;
+
     const home = (
       <>
         {paymentNotice}
@@ -264,6 +278,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
                 }
               : null
           }
+          nextLessonPack={nextLessonPack}
           nextBooking={
             nextAssociateBooking
               ? {
