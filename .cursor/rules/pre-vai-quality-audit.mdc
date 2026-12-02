@@ -1,0 +1,29 @@
+---
+description: Audit rapido del diff contro duplicazioni con @musicpro/database, bypass delle RPC atomiche ed edge case non gestiti prima di ogni commit o esecuzione di VAI.
+globs: ["musicpro/apps/**", "musicpro/packages/**", "supabase/**", "scripts/**"]
+alwaysApply: false
+---
+
+# Pre-VAI Code Quality & Integrity Audit
+
+Prima di eseguire `scripts/vai.sh` (comando `VAI`) o proporre un commit/merge su modifiche applicative o DB, esegui un audit rapido su `git diff` (staged + unstaged) verificando i 4 punti seguenti. Se emerge una violazione, correggila prima di procedere.
+
+## 1. Zero Duplicazioni rispetto a `@musicpro/database`
+- Controlla che le nuove funzioni in `musicpro/apps/web/` o `musicpro/apps/mobile/` non re-implementino query, calcoli o formattazioni già esportate da `musicpro/packages/database/src/` (verifica in `school-data/MAP_REPO.md` o con `rg` sul barrel `index.ts`).
+- Non istanziare client Supabase raw nei componenti o nei Route Handler: usa esclusivamente `createBrowserClient`, `createServerClient`, `createMobileClient` o `@/lib/supabase/service-role`.
+
+## 2. Mutazioni Critiche solo via RPC Atomiche
+- Verifica che nessuna mutazione su stati critici esegua `.update()` o `.insert()` diretti su tabelle sensibili bypassando le RPC SQL atomiche di `school-data/MAP_DATA.md`:
+  - **Prenotazioni & crediti:** `review_booking_safe`, `cancel_booking_safe`, `confirm_collaborator_booking`, `hold_booking_credits_toward_payment`, `finalize_held_credits_on_booking_payment`, `create_musica_insieme_booking`.
+  - **Pagamenti Nexi:** `apply_nexi_payment`, `apply_nexi_booking_participant_payment`, `apply_lesson_pack_payment`.
+  - **Lezioni & rette:** `sync_lesson_wallet_after_attendance`, `reconcile_pack_fees_for_enrollment`, `reconcile_enrollment_lesson_intent`.
+- Se aggiungi una nuova tabella in `supabase/migrations/`, verifica che includa `ENABLE ROW LEVEL SECURITY` e le relative policy.
+
+## 3. Edge Case & Concorrenza
+- **Idempotenza & doppi invii:** webhook, pagamenti Nexi e azioni di conferma devono tollerare chiamate ripetute senza doppio accredito o doppia scalatura crediti.
+- **Null / fallback:** verifica la gestione di record mancanti (`maybeSingle()` vs `single()`), quote scadute, slot già occupati e fallimenti di invio email/calendario (che non devono bloccare la transazione principale).
+- **Boundary Next.js:** nessun import server (`service-role`, `next/headers`) in file `'use client'` e nessuna funzione passata come prop da RSC a Client Component.
+
+## 4. Allineamento Finale Pre-VAI
+- Conferma che `skill-map-auto-update.mdc` (mappe aggiornate in 2–4 righe se strutturale) e `feature-lifecycle-guard.mdc` (`DRAFT`/`SOSPESA` non esposte in UI) siano rispettati.
+- Esegui lo `npm run smoke:*` pertinente al dominio toccato prima di dichiarare chiusa l'attività.

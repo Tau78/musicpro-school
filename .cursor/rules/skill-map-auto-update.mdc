@@ -8,19 +8,22 @@ alwaysApply: true
 
 ## 1. Avvio Sessione & Routing Contesto
 - All'avvio di una task operativa o architetturale, verifica `docs/AGENT_INBOX.md` per eventuali blocchi o handoff tra agenti.
-- Prima di modificare file in uno dei domini sottostanti, carica la rispettiva skill canonica (`~/Library/Application Support/Cursor/AgentStores/cursor_agent_stores/u317575614/files/skills/<skill>/`):
+- Prima di modificare file in uno dei domini sottostanti, carica la skill canonica nello **user store** (`~/Library/Application Support/Cursor/AgentStores/cursor_agent_stores/u317575614/files/skills/<skill>/`) oppure il puntatore workspace `.cursor/skills/<skill>/SKILL.md`.
 
-| Pattern Path nel Repository | Skill Target | Tipo |
+| Pattern Path nel Repository | Skill Target | Layout |
 | :--- | :--- | :--- |
 | `supabase/**`, `musicpro/packages/database/**` | `school-data` | 4-file (`SKILL`, `MAP_REPO`, `MAP_DATA`, `RELEASE`) |
-| `musicpro/apps/web/src/app/api/**` (no `iscrizione`), `src/lib/{booking,nexi,calendar,supersaas,email}/**`, `supabase/functions/**`, `musicpro/apps/web/vercel.json` | `school-api` | 4-file (`SKILL`, `MAP_REPO`, `MAP_DATA`, `RELEASE`) |
-| `musicpro/apps/web/src/app/admin/**`, `src/components/admin/**`, `src/lib/{admin,documenti,reimbursements,lezioni,last-minute,market,tabellone}/**` | `school-admin` | 4-file (`SKILL`, `MAP_REPO`, `MAP_DATA`, `RELEASE`) |
+| `musicpro/apps/web/src/app/api/**` (escluso `iscrizione/`), `musicpro/apps/web/src/lib/{booking,nexi,calendar,supersaas,email}/**`, `supabase/functions/**`, `musicpro/apps/web/vercel.json` | `school-api` | 4-file (`SKILL`, `MAP_REPO`, `MAP_DATA`, `RELEASE`) |
+| `musicpro/apps/web/src/app/admin/**`, `musicpro/apps/web/src/components/admin/**`, `musicpro/apps/web/src/lib/{admin,documenti,reimbursements,lezioni,last-minute,market,tabellone}/**` | `school-admin` | 4-file (`SKILL`, `MAP_REPO`, `MAP_DATA`, `RELEASE`) |
 | `musicpro/apps/web/**` (esclusi `admin/` e `api/`), `musicpro/apps/mobile/**`, `musicpro/packages/shared/**`, `musicpro/apps/web/scripts/check-*.mjs` | `school-web` | 4-file (`SKILL`, `MAP_REPO`, `MAP_DATA`, `RELEASE`) |
 | `iscrizione.html`, `index.html`, `firma.html`, `deploy-iscrizione.js`, `.deploy-iscrizione/**`, `**/api/iscrizione/**`, `**/lib/iscrizione/**`, `Codice.js`, `iscrizioni.js`, `StripePagamenti.js` | `iscrizione` | 4-file (`SKILL`, `MAP_REPO`, `MAP_DATA`, `RELEASE`) |
 | `scripts/vai.sh`, `scripts/smoke-*` | `vai` | Single-file |
 | `school-shell/**`, `school-shell-android/**`, `store/**`, `scripts/asc-*`, `scripts/play-submit.mjs` | `store-release` | Single-file |
 | `assets/**`, `scripts/compose-*.py` | `file-grafici` | Single-file |
 | `scripts/import-scuola-semplice*`, `scripts/scuola-semplice/**` | `scuola-semplice-import` | Single-file |
+
+### Puntatori workspace (autocompletamento `/skill`)
+Per ogni skill modulare 4-file, mantieni `.cursor/skills/<nome>/SKILL.md` che rimanda allo user store (stesso schema di `.cursor/skills/school/SKILL.md`): `school-data`, `school-api`, `school-web`, `school-admin`, `iscrizione`.
 
 ## 2. Regola di Auto-Aggiornamento (Prima di Commit / VAI / PR)
 Ogni volta che introduci modifiche strutturali, prima di proporre un commit o eseguire `scripts/vai.sh`, aggiorna in **2–4 righe sintetiche** i file satellite della skill coinvolta:

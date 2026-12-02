@@ -1,0 +1,70 @@
+---
+description: >-
+  Blocca esposizione UI di feature non ATTIVE: verifica MAP_REPO/MAP_DATA della
+  skill di dominio prima di route, menu, CTA o link in web/mobile.
+alwaysApply: true
+---
+
+# Feature lifecycle guard (School)
+
+Allineato a `/skill-architect` (stati DRAFT / SOSPESA / ATTIVA). Obbligatorio **prima** di aggiungere o modificare esposizione utente.
+
+## Quando si applica
+
+Prima di aggiungere o toccare **route**, voci di **menu**, **CTA**, **link** o navigazione visibile in:
+
+- `musicpro/apps/web/**`
+- `musicpro/apps/mobile/**`
+
+(Inclusi layout, shell, sidebar, dashboard tile, banner che portano a una feature.)
+
+## Verifica obbligatoria
+
+1. Identifica la **feature** (slug: prenotazioni, lezioni, market, …).
+2. Leggi lo stato nella skill di dominio del repo — user store `skills/<skill>/` (es. `school`, `school-web`, `school-admin`, `school-api`, `school-data`, `iscrizione`) oppure puntatore `.cursor/skills/<skill>/`.
+3. Cerca in **`MAP_REPO.md`** e **`MAP_DATA.md`** (e in `SKILL.md` se le mappe rimandano lì) le etichette di stato sotto.
+
+Se lo stato **manca** o è ambiguo → tratta come **non ATTIVA**: niente nuova esposizione UI; chiedi conferma esplicita o aggiorna le mappe con uno stato riconosciuto.
+
+## Stati riconosciuti
+
+### `DRAFT` — `[SOSPESA / SOLO PIANO — NON ESPORRE IN UI]`
+
+| Consentito | Vietato |
+|------------|---------|
+| Solo `docs/plans/<slug>-PLAN.md` con header `STATUS: DRAFT (NON IMPLEMENTARE)` | Qualsiasi codice in `musicpro/apps/**`, `musicpro/packages/**`, `supabase/**` |
+| Annotazioni nelle mappe skill (2–4 righe) | Route, menu, CTA, link in web/mobile |
+
+### `SOSPESA` — `[SOSPESA / AL VAGLIO PRIVACY — VIETATO ESPORRE IN UI]`
+
+| Consentito | Vietato |
+|------------|---------|
+| Backend / DB / migration **solo** dietro feature flag **spento di default** (nessun path che espone la feature senza flag) | Link, CTA, voci di menu, route pubbliche o admin raggiungibili dalla UI |
+| RPC/Edge senza entry point navigabile | «Nascondi solo su mobile» o link dietro commento TODO in produzione |
+
+### `ATTIVA`
+
+- Esposizione UI **consentita** (route, menu, CTA, link).
+- Le mappe devono elencare **entry point** espliciti (path o componenti principali).
+
+## Flusso agente
+
+```
+UI/nav change richiesta?
+  → grep MAP_REPO + MAP_DATA per slug/feature
+  → DRAFT?     → stop UI; solo plan doc
+  → SOSPESA?   → stop UI; solo backend + flag off
+  → ATTIVA?    → procedi; rispetta altre regole repo (RSC, stay-on-screen, btn-brand)
+  → assente?   → stop UI; chiedi stato o documenta in mappe
+```
+
+## Handoff
+
+- Piano prodotto nuovo: crea/aggiorna `docs/plans/<slug>-PLAN.md` + riga stato nelle mappe skill.
+- Promozione ad **ATTIVA**: aggiorna mappe **nello stesso task** che aggiunge l’entry point UI (vedi anche `skill-map-auto-update.mdc`).
+- Implementazione larga: preferisci `/onda` dopo che lo stato è **ATTIVA** nelle mappe.
+
+## Vietato
+
+- Chiudere PR/task con nuova UI senza stato **ATTIVA** documentato nelle mappe della skill di dominio.
+- Esporre in UI feature marcate DRAFT o SOSPESA «per prova» o «solo in staging» senza approvazione scritta dell’utente.
