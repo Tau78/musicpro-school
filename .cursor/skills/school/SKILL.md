@@ -23,7 +23,7 @@ Path tipico Mac: `~/Library/Application Support/Cursor/AgentStores/cursor_agent_
 
 | Skill | Path repo |
 |-------|-----------|
-| Moduli School | `.cursor/skills/{school-data,school-api,school-web,school-admin,iscrizione}/` → user store |
+| Moduli School | `.cursor/skills/{school-lezioni,school-data,school-api,school-web,school-admin,iscrizione}/` → user store |
 | VAI | `.cursor/skills/vai/` |
 | Grafica | `.cursor/skills/file-grafici/` |
 | Store | `.cursor/skills/store-release/` |
