@@ -1,13 +1,17 @@
-MusicPro School è l’app ufficiale di MusicPro Eventi per associarsi e prenotare le sale prova dal telefono.
+MusicPro School è l’app ufficiale per associati, docenti e famiglie dell’associazione.
 
 Con l’app puoi:
 • completare o seguire l’iscrizione / associazione alla scuola
 • prenotare le sale prova e gestire le tue prenotazioni
+• accedere allo Shop Crediti per la sala prove
 • consultare l’area personale e lo stato associativo
-• (docenti) usare Lezioni: Oggi, Calendario, presenze e Nuova prova
+• leggere aggiornamenti e comunicazioni dell’associazione
+• scambiare annunci sulla bacheca mercatino tra associati
+• (docenti) usare Lezioni: Oggi, Calendario, presenze e Notule
+• (allievi e famiglie) controllare i pacchetti lezioni e le scadenze pagamenti
 
-Accedi con email e password dell’anagrafica. Niente social login, niente pubblicità in-app.
+Accedi con email e password dell’anagrafica.
 
 Supporto: https://school.musicproeventi.it
-Privacy: https://www.musicproeventi.it/privacy
+Privacy: https://www.musicproeventi.it/privacy.html
 Iscrizione: https://iscrizione.musicproeventi.it

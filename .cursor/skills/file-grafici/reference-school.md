@@ -35,7 +35,17 @@ Viola Tailwind = solo stato «lezione online», mai logo.
 Wordmark app: **MusicPro School**. Sottotitolo istituzionale: **Associazione MusicPro**.  
 Mark: quadrato navy `rx=12` + «M» stroke gold — vedi `musicpro/apps/web/src/components/brand/brand-logo.tsx`. Non reinterpretare con cubi, viole, Cinzel.
 
-## Sorgenti ufficiali (in-repo)
+## Sorgenti ufficiali
+
+### Logo (SoT — Google Drive, fuori git)
+
+```text
+~/Library/CloudStorage/GoogleDrive-andreoni.mauro@gmail.com/Drive condivisi/MusicPro/MusicPro/Pubblicità/Logos
+```
+
+School NERO: `…/2017/NERO/SCHOOL/Music Pro School NERO.png`. Dettaglio: `docs/assets/school/README.md`.
+
+### File in-repo
 
 | File | Ruolo |
 |---|---|

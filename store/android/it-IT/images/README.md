@@ -1,7 +1,9 @@
 # Play Console — immagini scheda Store (it-IT)
 
 Package: `it.musicproeventi.school`  
-Sorgenti: screenshot iOS in `store/ios/screenshots/`, icona `school-shell/.../AppIcon.png`, OG `musicpro/apps/web/public/images/og-school.png`.  
+**Logo SoT (Drive):** `~/Library/CloudStorage/GoogleDrive-andreoni.mauro@gmail.com/Drive condivisi/MusicPro/MusicPro/Pubblicità/Logos` — vedi `docs/assets/school/README.md`.  
+Icona Play: da `…/2017/NERO/SCHOOL/Music Pro School NERO.png` → `icon-512.png` (navy `#1e3a5f`).  
+Screenshot: `store/ios/screenshots/`. Feature: `og-school.png`.  
 Niente upload automatico: caricare a mano in Play Console → Scheda Store.
 
 ## File
@@ -17,6 +19,6 @@ Niente upload automatico: caricare a mano in Play Console → Scheda Store.
 ## Note
 
 - Gli originali iOS 1290×2796 sono più stretti di 9:16 (limite Play). Qui sono scalati e letterbox navy `#0B1F3A` a 1080×1920 (9:16).
-- Icona: resize da AppIcon School 1024 (guscio iOS). Lo shell Android ha solo adaptive XML, niente PNG mipmap.
+- Icona: compose da **Music Pro School NERO** (Drive). Cache: `docs/assets/school/music-pro-school-nero-source.png`.
 - Feature graphic: crop da `og-school.png` (wordmark MusicPro School già composto).
 - Manca ancora uno shot «Area personale» (anche su iOS); Accedi / Prenotazioni / Prenota sala bastano per il minimo di 2.

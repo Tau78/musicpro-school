@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 
 import {
   buildQuotaDunningMessage,
+  deleteMember,
   recordMemberQuotaDunning,
   type MemberSummary,
 } from "@musicpro/database";
@@ -53,6 +55,11 @@ export function MemberList({
     body: string;
   } | null>(null);
   const [openMemberId, setOpenMemberId] = useState<string | null>(null);
+  const [deleteDraftsOpen, setDeleteDraftsOpen] = useState(false);
+  const [deletingDrafts, setDeletingDrafts] = useState(false);
+  const [deleteDraftsError, setDeleteDraftsError] = useState<string | null>(null);
+
+  const router = useRouter();
 
   const docenteIdSet = useMemo(
     () => new Set(docenteIds ?? []),
@@ -95,6 +102,11 @@ export function MemberList({
     [members, selectedIds],
   );
 
+  const selectedDraftMembers = useMemo(
+    () => selectedMembers.filter((m) => m.isEnrollmentDraft),
+    [selectedMembers],
+  );
+
   const openMember = openMemberId
     ? members.find((m) => m.id === openMemberId) ?? null
     : null;
@@ -134,6 +146,27 @@ export function MemberList({
     });
     setQuotaDunningDraft(draft);
     setMessageOpen(true);
+  }
+
+  async function handleDeleteDraftsConfirm() {
+    if (selectedDraftMembers.length === 0) return;
+    setDeletingDrafts(true);
+    setDeleteDraftsError(null);
+    const supabase = createClient();
+    const results = await Promise.all(
+      selectedDraftMembers.map((m) => deleteMember(supabase, m.id)),
+    );
+    setDeletingDrafts(false);
+    const failed = results.find((r) => !r.success);
+    if (failed) {
+      setDeleteDraftsError(
+        failed.errorMessage ?? "Impossibile eliminare una o più bozze.",
+      );
+      return;
+    }
+    setDeleteDraftsOpen(false);
+    setSelectedIds(new Set());
+    router.refresh();
   }
 
   async function handleMessagesSent() {
@@ -226,6 +259,20 @@ export function MemberList({
               className="inline-flex shrink-0 items-center justify-center rounded-full border border-[var(--brand)] px-2.5 py-1 text-xs font-medium text-[var(--brand)] touch-manipulation hover:bg-[var(--brand)]/5 sm:px-3 sm:py-1.5 sm:text-sm"
             >
               Messaggio ({selectedIds.size})
+            </button>
+          ) : null}
+          {canDelete && selectedDraftMembers.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => {
+                setDeleteDraftsError(null);
+                setDeleteDraftsOpen(true);
+              }}
+              className="inline-flex shrink-0 items-center justify-center rounded-full border border-red-300 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-800 touch-manipulation hover:bg-red-100 sm:px-3 sm:py-1.5 sm:text-sm"
+            >
+              {selectedDraftMembers.length === 1
+                ? "Elimina bozza"
+                : `Elimina bozze (${selectedDraftMembers.length})`}
             </button>
           ) : null}
           {!compact && canAdd ? (
@@ -366,6 +413,63 @@ export function MemberList({
           void handleMessagesSent();
         }}
       />
+
+      {deleteDraftsOpen ? (
+        <div className="fixed inset-0 z-[60] flex max-h-[100dvh] items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4">
+          <div
+            role="dialog"
+            aria-labelledby="delete-drafts-title"
+            className="flex max-h-[min(100dvh,32rem)] min-w-0 w-full max-w-md flex-col overflow-hidden rounded-t-xl bg-white shadow-lg sm:rounded-xl"
+          >
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">
+              <h3
+                id="delete-drafts-title"
+                className="text-base font-semibold text-neutral-900 sm:text-lg"
+              >
+                Elimina bozze
+              </h3>
+              <p className="mt-2 text-sm text-neutral-600">
+                Eliminare definitivamente{" "}
+                {selectedDraftMembers.length === 1
+                  ? "questa bozza"
+                  : `${selectedDraftMembers.length} bozze`}
+                ? L&apos;azione non si può annullare.
+              </p>
+              <ul className="mt-3 max-h-40 space-y-1 overflow-y-auto text-sm text-neutral-800">
+                {selectedDraftMembers.map((m) => (
+                  <li key={m.id} className="truncate">
+                    {m.lastName} {m.firstName}
+                    {m.email ? ` · ${m.email}` : ""}
+                  </li>
+                ))}
+              </ul>
+              {deleteDraftsError ? (
+                <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 sm:text-sm">
+                  {deleteDraftsError}
+                </p>
+              ) : null}
+            </div>
+            <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-neutral-100 p-4 sm:flex-row sm:justify-end sm:gap-3 sm:p-6">
+              <button
+                type="button"
+                onClick={() => setDeleteDraftsOpen(false)}
+                disabled={deletingDrafts}
+                className="rounded-lg border border-neutral-300 px-4 py-2.5 text-sm font-medium sm:py-2"
+              >
+                Annulla
+              </button>
+              <button
+                type="button"
+                disabled={deletingDrafts}
+                onClick={() => void handleDeleteDraftsConfirm()}
+                className="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50 sm:py-2"
+              >
+                {deletingDrafts ? "Eliminazione…" : "Elimina"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {openMember ? (
         <MemberDetailDialog
