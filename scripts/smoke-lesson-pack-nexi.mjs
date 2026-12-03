@@ -57,6 +57,7 @@ console.log("Smoke — lezioni pacchetto Nexi\n");
 const requiredFiles = [
   "musicpro/apps/web/src/app/api/lezioni/checkout/route.ts",
   "musicpro/apps/web/src/lib/nexi/lesson-pack-payment-link.ts",
+  "musicpro/apps/web/src/lib/nexi/lesson-pack-payment-link-core.ts",
   "musicpro/apps/web/src/lib/nexi/mint-payment.ts",
   "supabase/migrations/075_nexi_xpay_payments.sql",
   "supabase/migrations/108_reconcile_pack_fees_on_positive_balance.sql",
@@ -75,6 +76,11 @@ const linkSrc = readFileSync(
   join(root, "musicpro/apps/web/src/lib/nexi/lesson-pack-payment-link.ts"),
   "utf8",
 );
+const linkCoreSrc = readFileSync(
+  join(root, "musicpro/apps/web/src/lib/nexi/lesson-pack-payment-link-core.ts"),
+  "utf8",
+);
+const nexiPackSrc = linkSrc + linkCoreSrc;
 const mintSrc = readFileSync(
   join(root, "musicpro/apps/web/src/lib/nexi/mint-payment.ts"),
   "utf8",
@@ -113,10 +119,11 @@ if (
 
 if (
   linkSrc.includes("findReusableLessonPackPayment") &&
-  linkSrc.includes("mp_enrollment_id") &&
-  linkSrc.includes("expires_at")
+  nexiPackSrc.includes("mp_enrollment_id") &&
+  nexiPackSrc.includes("expires_at") &&
+  linkCoreSrc.includes("findReusableNexiLessonPackAmongCandidates")
 ) {
-  ok("findReusableLessonPackPayment: enrollment + expires_at");
+  ok("findReusableLessonPackPayment: enrollment + expires_at (link + core)");
 } else {
   fail("findReusableLessonPackPayment assente o incompleto");
 }
@@ -127,7 +134,7 @@ if (mintSrc.includes("lesson_pack") && mintSrc.includes("lesson_pack_payment_id"
   fail("mint-payment senza lesson_pack");
 }
 
-if (/api\.stripe\.com|stripe\.checkout\.sessions/i.test(checkoutSrc + linkSrc)) {
+if (/api\.stripe\.com|stripe\.checkout\.sessions/i.test(checkoutSrc + nexiPackSrc)) {
   fail("checkout/link ancora chiama Stripe Checkout API");
 } else {
   ok("checkout/link senza Stripe Checkout API live");
