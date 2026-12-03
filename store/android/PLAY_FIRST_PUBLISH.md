@@ -6,10 +6,10 @@ L’app serve ad associarsi e prenotare le **sale prova** dal telefono.
 | Campo | Valore |
 | --- | --- |
 | package / applicationId | `it.musicproeventi.school` |
-| versionName / versionCode | `1.1.0` / `1` |
+| versionName / versionCode | `1.1.0` / `2` (production draft 2026-12-03) |
 | Service account | `musicpro-play-submit@rewavier-app.iam.gserviceaccount.com` |
 | Upload keystore | `~/.config/musicpro-school/upload.p12` (+ `keystore.env`) — **backup obbligatorio** |
-| AAB firmato (stabile) | `~/.config/musicpro-school/dist/musicpro-school-1.1.0-1.aab` |
+| AAB firmato (stabile) | `~/.config/musicpro-school/dist/musicpro-school-1.1.0-2.aab` |
 | Listing IT | `store/android/it-IT/` |
 | Privacy | https://www.musicproeventi.it/privacy |
 | Supporto | https://school.musicproeventi.it |
@@ -63,7 +63,12 @@ PLAY_TRACK=internal npm run play:submit:yes
 
 # produzione come bozza (poi "Invia per revisione" in Console)
 PLAY_TRACK=production PLAY_STATUS=draft npm run play:submit:yes
+
+# stesso versionCode già su internal → promote senza re-upload
+PLAY_TRACK=production PLAY_STATUS=draft PLAY_SKIP_UPLOAD=1 PLAY_VERSION_CODE=2 npm run play:submit:yes
 ```
+
+Handoff Console 2026-12-03: `docs/HANDOFF_PLAY_PRODUCTION.md`.
 
 AAB usato di default dallo script se presente:  
 `~/.config/musicpro-school/dist/musicpro-school-1.1.0-1.aab`  

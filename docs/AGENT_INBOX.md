@@ -4,6 +4,16 @@ Voci recenti in cima. Marca `✓ letto YYYY-MM-DD` dopo lettura.
 
 ---
 
+## 2026-12-03 — [PLAY] Production — proseguire in Console
+
+**Da:** agente cloud Play upload  
+**Per:** Mauro (locale) / agente successivo  
+**Stato:** aperto — checklist Console, non codice bloccante
+
+AAB **1.1.0 (2)** su production **draft** (promote API). Mauro su: commerciante, accesso app (**Sì** + demo `appstore.review@…`). Handoff completo: [`HANDOFF_PLAY_PRODUCTION.md`](./HANDOFF_PLAY_PRODUCTION.md).
+
+---
+
 ## 2026-10-22 — [BLOCKER] FTP iscrizione 530
 
 **Da:** agente ONDA lezioni iscrizione  
