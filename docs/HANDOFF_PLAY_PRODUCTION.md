@@ -55,6 +55,7 @@ Checklist tipica dei **5 errori** che bloccavano **Salva** sulla release product
 - Risposta: **Sì** (login obbligatorio).
 - Istruzioni IT per i revisori: login email/password → dashboard, prenotazioni, impostazioni.
 - **Demo review** (stesso iOS): `appstore.review@musicproeventi.it` + password **solo** nel campo Console (vedi `store/ios/review-notes.txt`, non committare password).
+- **Eliminazione account (5.1.1):** `https://school.musicproeventi.it/login?redirect=%2Fdashboard%2Fimpostazioni` — testi EN/IT in `store/android/PLAY_CONSOLE_COPY.md`
 
 ### 3. Altri blocchi frequenti (se ancora rossi)
 

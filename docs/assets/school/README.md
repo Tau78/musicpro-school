@@ -8,11 +8,10 @@
 ~/Library/CloudStorage/GoogleDrive-andreoni.mauro@gmail.com/Drive condivisi/MusicPro/MusicPro/Pubblicità/Logos
 ```
 
-Varianti School (es. NERO):
-
-```text
-…/Logos/2017/NERO/SCHOOL/Music Pro School NERO.png
-```
+| Uso | Drive |
+| --- | --- |
+| **Play icon navy** (alpha reale) | `…/2017/BIANCO/SCHOOL/MusicPro School.png` |
+| NERO / carta grigia | `…/2017/NERO/SCHOOL/Music Pro School NERO.png` |
 
 Non committare i master Drive interi; in repo restano solo export/compose (es. `docs/assets/school/*-source.png`, `store/android/it-IT/images/icon-512.png`).
 

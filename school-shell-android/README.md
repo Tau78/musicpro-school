@@ -7,10 +7,10 @@ App **nativa** (Kotlin + WebView, niente Expo/EAS). Apre:
 | Campo | Valore |
 | --- | --- |
 | applicationId | `it.musicproeventi.school` |
-| versionName / versionCode | `1.1.0` / `1` |
+| versionName / versionCode | `1.1.0` / `2` |
 | Service account Play | `musicpro-play-submit@rewavier-app.iam.gserviceaccount.com` |
 | Upload keystore | `~/.config/musicpro-school/upload.p12` (+ `keystore.env`) — **backup** |
-| AAB firmato (stabile) | `~/.config/musicpro-school/dist/musicpro-school-1.1.0-1.aab` |
+| AAB firmato (stabile) | `~/.config/musicpro-school/dist/musicpro-school-1.1.0-2.aab` |
 | Distribuzione | **Pubblica** su Play (prove + associazione) |
 
 Listing: `store/android/it-IT/` · Checklist primo rilascio (DONE vs MANUAL): `store/android/PLAY_FIRST_PUBLISH.md`
@@ -28,7 +28,8 @@ npm run android:aab
 ```
 
 Output build: `school-shell-android/app/build/outputs/bundle/release/app-release.aab`  
-Copia stabile (già generata): `~/.config/musicpro-school/dist/musicpro-school-1.1.0-1.aab`
+Copia stabile (già generata): `~/.config/musicpro-school/dist/musicpro-school-1.1.0-2.aab`  
+Legacy `…-1.aab` (versionCode 1): non usare per nuovi upload se esiste anche `-2`.
 
 ### Nota Mac mini (DNS Java → Google)
 
