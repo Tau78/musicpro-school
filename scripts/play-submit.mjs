@@ -26,6 +26,9 @@ const PACKAGE = process.env.PLAY_PACKAGE || "it.musicproeventi.school";
 const TRACK = process.env.PLAY_TRACK || "internal";
 const STATUS = process.env.PLAY_STATUS || (TRACK === "production" ? "draft" : "completed");
 const DO_UPLOAD = process.argv.includes("--yes") || process.env.PLAY_SUBMIT === "1";
+const SKIP_UPLOAD =
+  process.env.PLAY_SKIP_UPLOAD === "1" || process.env.PLAY_SKIP_UPLOAD === "yes";
+const PROMOTE_VERSION = (process.env.PLAY_VERSION_CODE || "").trim();
 const ROOT = resolve(import.meta.dirname, "..");
 
 const STABLE_AAB = resolve(
@@ -91,7 +94,14 @@ async function main() {
   console.log("package:", PACKAGE);
   console.log("track:", TRACK, "status:", STATUS);
   console.log("aab:", AAB, existsSync(AAB) ? "(ok)" : "(MISSING)");
-  console.log("mode:", DO_UPLOAD ? "UPLOAD" : "DRY-RUN");
+  console.log(
+    "mode:",
+    DO_UPLOAD
+      ? SKIP_UPLOAD || PROMOTE_VERSION
+        ? "PROMOTE"
+        : "UPLOAD"
+      : "DRY-RUN",
+  );
 
   const auth = new google.auth.GoogleAuth({
     keyFile: saPath,
@@ -122,22 +132,33 @@ async function main() {
     return;
   }
 
-  if (!existsSync(AAB)) {
-    console.error("Manca AAB. Esegui: npm run android:aab");
-    await androidpublisher.edits.delete({ packageName: PACKAGE, editId }).catch(() => {});
-    process.exit(1);
-  }
+  let versionCode;
+  if (SKIP_UPLOAD || PROMOTE_VERSION) {
+    versionCode = Number(PROMOTE_VERSION);
+    if (!Number.isFinite(versionCode) || versionCode < 1) {
+      console.error("PLAY_VERSION_CODE obbligatorio con PLAY_SKIP_UPLOAD=1.");
+      await androidpublisher.edits.delete({ packageName: PACKAGE, editId }).catch(() => {});
+      process.exit(1);
+    }
+    console.log("promote versionCode:", versionCode, "(no upload)");
+  } else {
+    if (!existsSync(AAB)) {
+      console.error("Manca AAB. Esegui: npm run android:aab");
+      await androidpublisher.edits.delete({ packageName: PACKAGE, editId }).catch(() => {});
+      process.exit(1);
+    }
 
-  const bundle = await androidpublisher.edits.bundles.upload({
-    packageName: PACKAGE,
-    editId,
-    media: {
-      mimeType: "application/octet-stream",
-      body: readFileSync(AAB),
-    },
-  });
-  const versionCode = bundle.data.versionCode;
-  console.log("uploaded versionCode:", versionCode);
+    const bundle = await androidpublisher.edits.bundles.upload({
+      packageName: PACKAGE,
+      editId,
+      media: {
+        mimeType: "application/octet-stream",
+        body: readFileSync(AAB),
+      },
+    });
+    versionCode = bundle.data.versionCode;
+    console.log("uploaded versionCode:", versionCode);
+  }
 
   await androidpublisher.edits.tracks.update({
     packageName: PACKAGE,
