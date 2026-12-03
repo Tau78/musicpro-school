@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "rotation": [
+    "esempio-verde-01",
+    "esempio-rossa-01",
+    "esempio-arancio-01"
+  ],
+  "stories": [
+    {
+      "id": "esempio-verde-01",
+      "sala": "Verde",
+      "enabled": false,
+      "photo": "inbox/foto/Verde-tua-foto-01.jpg",
+      "layout": "editorial",
+      "copy": {
+        "kicker": "SALA DEL GIORNO",
+        "title": "VERDE",
+        "ribbons": ["Registra.", "Respira.", "Mixa."],
+        "body": "Cuffie, microfono, silenzio fuori",
+        "cta": "Prenota la sala",
+        "url": "school.musicproeventi.it/prenotazioni"
+      }
+    },
+    {
+      "id": "esempio-rossa-01",
+      "sala": "Rossa",
+      "enabled": false,
+      "photo": "inbox/foto/Rossa-tua-foto-01.jpg",
+      "layout": "editorial",
+      "copy": {
+        "kicker": "SALA DEL GIORNO",
+        "title": "ROSSA",
+        "ribbons": ["Band.", "Volume.", "Energia."],
+        "body": "Ampli e batteria — spazio per suonare forte",
+        "cta": "Prenota la sala",
+        "url": "school.musicproeventi.it/prenotazioni"
+      }
+    },
+    {
+      "id": "esempio-arancio-01",
+      "sala": "Arancio",
+      "enabled": false,
+      "photo": "inbox/foto/Arancio-tua-foto-01.jpg",
+      "layout": "editorial",
+      "copy": {
+        "kicker": "SALA DEL GIORNO",
+        "title": "ARANCIO",
+        "ribbons": ["Lezioni", "e musica", "insieme"],
+        "body": "Piano, ensemble, prove mirate",
+        "cta": "Prenota la sala",
+        "url": "school.musicproeventi.it/prenotazioni"
+      }
+    }
+  ]
+}
