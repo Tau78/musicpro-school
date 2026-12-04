@@ -31,10 +31,11 @@ const SKIP_UPLOAD =
 const PROMOTE_VERSION = (process.env.PLAY_VERSION_CODE || "").trim();
 const ROOT = resolve(import.meta.dirname, "..");
 
-const STABLE_AAB = resolve(
-  homedir(),
-  ".config/musicpro-school/dist/musicpro-school-1.1.0-1.aab",
-);
+const STABLE_CANDIDATES = [
+  "musicpro-school-1.1.1-3.aab",
+  "musicpro-school-1.1.0-2.aab",
+  "musicpro-school-1.1.0-1.aab",
+].map((name) => resolve(homedir(), ".config/musicpro-school/dist", name));
 const BUILD_AAB = resolve(
   ROOT,
   "school-shell-android/app/build/outputs/bundle/release/app-release.aab",
@@ -42,7 +43,9 @@ const BUILD_AAB = resolve(
 
 function resolveAab() {
   if (process.env.PLAY_AAB) return process.env.PLAY_AAB;
-  if (existsSync(STABLE_AAB)) return STABLE_AAB;
+  for (const path of STABLE_CANDIDATES) {
+    if (existsSync(path)) return path;
+  }
   return BUILD_AAB;
 }
 

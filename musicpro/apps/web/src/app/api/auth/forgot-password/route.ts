@@ -7,6 +7,8 @@ export const dynamic = "force-dynamic";
 
 interface Body {
   email?: string;
+  /** `mobile` → link recovery con redirect `musicpro://` per l'app Expo. */
+  platform?: string;
 }
 
 const GENERIC_OK =
@@ -40,7 +42,12 @@ export async function POST(request: Request) {
 
   try {
     const service = createServiceRoleClient();
-    const result = await sendPasswordRecoveryEmail(service, email);
+    const result = await sendPasswordRecoveryEmail(
+      service,
+      email,
+      process.env,
+      body.platform?.trim().toLowerCase() === "mobile" ? "mobile" : "web",
+    );
 
     if (result.sent) {
       return NextResponse.json({ success: true, message: GENERIC_OK });

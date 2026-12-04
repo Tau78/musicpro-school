@@ -9,12 +9,16 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useRouter } from "expo-router";
 
 import { APP_NAME } from "@musicpro/shared";
 
+import { useAuthenticatedWeb } from "@/contexts/AuthenticatedWebContext";
 import { useAuth } from "@/contexts/AuthContext";
 
 export default function LoginScreen() {
+  const router = useRouter();
+  const { openAuthenticatedWeb } = useAuthenticatedWeb();
   const {
     isLoading,
     isBiometricUnlockRequired,
@@ -128,6 +132,25 @@ export default function LoginScreen() {
             {isSubmitting ? "Accesso in corso…" : "Accedi"}
           </Text>
         </Pressable>
+
+        <Pressable
+          style={styles.linkRow}
+          onPress={() => router.push("/forgot-password")}
+        >
+          <Text style={styles.linkText}>Password dimenticata?</Text>
+        </Pressable>
+
+        <Pressable
+          style={styles.linkRow}
+          onPress={() =>
+            openAuthenticatedWeb("/signup", {
+              title: "Registrati",
+              requireAuth: false,
+            })
+          }
+        >
+          <Text style={styles.linkText}>Non hai un account? Registrati</Text>
+        </Pressable>
       </View>
     </KeyboardAvoidingView>
   );
@@ -201,6 +224,15 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontSize: 14,
     fontWeight: "600",
+  },
+  linkRow: {
+    marginTop: 16,
+    alignItems: "center",
+  },
+  linkText: {
+    color: "#1e3a5f",
+    fontSize: 14,
+    fontWeight: "500",
   },
   secondaryButton: {
     marginTop: 12,

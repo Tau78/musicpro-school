@@ -19,6 +19,7 @@ Niente upload automatico: caricare a mano in Play Console → Scheda Store.
 ## Note
 
 - Screenshot telefono: rigenera da capture con `python3 scripts/compose-play-screenshots-sanitize.py` (DEMO, letterbox navy `#0B1F3A` 1080×1920).
-- Icona: `python3 scripts/compose-play-icon-school.py` (sorgente BIANCO Drive o `docs/assets/school/musicpro-school-bianco-source.png`). Output **RGB** 512×512 per Play (niente alpha nel file finale).
+- Icona Play (512): `python3 scripts/compose-play-icon-school.py` — scheda Store.
+- Icona **in-app** (launcher): `python3 scripts/compose-android-launcher-icons.py` — mipmap + adaptive; dopo cambio, rebuild AAB e upload Play.
 - Feature graphic: `python3 scripts/compose-play-feature-graphic.py` (stesso wordmark BIANCO su navy, solo logo).
 - Per Play servono almeno **2** screenshot telefono; set attuale: shell + area personale + lezioni.

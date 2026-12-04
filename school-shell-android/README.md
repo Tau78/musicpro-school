@@ -7,7 +7,7 @@ App **nativa** (Kotlin + WebView, niente Expo/EAS). Apre:
 | Campo | Valore |
 | --- | --- |
 | applicationId | `it.musicproeventi.school` |
-| versionName / versionCode | `1.1.0` / `2` |
+| versionName / versionCode | `1.1.1` / `3` |
 | Service account Play | `musicpro-play-submit@rewavier-app.iam.gserviceaccount.com` |
 | Upload keystore | `~/.config/musicpro-school/upload.p12` (+ `keystore.env`) — **backup** |
 | AAB firmato (stabile) | `~/.config/musicpro-school/dist/musicpro-school-1.1.0-2.aab` |

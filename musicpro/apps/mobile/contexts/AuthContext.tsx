@@ -28,6 +28,7 @@ type AuthContextValue = AuthState & {
   signOut: () => Promise<void>;
   unlockWithBiometrics: () => Promise<boolean>;
   enableBiometricUnlock: () => Promise<void>;
+  reloadAccount: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -70,6 +71,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     await refreshProfile();
   }, [refreshProfile, supabase]);
+
+  const reloadAccount = useCallback(async () => {
+    await loadSession();
+  }, [loadSession]);
 
   useEffect(() => {
     let isMounted = true;
@@ -153,14 +158,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const inAuthGroup = segments[0] === "login";
+    const atLogin = segments[0] === "login";
+    const atForgotPassword = segments[0] === "forgot-password";
+    const atAuthCallback = segments[0] === "auth";
+    const preAuthAllowed = atLogin || atForgotPassword || atAuthCallback;
 
-    if (!session && !inAuthGroup) {
+    if (!session && !preAuthAllowed) {
       router.replace("/login");
       return;
     }
 
-    if (session && !isBiometricUnlockRequired && inAuthGroup) {
+    if (session && !isBiometricUnlockRequired && (atLogin || atForgotPassword)) {
       router.replace("/(tabs)/dashboard");
     }
   }, [isBiometricUnlockRequired, isLoading, router, segments, session]);
@@ -260,6 +268,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut,
       unlockWithBiometrics,
       enableBiometricUnlock,
+      reloadAccount,
     }),
     [
       isBiometricUnlockRequired,
@@ -271,6 +280,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut,
       unlockWithBiometrics,
       enableBiometricUnlock,
+      reloadAccount,
     ],
   );
 

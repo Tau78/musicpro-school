@@ -28,6 +28,7 @@ import {
 } from "@musicpro/shared";
 
 import { AssociateGradientBg } from "@/components/associate-gradient-bg";
+import { useAuthenticatedWeb } from "@/contexts/AuthenticatedWebContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { theme } from "@/lib/theme";
 import { createClient } from "@/lib/supabase";
@@ -130,6 +131,7 @@ function Field({
 }
 
 export default function ImpostazioniScreen() {
+  const { openAuthenticatedWeb } = useAuthenticatedWeb();
   const { member, roles, signOut } = useAuth();
   const supabase = useMemo(() => createClient(), []);
 
@@ -555,6 +557,56 @@ export default function ImpostazioniScreen() {
             ) : (
               <Text style={styles.primaryButtonText}>Salva</Text>
             )}
+          </Pressable>
+        </View>
+
+        <Text style={styles.sectionHeader}>Area web</Text>
+        <View style={styles.card}>
+          <Pressable
+            onPress={() =>
+              openAuthenticatedWeb("/dashboard/shop", { title: "Shop crediti" })
+            }
+          >
+            <Text style={styles.link}>Shop crediti</Text>
+            <Text style={styles.hint}>Acquista crediti per le sale prove.</Text>
+          </Pressable>
+          <View style={styles.divider} />
+          <Pressable
+            onPress={() =>
+              openAuthenticatedWeb("/dashboard/rette", { title: "Rette lezioni" })
+            }
+          >
+            <Text style={styles.link}>Rette e pacchetti</Text>
+            <Text style={styles.hint}>Pagamenti corsi e pacchetti lezioni.</Text>
+          </Pressable>
+          <View style={styles.divider} />
+          <Pressable
+            onPress={() =>
+              openAuthenticatedWeb("/dashboard/market", { title: "Mercatino" })
+            }
+          >
+            <Text style={styles.link}>Mercatino</Text>
+            <Text style={styles.hint}>Annunci e scambi tra associati.</Text>
+          </Pressable>
+          <View style={styles.divider} />
+          <Pressable
+            onPress={() =>
+              openAuthenticatedWeb("/dashboard/band", { title: "Le mie band" })
+            }
+          >
+            <Text style={styles.link}>Band</Text>
+            <Text style={styles.hint}>Nome band e inviti.</Text>
+          </Pressable>
+          <View style={styles.divider} />
+          <Pressable
+            onPress={() =>
+              openAuthenticatedWeb("/dashboard/impostazioni#notule", {
+                title: "Notule",
+              })
+            }
+          >
+            <Text style={styles.link}>Notule e rimborsi</Text>
+            <Text style={styles.hint}>Firma notule spese (area web).</Text>
           </Pressable>
         </View>
 

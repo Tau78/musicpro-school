@@ -20,6 +20,7 @@ Non committare i master Drive interi; in repo restano solo export/compose (es. `
 | Percorso | Uso |
 | --- | --- |
 | `docs/assets/school/` | Sorgenti pulite per script compose; cache copia da Drive |
+| `docs/assets/school/store-promo-v1/` | Tavole promo store 9:16 (set v1, 10 PNG); `node scripts/capture-store-promo-screenshots.mjs` + `node scripts/compose-store-promo.mjs --all` |
 | `store/android/it-IT/images/` | Icona / feature / screenshot Play |
 | `store/ios/screenshots/` | Screenshot ASC |
 | `assets/music-pro-logo.png` | Logo orizzontale iscrizione FTP (derivato) |

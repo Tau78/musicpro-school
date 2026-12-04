@@ -44,6 +44,7 @@ import {
   type TimeGridEvent,
 } from "@/components/calendar/time-grid-week";
 import { CreateLessonSheet } from "@/components/lezioni/create-lesson-sheet";
+import { useAuthenticatedWeb } from "@/contexts/AuthenticatedWebContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { lessonColor } from "@/lib/lezioni-colors";
 import {
@@ -120,6 +121,7 @@ function WeekNav({
 
 export default function DashboardScreen() {
   const router = useRouter();
+  const { openAuthenticatedWeb } = useAuthenticatedWeb();
   const { member, roles, isLoading: authLoading } = useAuth();
   const supabase = useMemo(() => createClient(), []);
   const isDocente = roles.includes(MemberRole.Docente);
@@ -674,14 +676,11 @@ export default function DashboardScreen() {
             <View style={styles.actionRow}>
               <Pressable
                 style={styles.actionCard}
-                onPress={() => {
-                  const webUrl = process.env.EXPO_PUBLIC_WEB_URL?.trim();
-                  if (webUrl) {
-                    void Linking.openURL(`${webUrl.replace(/\/$/, "")}/dashboard/shop`);
-                    return;
-                  }
-                  router.push("/impostazioni");
-                }}
+                onPress={() =>
+                  openAuthenticatedWeb("/dashboard/shop", {
+                    title: "Shop crediti",
+                  })
+                }
               >
                 <Text style={styles.actionEmoji}>🎟️</Text>
                 <Text style={styles.actionTitle}>Crediti</Text>
