@@ -115,22 +115,6 @@ def scale_box(box: tuple[int, int, int, int], sw: float, sh: float) -> tuple[int
     return (int(x0 * sw), int(y0 * sh), int(x1 * sw), int(y1 * sh))
 
 
-def manual_marketing_polish(im: Image.Image, path: Path) -> None:
-    """Riquadri noti su capture Play 1080×1920 (da viewport ~471×1024)."""
-    w, h = im.size
-    if w != 1080 or h != 1920:
-        return
-    sw, sh = 1080 / 471, 1920 / 1024
-    name = path.name
-    if name in ("01_dashboard.png", "02-area-personale.png", "03_pacchetti_lezioni.png"):
-        paint(im, scale_box((28, 272, 230, 312), sw, sh), "Ciao, Marco", serif=True)
-        paint(im, scale_box((32, 358, 340, 388), sw, sh), "Sala Prova A", serif=False)
-    if name in ("06_docenti.png", "04-lezioni.png"):
-        paint(im, scale_box((28, 272, 175, 296), sw, sh), "Luca Rossi", serif=False)
-        paint(im, scale_box((28, 346, 175, 370), sw, sh), "Sara Bianchi", serif=False)
-        paint(im, scale_box((28, 168, 160, 192), sw, sh), "Ciao, Marco", serif=False)
-
-
 def main() -> None:
     if len(sys.argv) < 2:
         sys.exit(0)
@@ -143,7 +127,6 @@ def main() -> None:
         words = []
 
     im = Image.open(path).convert("RGB")
-    manual_marketing_polish(im, path)
 
     def flush_run(run: list[tuple[int, int, int, int, str]], target: str, repl: str, serif: bool) -> None:
         if not run:
