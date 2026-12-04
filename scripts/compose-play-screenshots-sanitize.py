@@ -35,8 +35,8 @@ SENSITIVE = {
 
 # nomi presenza non letti bene dall'OCR (x0,y0,x1,y1 sull'originale 471×1024)
 MANUAL_TEACHER = [
-    ((28, 272, 175, 296), "Alfa Demo"),
-    ((28, 346, 155, 370), "Beta Demo"),
+    ((28, 272, 175, 296), "Luca Rossi"),
+    ((28, 346, 155, 370), "Sara Bianchi"),
 ]
 
 
@@ -157,6 +157,24 @@ def replacement_for(tokens: list[str], seen: dict[str, str]) -> str:
     return label
 
 
+def marketing_labels(im: Image.Image, words: list[tuple[int, int, int, int, str]]) -> None:
+    for line in group_lines(words):
+        text = " ".join(w[4] for w in line)
+        low = text.lower()
+        if "ciao" in low and "demo" in low:
+            x0 = min(w[0] for w in line) - 2
+            y0 = min(w[1] for w in line) - 2
+            x1 = max(w[2] for w in line) + 8
+            y1 = max(w[3] for w in line) + 4
+            paint(im, (x0, y0, x1, y1), "Ciao, Marco", serif=True)
+        if "sala" in low and ("test" in low or "lezioni" in low):
+            x0 = min(w[0] for w in line) - 2
+            y0 = min(w[1] for w in line) - 2
+            x1 = max(w[2] for w in line) + 12
+            y1 = max(w[3] for w in line) + 4
+            paint(im, (x0, y0, x1, y1), "Sala Prova A", serif=False)
+
+
 def redact_ocr(im: Image.Image, words: list[tuple[int, int, int, int, str]]) -> None:
     seen: dict[str, str] = {}
     for line in group_lines(words):
@@ -220,11 +238,15 @@ def main() -> None:
             sys.exit(1)
 
     a = Image.open(associate).convert("RGB")
-    redact_ocr(a, ocr_words(associate))
+    a_words = ocr_words(associate)
+    redact_ocr(a, a_words)
+    marketing_labels(a, a_words)
     save(a, "02-area-personale.png")
 
     t = Image.open(teacher).convert("RGB")
-    redact_ocr(t, ocr_words(teacher))
+    t_words = ocr_words(teacher)
+    redact_ocr(t, t_words)
+    marketing_labels(t, t_words)
     for box, label in MANUAL_TEACHER:
         paint(t, box, label, serif=False)
     save(t, "04-lezioni.png")
