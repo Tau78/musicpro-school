@@ -67,6 +67,7 @@ test("la riga unisce lezione e prenotazione sala", () => {
   assert.equal(columnValue("who", individual), "Mario R.");
   assert.equal(columnValue("instrument", individual), "Archeologia");
   assert.equal(columnValue("microphones", individual), "");
+  assert.equal(columnValue("microphones", lesson({ microphones: "0" })), "");
   assert.equal(columnValue("solo", individual), "");
 
   const booking = lesson({

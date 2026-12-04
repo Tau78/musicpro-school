@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
+  formatBookingMicrophoneBoardValue,
   getRomeDayBoundsUtc,
   listRoomsForLessons,
   todayInRome,
@@ -353,8 +354,11 @@ export function columnValue(key: BoardColumnKey, lesson: BoardLessonSource): str
       return lesson.who.trim() || courseDisplayName(lesson);
     case "instrument":
       return lesson.instrument.trim() || lesson.subjectName;
-    case "microphones":
-      return lesson.microphones;
+    case "microphones": {
+      const v = lesson.microphones.trim();
+      if (!v || v === "0") return "";
+      return v;
+    }
     case "solo":
       return lesson.solo;
     case "site":
@@ -856,7 +860,7 @@ async function listBoardBookings(
         member?.first_name,
         member?.last_name,
       ),
-      microphones: String(booking.microphone_count ?? 0),
+      microphones: formatBookingMicrophoneBoardValue(booking.microphone_count),
       solo: soloLabel(booking.provi_da_solo),
     };
   });

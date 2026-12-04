@@ -29,6 +29,10 @@ export {
 export type { Database, MemberRoleEnum } from "./types/database";
 export {
   BOOKING_MICROPHONE_COUNTS,
+  BOOKING_MICROPHONE_DEFAULT,
+  BOOKING_MICROPHONE_ZERO_NUDGE_IT,
+  BOOKING_NOTES_MAX_LENGTH,
+  formatBookingMicrophoneBoardValue,
   PENDING_HOLD_HOUR_OPTIONS,
   normalizePendingHoldHours,
   BOOKING_TIMEZONE,
@@ -48,6 +52,7 @@ export {
   canModifyBooking,
   cancelBooking,
   modifyBooking,
+  updateBookingExtras,
   createBooking,
   confirmCollaboratorBooking,
   durationOptionsForRoom,
