@@ -223,6 +223,11 @@ export interface Booking {
 /** Valori ammessi per il dropdown microfoni (SuperSaaS). */
 export const BOOKING_MICROPHONE_COUNTS = [0, 1, 2, 3, 4] as const;
 
+export const BOOKING_MICROPHONE_ZERO_NUDGE_IT =
+  "Certo, i cantanti sono sopravvalutati, ma: sei sicuro non ti servano microfoni?";
+
+export const BOOKING_NOTES_MAX_LENGTH = 500;
+
 /** Durate ammesse per il blocco slot del pending non pagato. */
 export const PENDING_HOLD_HOUR_OPTIONS = [1, 2, 4, 6, 8, 12, 24] as const;
 export type PendingHoldHours = (typeof PENDING_HOLD_HOUR_OPTIONS)[number];
@@ -233,6 +238,16 @@ export function normalizePendingHoldHours(value: number): PendingHoldHours {
     : 4;
 }
 export type BookingMicrophoneCount = (typeof BOOKING_MICROPHONE_COUNTS)[number];
+
+export const BOOKING_MICROPHONE_DEFAULT: BookingMicrophoneCount = 1;
+
+/** Tabellone: non mostrare «0» nella colonna microfoni. */
+export function formatBookingMicrophoneBoardValue(
+  count: number | null | undefined,
+): string {
+  const n = count ?? 0;
+  return n > 0 ? String(n) : "";
+}
 
 export interface BookingWithRoom extends Booking {
   room?: Pick<Room, "id" | "name" | "slug" | "google_calendar_color_id"> | null;
@@ -339,6 +354,15 @@ export interface ModifyBookingResult {
   endAt?: string;
   durationMinutes?: number;
   totalPriceEur?: number;
+  errorCode?: BookingErrorCode;
+  errorMessage?: string;
+}
+
+export interface UpdateBookingExtrasResult {
+  success: boolean;
+  bookingId?: string;
+  microphoneCount?: number;
+  notes?: string | null;
   errorCode?: BookingErrorCode;
   errorMessage?: string;
 }
@@ -1981,6 +2005,65 @@ export async function modifyBooking(
     endAt: result.end_at,
     durationMinutes: result.duration_minutes,
     totalPriceEur: result.total_price_eur,
+  };
+}
+
+type UpdateBookingExtrasSafeResponse = {
+  success: boolean;
+  booking_id?: string;
+  microphone_count?: number;
+  notes?: string | null;
+  error_code?: BookingErrorCode;
+  error_message?: string;
+};
+
+export async function updateBookingExtras(
+  client: BookingsClient,
+  bookingId: string,
+  params: {
+    microphoneCount: number;
+    notes?: string | null;
+  },
+): Promise<UpdateBookingExtrasResult> {
+  const micRaw = params.microphoneCount ?? BOOKING_MICROPHONE_DEFAULT;
+  const microphoneCount = Math.min(
+    4,
+    Math.max(0, Number.isFinite(micRaw) ? Math.trunc(micRaw) : 0),
+  );
+  const notes = params.notes?.trim() || null;
+
+  const { data, error } = await client.rpc("update_booking_extras_safe", {
+    p_booking_id: bookingId,
+    p_microphone_count: microphoneCount,
+    p_notes: notes,
+  });
+
+  if (error) {
+    return {
+      success: false,
+      errorMessage: error.message,
+    };
+  }
+
+  const result = data as UpdateBookingExtrasSafeResponse | null;
+
+  if (!result?.success) {
+    const code = result?.error_code ?? "UNKNOWN";
+    return {
+      success: false,
+      errorCode: code,
+      errorMessage:
+        result?.error_message ??
+        BOOKING_ERROR_MESSAGES_IT[code] ??
+        BOOKING_ERROR_MESSAGES_IT.UNKNOWN,
+    };
+  }
+
+  return {
+    success: true,
+    bookingId: result.booking_id,
+    microphoneCount: result.microphone_count,
+    notes: result.notes ?? null,
   };
 }
 

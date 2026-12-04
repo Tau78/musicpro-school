@@ -189,7 +189,7 @@ Più «Mostra password», così il reviewer digita il demo a mano.
 **Fatto in repo / Mac:**
 - Listing IT aggiornato (`store/android/it-IT/`)
 - Upload keystore `~/.config/musicpro-school/upload.p12` + firma Gradle
-- AAB firmato 1.1.0 (1) in `~/.config/musicpro-school/dist/musicpro-school-1.1.0-1.aab`
+- AAB firmato 1.1.0 (1) legacy `…-1.aab`; corrente **versionCode 2** → `~/.config/musicpro-school/dist/musicpro-school-1.1.0-2.aab`
 - Script `scripts/play-submit.mjs` (API, no EAS)
 - Playbook `store/android/PLAY_FIRST_PUBLISH.md`
 

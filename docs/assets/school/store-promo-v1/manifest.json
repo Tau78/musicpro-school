@@ -1,0 +1,74 @@
+{
+  "slides": [
+    {
+      "id": "01_dashboard",
+      "out": "01_dashboard.png",
+      "source": "sources/01_dashboard.png",
+      "headline": "La tua scuola di musica,<br />sempre in tasca.",
+      "sub": "Prenota sale prova, controlla le lezioni e gestisci tutto da un'unica app."
+    },
+    {
+      "id": "02_prenotazioni",
+      "out": "02_prenotazioni.png",
+      "source": "sources/02_prenotazioni.png",
+      "headline": "Prenota la tua sala prova<br />in 10 secondi.",
+      "sub": "Scegli giorno, fascia oraria e sala disponibile in tempo reale."
+    },
+    {
+      "id": "03_pacchetti_lezioni",
+      "out": "03_pacchetti_lezioni.png",
+      "source": "sources/03_pacchetti_lezioni.png",
+      "headline": "Sai sempre a che punto sei<br />con le lezioni.",
+      "sub": "Stato pacchetti chiaro, lezioni residue e rinnovo con un tap."
+    },
+    {
+      "id": "04_mie_prenotazioni",
+      "out": "04_mie_prenotazioni.png",
+      "source": "sources/04_mie_prenotazioni.png",
+      "headline": "Tutte le tue prove<br />sotto controllo.",
+      "sub": "Consulta orari confermati, dettagli della sala e avvisi."
+    },
+    {
+      "id": "05_pagamenti_nexi",
+      "out": "05_pagamenti_nexi.png",
+      "source": "sources/05_pagamenti_nexi.png",
+      "headline": "Ricarica e paga<br />in totale sicurezza.",
+      "sub": "Acquista crediti sala o rinnova i pacchetti con Nexi XPay."
+    },
+    {
+      "id": "06_docenti",
+      "out": "06_docenti.png",
+      "source": "sources/06_docenti.png",
+      "headline": "Gestione lezioni smart<br />per i docenti.",
+      "sub": "Segna le presenze in un tap e monitora il calendario corsi."
+    },
+    {
+      "id": "07_famiglie_tutori",
+      "out": "07_famiglie_tutori.png",
+      "source": "sources/07_famiglie_tutori.png",
+      "headline": "Il percorso musicale<br />dei tuoi figli.",
+      "sub": "Monitora presenze, pacchetti attivi e rette da un solo profilo."
+    },
+    {
+      "id": "08_mercatino",
+      "out": "08_mercatino.png",
+      "source": "sources/08_mercatino.png",
+      "headline": "Il mercatino riservato<br />agli associati.",
+      "sub": "Compra, vendi o scambia strumenti nella community della scuola."
+    },
+    {
+      "id": "09_band",
+      "out": "09_band.png",
+      "source": "sources/09_band.png",
+      "headline": "Organizza la tua band<br />senza stress.",
+      "sub": "Coordina prove, membri e spazi condivisi dentro la scuola."
+    },
+    {
+      "id": "10_profilo",
+      "out": "10_profilo.png",
+      "source": "sources/10_profilo.png",
+      "headline": "La tua area personale<br />completa.",
+      "sub": "Documenti, tessera associativa e notifiche sempre sincronizzati."
+    }
+  ]
+}

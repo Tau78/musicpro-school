@@ -37,6 +37,8 @@ import {
   subscribeToBookings,
   invalidateRoomAvailabilityCache,
   todayInRome,
+  BOOKING_MICROPHONE_DEFAULT,
+  type BookingMicrophoneCount,
 } from "@musicpro/database";
 
 import { MemberRole } from "@musicpro/shared";
@@ -49,6 +51,10 @@ import {
   theme,
 } from "@/lib/theme";
 import { createClient } from "../../lib/supabase";
+import {
+  BookingExtrasFields,
+  bookingExtrasBlockedReason,
+} from "@/components/booking-extras-fields";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^\d{2}:\d{2}$/;
@@ -99,6 +105,10 @@ export default function PrenotazioniScreen() {
   const [isCollaborator, setIsCollaborator] = useState(false);
   const [collaboratorDiscountPercent, setCollaboratorDiscountPercent] =
     useState(0);
+  const [microphoneCount, setMicrophoneCount] =
+    useState<BookingMicrophoneCount>(BOOKING_MICROPHONE_DEFAULT);
+  const [bookingNotes, setBookingNotes] = useState("");
+  const [micZeroAcknowledged, setMicZeroAcknowledged] = useState(false);
 
   const currentStep = WIZARD_STEPS[stepIndex]?.key ?? "room";
   const confirmStepIndex = WIZARD_STEPS.findIndex((step) => step.key === "confirm");
@@ -304,6 +314,15 @@ export default function PrenotazioniScreen() {
     }
     if (submitting || payingWithCredits) return;
 
+    const extrasBlocked = bookingExtrasBlockedReason({
+      microphoneCount,
+      micZeroAcknowledged,
+    });
+    if (extrasBlocked) {
+      setError(extrasBlocked);
+      return;
+    }
+
     if (payMode === "credits" && !canPayWithCredits) {
       setError(
         creditBalance != null
@@ -327,6 +346,8 @@ export default function PrenotazioniScreen() {
         memberId,
         startAt: selectedSlot.startAt,
         endAt: selectedSlot.endAt,
+        microphoneCount,
+        notes: bookingNotes.trim() || null,
       });
 
       if (!result.success) {
@@ -742,6 +763,17 @@ export default function PrenotazioniScreen() {
                     Questa fascia richiede approvazione admin.
                   </Text>
                 )}
+                <BookingExtrasFields
+                  microphoneCount={microphoneCount}
+                  onMicrophoneCountChange={(value) => {
+                    setMicrophoneCount(value);
+                    setMicZeroAcknowledged(false);
+                  }}
+                  notes={bookingNotes}
+                  onNotesChange={setBookingNotes}
+                  micZeroAcknowledged={micZeroAcknowledged}
+                  onMicZeroAcknowledge={() => setMicZeroAcknowledged(true)}
+                />
                 <View style={styles.confirmActions}>
                   {isCollaborator ? (
                     <Pressable

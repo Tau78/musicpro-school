@@ -55,6 +55,7 @@ function buildResetUrl(
   data: NonNullable<
     Awaited<ReturnType<ServiceClient["auth"]["admin"]["generateLink"]>>["data"]
   >,
+  platform: "web" | "mobile",
 ): string {
   const hashedToken =
     data.properties?.hashed_token?.trim() ||
@@ -62,7 +63,11 @@ function buildResetUrl(
     "";
 
   if (hashedToken) {
-    return `${origin}/auth/confirm?token_hash=${encodeURIComponent(hashedToken)}&type=recovery&next=${encodeURIComponent("/reset-password")}`;
+    const next = encodeURIComponent("/reset-password");
+    if (platform === "mobile") {
+      return `musicpro://auth/callback?token_hash=${encodeURIComponent(hashedToken)}&type=recovery&redirect=${next}`;
+    }
+    return `${origin}/auth/confirm?token_hash=${encodeURIComponent(hashedToken)}&type=recovery&next=${next}`;
   }
 
   return data.properties?.action_link?.trim() || "";
@@ -79,10 +84,14 @@ export async function sendPasswordRecoveryEmail(
   service: ServiceClient,
   rawEmail: string,
   env: NodeJS.ProcessEnv = process.env,
+  platform: "web" | "mobile" = "web",
 ): Promise<SendPasswordRecoveryResult> {
   const email = rawEmail.trim().toLowerCase();
   const origin = authPublicOrigin(env);
-  const redirectTo = `${origin}/auth/callback?redirect=${encodeURIComponent("/reset-password")}`;
+  const redirectTo =
+    platform === "mobile"
+      ? `musicpro://auth/callback?redirect=${encodeURIComponent("/reset-password")}`
+      : `${origin}/auth/callback?redirect=${encodeURIComponent("/reset-password")}`;
 
   let { data, error } = await service.auth.admin.generateLink({
     type: "recovery",
@@ -110,7 +119,7 @@ export async function sendPasswordRecoveryEmail(
     return { sent: false, reason: "not_registered" };
   }
 
-  const resetUrl = buildResetUrl(origin, data);
+  const resetUrl = buildResetUrl(origin, data, platform);
   if (!resetUrl) {
     console.error("[forgot-password] missing reset url/token");
     return { sent: false, reason: "no_link" };

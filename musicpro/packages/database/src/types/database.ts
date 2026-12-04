@@ -2624,6 +2624,14 @@ export interface Database {
         };
         Returns: Json;
       };
+      update_booking_extras_safe: {
+        Args: {
+          p_booking_id: string;
+          p_microphone_count: number;
+          p_notes?: string | null;
+        };
+        Returns: Json;
+      };
       review_booking_safe: {
         Args: {
           p_booking_id: string;

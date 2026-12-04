@@ -30,9 +30,9 @@ Cartella: `store/ios/screenshots/ipad-13-2064x2752/`
 | # | File | Contenuto |
 | --- | --- | --- |
 | 1 | `01-accedi.png` | Accedi |
-| 2 | `02-area-personale.png` | Area personale *(manca scatto)* |
+| 2 | `02-area-personale.png` | Area personale (vista associato) |
 | 3 | `03-prenotazioni.png` | Prenotazioni |
 | 4 | `04-lezioni.png` | Lezioni |
 | 5 | `05-prenota-sala.png` | Prenota sala |
 
-Niente TEST/REVIEW/SMOKE. Video: solo se Apple lo chiede in Resolution Center.
+Niente TEST/REVIEW/SMOKE, niente banner TestFlight. Rigenera: `node scripts/asc-capture-screenshots.mjs` → upload `ASC_VERSION_STRING=1.1.1 node scripts/asc-screenshots-upload.mjs` (versione **PREPARE_FOR_SUBMISSION**; la 1.1.0 live non è modificabile via API). Video: solo se Apple lo chiede in Resolution Center.

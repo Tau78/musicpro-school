@@ -41,6 +41,8 @@ import {
   type MemberCreditBalance,
   type MusicaInsiemeParticipantInput,
   type ProviScheduleEntry,
+  BOOKING_MICROPHONE_DEFAULT,
+  type BookingMicrophoneCount,
 } from "@musicpro/database";
 import { mapUserFacingError, MemberRole } from "@musicpro/shared";
 import { MemberQuotaAlert } from "@/components/associate/member-quota-alert";
@@ -59,6 +61,10 @@ import {
   type CompanionDeclaration,
   type PayingGuestRow,
 } from "@/components/prenotazioni/booking-companion-invite";
+import {
+  BookingExtrasFields,
+  bookingExtrasBlockedReason,
+} from "@/components/prenotazioni/booking-extras-fields";
 import {
   getMembershipStatus,
   hasAssociatoOnly,
@@ -118,6 +124,10 @@ function PrenotazioniPageInner() {
   const [companionQuotaOkCount, setCompanionQuotaOkCount] = useState(0);
   const [quotaStatus, setQuotaStatus] = useState<MembershipStatus | null>(null);
   const [quotaBlocksBooking, setQuotaBlocksBooking] = useState(false);
+  const [microphoneCount, setMicrophoneCount] =
+    useState<BookingMicrophoneCount>(BOOKING_MICROPHONE_DEFAULT);
+  const [bookingNotes, setBookingNotes] = useState("");
+  const [micZeroAcknowledged, setMicZeroAcknowledged] = useState(false);
   const [canMusicaInsieme, setCanMusicaInsieme] = useState(false);
   const [musicaInsiemeGuests, setMusicaInsiemeGuests] = useState<
     PayingGuestRow[]
@@ -625,6 +635,20 @@ function PrenotazioniPageInner() {
 
     if (submitting || payingWithCredits) return;
 
+    const isProviBookingEarly =
+      showSessionStep && sessionType === "provi_da_solo"
+        ? true
+        : proviDaSolo && slotAllowsProviDaSolo;
+    const extrasBlocked = bookingExtrasBlockedReason({
+      microphoneCount,
+      skipMicrophoneZeroNudge: isProviBookingEarly,
+      micZeroAcknowledged,
+    });
+    if (extrasBlocked && sessionType !== "musica_insieme") {
+      setError(extrasBlocked);
+      return;
+    }
+
     if (payMode === "credits_full" && !canPayWithCredits) {
       setError(
         creditBalance != null
@@ -726,6 +750,8 @@ function PrenotazioniPageInner() {
         startAt: selectedSlot.startAt,
         endAt: selectedSlot.endAt,
         proviDaSolo: isProviBooking,
+        microphoneCount,
+        notes: bookingNotes.trim() || null,
         bandId: (() => {
           if (isProviBooking) return undefined;
           if (showSessionStep && sessionType === "band" && selectedBandId) {
@@ -1401,6 +1427,23 @@ function PrenotazioniPageInner() {
                   </div>
                 )}
               </dl>
+              {!isMusicaInsiemeSession ? (
+                <BookingExtrasFields
+                  microphoneCount={microphoneCount}
+                  onMicrophoneCountChange={(value) => {
+                    setMicrophoneCount(value);
+                    setMicZeroAcknowledged(false);
+                  }}
+                  notes={bookingNotes}
+                  onNotesChange={setBookingNotes}
+                  skipMicrophoneZeroNudge={
+                    (showSessionStep && sessionType === "provi_da_solo") ||
+                    (proviDaSolo && slotAllowsProviDaSolo)
+                  }
+                  micZeroAcknowledged={micZeroAcknowledged}
+                  onMicZeroAcknowledge={() => setMicZeroAcknowledged(true)}
+                />
+              ) : null}
               <BookingCompanionInvite
                 hidden={
                   (showSessionStep && sessionType === "provi_da_solo") ||

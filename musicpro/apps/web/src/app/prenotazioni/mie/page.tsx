@@ -29,6 +29,7 @@ import { mapUserFacingError } from "@musicpro/shared";
 
 import { BookingPaymentReturnNotice } from "@/components/prenotazioni/booking-payment-return";
 import { BookingModifyPanel } from "@/components/prenotazioni/booking-modify-panel";
+import { BookingExtrasEditPanel } from "@/components/prenotazioni/booking-extras-edit-panel";
 import { createClient } from "@/lib/supabase/client";
 import { requestBookingCalendarSync } from "@/lib/calendar/sync-booking";
 import { requestBookingConfirmationEmail } from "@/lib/booking/send-confirmation-email";
@@ -480,22 +481,40 @@ function MiePrenotazioniContent() {
                 {tab === "upcoming" && booking.status !== "cancelled" && (
                   <div className="mt-4 space-y-2">
                     {modifiable ? (
-                      <BookingModifyPanel
-                        booking={booking}
-                        settings={cancelSettings}
-                        onSuccess={(msg) => {
-                          setMessage(msg);
-                          setError(null);
-                          void loadBookings(tab);
-                        }}
-                        onError={(msg) => {
-                          setError(msg);
-                          setMessage(null);
-                        }}
-                        onCalendarSync={(bookingId) => {
-                          void requestBookingCalendarSync(bookingId);
-                        }}
-                      />
+                      <>
+                        <BookingModifyPanel
+                          booking={booking}
+                          settings={cancelSettings}
+                          onSuccess={(msg) => {
+                            setMessage(msg);
+                            setError(null);
+                            void loadBookings(tab);
+                          }}
+                          onError={(msg) => {
+                            setError(msg);
+                            setMessage(null);
+                          }}
+                          onCalendarSync={(bookingId) => {
+                            void requestBookingCalendarSync(bookingId);
+                          }}
+                        />
+                        <BookingExtrasEditPanel
+                          booking={booking}
+                          settings={cancelSettings}
+                          onSuccess={(msg) => {
+                            setMessage(msg);
+                            setError(null);
+                            void loadBookings(tab);
+                          }}
+                          onError={(msg) => {
+                            setError(msg);
+                            setMessage(null);
+                          }}
+                          onCalendarSync={(bookingId) => {
+                            void requestBookingCalendarSync(bookingId);
+                          }}
+                        />
+                      </>
                     ) : (
                       <p className="text-xs text-neutral-500">
                         Spostamento non disponibile online (meno di{" "}

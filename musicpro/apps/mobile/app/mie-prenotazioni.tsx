@@ -19,6 +19,7 @@ import {
   cancelBooking,
   requestBookingConfirmationEmail,
   canCancelBooking,
+  canModifyBooking,
   formatBookingDateTime,
   formatCreditsCount,
   formatEuro,
@@ -26,9 +27,11 @@ import {
   getCurrentMember,
   listMyBookings,
   requestRoomBookingPaymentUrl,
+  requestBookingCalendarSync,
 } from "@musicpro/database";
 
 import { createClient } from "@/lib/supabase";
+import { BookingExtrasEditPanel } from "@/components/booking-extras-edit-panel";
 
 function buildCancelSuccessMessage(result: CancelBookingResult): string {
   const parts = ["Prenotazione annullata."];
@@ -261,6 +264,7 @@ export default function MiePrenotazioniScreen() {
 
       {bookings.map((booking) => {
         const cancellable = canCancelBooking(booking.start_at, cancelSettings);
+        const modifiable = canModifyBooking(booking, cancelSettings);
 
         return (
           <View key={booking.id} style={styles.card}>
@@ -303,6 +307,35 @@ export default function MiePrenotazioniScreen() {
                   )}
                 </Pressable>
               )}
+
+            {tab === "upcoming" && booking.status !== "cancelled" && modifiable && (
+              <BookingExtrasEditPanel
+                booking={booking}
+                settings={cancelSettings}
+                supabase={supabase}
+                onSuccess={(msg) => {
+                  setMessage(msg);
+                  setError(null);
+                }}
+                onError={(msg) => {
+                  setError(msg);
+                  setMessage(null);
+                }}
+                onSaved={() => void loadBookings()}
+                onCalendarSync={async (bookingId) => {
+                  const apiBaseUrl = process.env.EXPO_PUBLIC_WEB_URL?.trim();
+                  const {
+                    data: { session },
+                  } = await supabase.auth.getSession();
+                  if (apiBaseUrl && session?.access_token) {
+                    await requestBookingCalendarSync(bookingId, {
+                      apiBaseUrl,
+                      accessToken: session.access_token,
+                    });
+                  }
+                }}
+              />
+            )}
 
             {tab === "upcoming" && booking.status !== "cancelled" && (
               <View style={styles.cancelRow}>
