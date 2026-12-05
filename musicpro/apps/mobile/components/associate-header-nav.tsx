@@ -32,7 +32,7 @@ const GUIDE_SECTIONS = [
   {
     title: "Impostazioni",
     body:
-      "Profilo, quota e password. Per uscire dall’account usa la sezione Sessione in Impostazioni.",
+      "Profilo, quota e preferenze. Password, passkey e uscita dall’account: sezione Sessione in Impostazioni.",
   },
 ] as const;
 

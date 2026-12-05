@@ -17,6 +17,6 @@ export const ASSOCIATE_GUIDE_SECTIONS = [
   {
     title: "Profilo e impostazioni",
     body:
-      "In Impostazioni aggiorni anagrafica, quota, password e preferenze. Per uscire dall’account usa la sezione Sessione in fondo alla scheda.",
+      "In Impostazioni aggiorni anagrafica, quota e preferenze. Password, passkey, privacy e uscita dall’account sono nella sezione Sessione in fondo alla scheda.",
   },
 ] as const;

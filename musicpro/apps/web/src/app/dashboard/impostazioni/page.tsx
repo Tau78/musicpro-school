@@ -13,11 +13,7 @@ import {
   listReimbursements,
   listTutorWards,
 } from "@musicpro/database";
-import {
-  APP_NAME,
-  MEMBER_ROLE_LABELS,
-  MemberRole,
-} from "@musicpro/shared";
+import { APP_NAME, MemberRole } from "@musicpro/shared";
 
 import { AssociatePageShell } from "@/components/associate/associate-page-shell";
 import { AssociateHeaderNav } from "@/components/dashboard/associate-header-nav";
@@ -43,6 +39,15 @@ import {
 import { createClient } from "@/lib/supabase/server";
 
 const PRIVACY_URL = "https://www.musicproeventi.it/privacy";
+
+function enrollmentHasSignature(payload: unknown): boolean {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return false;
+  }
+  return Boolean(
+    String((payload as { signatureData?: string }).signatureData ?? "").trim(),
+  );
+}
 
 export default async function DashboardImpostazioniPage() {
   const supabase = await createClient();
@@ -92,6 +97,24 @@ export default async function DashboardImpostazioniPage() {
 
   const inAdminShell = canAccessAdmin(ui.roles);
   const detail = profile ?? null;
+
+  let enrollmentModuleSigned: boolean | null = null;
+  if (showQuotaUi && membershipStatus && membershipStatus.quotaPaid) {
+    const { data: enrollmentRow } = await supabase
+      .from("enrollments")
+      .select("form_payload")
+      .eq("member_id", member.id)
+      .eq("fiscal_year", membershipStatus.fiscalYear)
+      .limit(1)
+      .maybeSingle();
+    if (membershipStatus.formalEnrollmentModuleMissing) {
+      enrollmentModuleSigned = false;
+    } else {
+      enrollmentModuleSigned = enrollmentHasSignature(
+        enrollmentRow?.form_payload,
+      );
+    }
+  }
 
   const founderBands = myBands.filter((band) => band.myRole === "founder");
   const editableFounderBand =
@@ -187,12 +210,16 @@ export default async function DashboardImpostazioniPage() {
             </div>
           ) : null}
         </dl>
-        <Link
-          href="#dati-personali"
-          className="mt-4 inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-[var(--brand-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--brand)] touch-manipulation hover:bg-[var(--brand-accent)]/90"
-        >
-          Modifica anagrafica
-        </Link>
+        <p className="mt-4 text-sm text-neutral-600">
+          Puoi modificare questi dati nella sezione{" "}
+          <a
+            href="#dati-personali"
+            className="font-medium text-[var(--brand)] underline-offset-2 hover:underline"
+          >
+            Anagrafica
+          </a>
+          .
+        </p>
       </MemberSettingsSection>
 
       {quotaStatus ? (
@@ -230,14 +257,43 @@ export default async function DashboardImpostazioniPage() {
         id="dati-personali"
         title="Anagrafica"
         description="Dati personali usati dalla segreteria"
-        summary={
+        summary={[
           detail?.taxCode?.trim()
             ? `CF ${detail.taxCode.trim()}`
-            : "Codice fiscale da completare"
-        }
+            : "Codice fiscale da completare",
+          enrollmentModuleSigned === null
+            ? null
+            : enrollmentModuleSigned
+              ? "Modulo firmato: presente"
+              : "Modulo firmato: assente",
+        ]
+          .filter(Boolean)
+          .join(" · ")}
         icon="🪪"
         defaultOpen={Boolean(membershipStatus && !membershipStatus.formCompleted)}
       >
+        {enrollmentModuleSigned !== null ? (
+          <div
+            className={`mb-4 rounded-lg border px-3 py-2.5 text-sm ${
+              enrollmentModuleSigned
+                ? "border-green-200 bg-green-50 text-green-900"
+                : "border-amber-200 bg-amber-50 text-amber-950"
+            }`}
+          >
+            <span className="font-medium">
+              Modulo di iscrizione firmato:{" "}
+              {enrollmentModuleSigned ? "presente" : "assente"}
+            </span>
+            {!enrollmentModuleSigned ? (
+              <span className="mt-1 block text-xs font-normal">
+                <Link href="/onboarding/modulo" className="font-medium underline">
+                  Firma il modulo
+                </Link>{" "}
+                per l&apos;archivio associativo.
+              </span>
+            ) : null}
+          </div>
+        ) : null}
         <ProfileSettingsForm
           initial={{
             memberId: member.id,
@@ -327,70 +383,6 @@ export default async function DashboardImpostazioniPage() {
         </div>
       </MemberSettingsSection>
 
-      <MemberSettingsSection
-        id="sicurezza"
-        title="Accesso e sicurezza"
-        description="Password, passkey e privacy"
-        icon="🔐"
-      >
-        <div className="space-y-5">
-          <div>
-            <h3 className="text-sm font-medium text-neutral-800">Privacy</h3>
-            <a
-              href={PRIVACY_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-2 inline-flex text-sm font-medium text-[var(--brand)] underline-offset-2 hover:underline"
-            >
-              Apri informativa privacy
-            </a>
-          </div>
-          <div>
-            <h3 className="text-sm font-medium text-neutral-800">Password</h3>
-            <div className="mt-2">
-              <ChangePasswordForm />
-            </div>
-          </div>
-          <div>
-            <h3 className="text-sm font-medium text-neutral-800">Accesso rapido</h3>
-            <div className="mt-2">
-              <PasskeySettings />
-            </div>
-          </div>
-          <DeleteAccountButton />
-        </div>
-      </MemberSettingsSection>
-
-      <MemberSettingsSection
-        id="ruoli"
-        title="I tuoi ruoli"
-        summary={
-          member.roles.length > 0
-            ? member.roles
-                .map((role) => MEMBER_ROLE_LABELS[role as MemberRole])
-                .join(", ")
-            : "Nessun ruolo"
-        }
-        icon="🏷️"
-      >
-        {member.roles.length > 0 ? (
-          <ul className="flex flex-wrap gap-2">
-            {member.roles.map((role) => (
-              <li
-                key={role}
-                className="rounded-full bg-[var(--brand)]/10 px-3 py-1 text-sm font-medium text-[var(--brand)]"
-              >
-                {MEMBER_ROLE_LABELS[role as MemberRole]}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-neutral-600">
-            Nessun ruolo assegnato. Contatta la segreteria.
-          </p>
-        )}
-      </MemberSettingsSection>
-
       {showMyNotule ? (
         <MemberSettingsSection
           id="notule"
@@ -447,18 +439,47 @@ export default async function DashboardImpostazioniPage() {
       <MemberSettingsSection
         id="sessione"
         title="Sessione"
-        description="Uscita dall’area riservata"
-        icon="🚪"
+        description="Password, passkey, privacy e uscita"
+        icon="🔐"
         accentClass="from-neutral-500/[0.08]"
       >
-        <p className="text-sm text-neutral-600">
-          Chiudi la sessione su questo dispositivo e torna al login.
-        </p>
-        <SignOutButton
-          label="Esci / Cambia utente"
-          loadingLabel="Uscita…"
-          className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border border-neutral-300 bg-white px-4 py-2.5 text-sm font-medium text-neutral-800 touch-manipulation hover:bg-neutral-50 disabled:opacity-60 sm:w-auto"
-        />
+        <div className="space-y-5">
+          <div>
+            <h3 className="text-sm font-medium text-neutral-800">Password</h3>
+            <div className="mt-2">
+              <ChangePasswordForm />
+            </div>
+          </div>
+          <div>
+            <h3 className="text-sm font-medium text-neutral-800">Accesso rapido</h3>
+            <div className="mt-2">
+              <PasskeySettings />
+            </div>
+          </div>
+          <div>
+            <h3 className="text-sm font-medium text-neutral-800">Privacy</h3>
+            <a
+              href={PRIVACY_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 inline-flex text-sm font-medium text-[var(--brand)] underline-offset-2 hover:underline"
+            >
+              Apri informativa privacy
+            </a>
+          </div>
+          <DeleteAccountButton />
+          <div className="border-t border-neutral-100 pt-5">
+            <h3 className="text-sm font-medium text-neutral-800">Uscita</h3>
+            <p className="mt-1 text-sm text-neutral-600">
+              Chiudi la sessione su questo dispositivo e torna al login.
+            </p>
+            <SignOutButton
+              label="Esci / Cambia utente"
+              loadingLabel="Uscita…"
+              className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border border-neutral-300 bg-white px-4 py-2.5 text-sm font-medium text-neutral-800 touch-manipulation hover:bg-neutral-50 disabled:opacity-60 sm:w-auto"
+            />
+          </div>
+        </div>
       </MemberSettingsSection>
     </div>
   );

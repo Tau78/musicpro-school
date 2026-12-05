@@ -12,7 +12,6 @@ import { useRouter } from "next/navigation";
 import {
   buildMemberQuotaHistory,
   clearMemberAnnualQuota,
-  currentFiscalYear,
   formatQuotaDateItalian,
   formatQuotaEuro,
   listMemberAnnualQuotas,
@@ -35,6 +34,8 @@ interface MemberQuotaSummaryProps {
   quotaSettings: AnnualQuotaSetting[];
   enrolledAt?: string | null;
   maxYears?: number;
+  /** Area associati: elenco completo, senza riga extra sull’anno in corso. */
+  associateView?: boolean;
   onQuotasChange?: (quotas: MemberAnnualQuota[]) => void;
 }
 
@@ -86,6 +87,7 @@ export const MemberQuotaSummary = forwardRef<
     quotaSettings,
     enrolledAt,
     maxYears = 5,
+    associateView = false,
     onQuotasChange,
   },
   ref,
@@ -112,10 +114,9 @@ export const MemberQuotaSummary = forwardRef<
     [quotas, quotaSettings, enrolledAt],
   );
 
-  const currentYear = currentFiscalYear();
-  const visible = editing ? history : history.slice(0, maxYears);
+  const yearLimit = associateView ? history.length : maxYears;
+  const visible = editing ? history : history.slice(0, yearLimit);
   const hiddenCount = editing ? 0 : Math.max(0, history.length - visible.length);
-  const currentRow = history.find((row) => row.fiscalYear === currentYear);
   const paidCount = history.filter((row) => row.status === "versata").length;
   const dirty = editing && draftsDiffer(history, drafts);
   const canEdit = Boolean(memberId) && history.length > 0;
@@ -277,25 +278,6 @@ export const MemberQuotaSummary = forwardRef<
         </p>
       ) : (
         <>
-          {!editing && currentRow ? (
-            <p
-              className={`mb-1.5 break-words text-[11px] font-medium leading-snug ${
-                currentRow.status === "versata"
-                  ? "text-green-700"
-                  : "text-amber-800"
-              }`}
-            >
-              {currentYear}:{" "}
-              {currentRow.status === "versata" && currentRow.paidAt
-                ? `versata il ${formatQuotaDateItalian(currentRow.paidAt)}`
-                : `da versare${
-                    currentRow.amountEur != null
-                      ? ` · ${formatQuotaEuro(currentRow.amountEur)}`
-                      : ""
-                  }`}
-            </p>
-          ) : null}
-
           <ul className="min-w-0 space-y-1">
             {visible.map((row) => {
               const draft = drafts[row.fiscalYear];

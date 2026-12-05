@@ -537,6 +537,8 @@ export {
   normalizePaymentMethodEuroDecimals,
   paymentPartsMatchGross,
   signReimbursement,
+  sortReimbursementsByDocumentDesc,
+  compareReimbursementsByDocumentDesc,
   sumPaymentParts,
   updateReceiptsAmount,
   updateReimbursementPdf,

@@ -20,12 +20,7 @@ import {
   updateOwnProfile,
   type MemberDetail,
 } from "@musicpro/database";
-import {
-  APP_NAME,
-  MEMBER_ROLE_LABELS,
-  MemberRole,
-  mapPasswordUpdateError,
-} from "@musicpro/shared";
+import { APP_NAME, mapPasswordUpdateError } from "@musicpro/shared";
 
 import { AssociateGradientBg } from "@/components/associate-gradient-bg";
 import { useAuthenticatedWeb } from "@/contexts/AuthenticatedWebContext";
@@ -132,7 +127,7 @@ function Field({
 
 export default function ImpostazioniScreen() {
   const { openAuthenticatedWeb } = useAuthenticatedWeb();
-  const { member, roles, signOut } = useAuth();
+  const { member, signOut } = useAuth();
   const supabase = useMemo(() => createClient(), []);
 
   const [form, setForm] = useState<ProfileForm>(emptyProfileForm());
@@ -686,24 +681,6 @@ export default function ImpostazioniScreen() {
               <Text style={styles.primaryButtonText}>Aggiorna password</Text>
             )}
           </Pressable>
-        </View>
-
-        <Text style={styles.sectionHeader}>Ruoli</Text>
-        <View style={styles.card}>
-          {roles.length > 0 ? (
-            roles.map((role) => (
-              <Text key={role} style={styles.roleBadge}>
-                {MEMBER_ROLE_LABELS[role as MemberRole]}
-              </Text>
-            ))
-          ) : (
-            <Text style={styles.stub}>Nessun ruolo assegnato.</Text>
-          )}
-          {member?.memberNumber ? (
-            <Text style={styles.metaMuted}>
-              N. associato: {member.memberNumber}
-            </Text>
-          ) : null}
         </View>
 
         <Text style={[styles.sectionHeader, styles.dangerHeader]}>Zona pericolosa</Text>
