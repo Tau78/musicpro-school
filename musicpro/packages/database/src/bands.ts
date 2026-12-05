@@ -156,6 +156,19 @@ const BAND_ERROR_MESSAGES_IT: Record<BandErrorCode, string> = {
   UNKNOWN: "Si è verificato un errore imprevisto.",
 };
 
+/** Nasconde errori PostgREST tecnici (RPC assente / schema cache). */
+export function humanizeBandRpcTransportError(message: string): string {
+  const lower = message.toLowerCase();
+  if (
+    lower.includes("schema cache") ||
+    lower.includes("could not find the function") ||
+    lower.includes("pgrst202")
+  ) {
+    return "Il salvataggio del nome band non è disponibile al momento. Prova «Gestione band avanzata» o contatta la segreteria.";
+  }
+  return message;
+}
+
 const BAND_COLUMNS =
   "id, name, founder_member_id, created_at, updated_at";
 
@@ -384,7 +397,7 @@ export async function saveMyBandName(
   if (error) {
     return {
       success: false,
-      errorMessage: error.message,
+      errorMessage: humanizeBandRpcTransportError(error.message),
     };
   }
 
@@ -421,7 +434,7 @@ export async function createBand(
   if (error) {
     return {
       success: false,
-      errorMessage: error.message,
+      errorMessage: humanizeBandRpcTransportError(error.message),
     };
   }
 
