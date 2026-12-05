@@ -57,6 +57,26 @@ test("storico include anni senza riga come non versata", () => {
   assert.equal(rows.find((r) => r.fiscalYear === 2025)?.amountEur, 15);
 });
 
+test("iscrizione recente ma quote storiche: mostra anche gli anni prima di enrolled_at", () => {
+  const rows = buildMemberQuotaHistory({
+    enrolledAt: "2026-01-01",
+    throughYear: 2026,
+    quotas: [
+      quota({ fiscalYear: 2024, paidAt: "2024-02-01T12:00:00.000Z" }),
+      quota({ fiscalYear: 2025, paidAt: "2025-02-01T12:00:00.000Z" }),
+      quota({ fiscalYear: 2026, paidAt: "2026-01-01T12:00:00.000Z" }),
+    ],
+  });
+  assert.deepEqual(
+    rows.map((r) => [r.fiscalYear, r.status]),
+    [
+      [2026, "versata"],
+      [2025, "versata"],
+      [2024, "versata"],
+    ],
+  );
+});
+
 test("senza iscrizione parte dalla prima quota", () => {
   const rows = buildMemberQuotaHistory({
     enrolledAt: null,

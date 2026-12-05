@@ -63,6 +63,7 @@ export function MemberQuotaPanel({
           quotas={quotas}
           quotaSettings={quotaSettings}
           enrolledAt={enrolledAt}
+          associateView={embedded}
         />
       </div>
 

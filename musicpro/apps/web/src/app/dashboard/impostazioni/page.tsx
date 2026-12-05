@@ -44,6 +44,15 @@ import { createClient } from "@/lib/supabase/server";
 
 const PRIVACY_URL = "https://www.musicproeventi.it/privacy";
 
+function enrollmentHasSignature(payload: unknown): boolean {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return false;
+  }
+  return Boolean(
+    String((payload as { signatureData?: string }).signatureData ?? "").trim(),
+  );
+}
+
 export default async function DashboardImpostazioniPage() {
   const supabase = await createClient();
   const member = await getCurrentMemberWithRoles(supabase);
@@ -92,6 +101,24 @@ export default async function DashboardImpostazioniPage() {
 
   const inAdminShell = canAccessAdmin(ui.roles);
   const detail = profile ?? null;
+
+  let enrollmentModuleSigned: boolean | null = null;
+  if (showQuotaUi && membershipStatus && membershipStatus.quotaPaid) {
+    const { data: enrollmentRow } = await supabase
+      .from("enrollments")
+      .select("form_payload")
+      .eq("member_id", member.id)
+      .eq("fiscal_year", membershipStatus.fiscalYear)
+      .limit(1)
+      .maybeSingle();
+    if (membershipStatus.formalEnrollmentModuleMissing) {
+      enrollmentModuleSigned = false;
+    } else {
+      enrollmentModuleSigned = enrollmentHasSignature(
+        enrollmentRow?.form_payload,
+      );
+    }
+  }
 
   const founderBands = myBands.filter((band) => band.myRole === "founder");
   const editableFounderBand =
@@ -187,12 +214,16 @@ export default async function DashboardImpostazioniPage() {
             </div>
           ) : null}
         </dl>
-        <Link
-          href="#dati-personali"
-          className="mt-4 inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-[var(--brand-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--brand)] touch-manipulation hover:bg-[var(--brand-accent)]/90"
-        >
-          Modifica anagrafica
-        </Link>
+        <p className="mt-4 text-sm text-neutral-600">
+          Puoi modificare questi dati nella sezione{" "}
+          <a
+            href="#dati-personali"
+            className="font-medium text-[var(--brand)] underline-offset-2 hover:underline"
+          >
+            Anagrafica
+          </a>
+          .
+        </p>
       </MemberSettingsSection>
 
       {quotaStatus ? (
@@ -230,14 +261,43 @@ export default async function DashboardImpostazioniPage() {
         id="dati-personali"
         title="Anagrafica"
         description="Dati personali usati dalla segreteria"
-        summary={
+        summary={[
           detail?.taxCode?.trim()
             ? `CF ${detail.taxCode.trim()}`
-            : "Codice fiscale da completare"
-        }
+            : "Codice fiscale da completare",
+          enrollmentModuleSigned === null
+            ? null
+            : enrollmentModuleSigned
+              ? "Modulo firmato: presente"
+              : "Modulo firmato: assente",
+        ]
+          .filter(Boolean)
+          .join(" · ")}
         icon="🪪"
         defaultOpen={Boolean(membershipStatus && !membershipStatus.formCompleted)}
       >
+        {enrollmentModuleSigned !== null ? (
+          <div
+            className={`mb-4 rounded-lg border px-3 py-2.5 text-sm ${
+              enrollmentModuleSigned
+                ? "border-green-200 bg-green-50 text-green-900"
+                : "border-amber-200 bg-amber-50 text-amber-950"
+            }`}
+          >
+            <span className="font-medium">
+              Modulo di iscrizione firmato:{" "}
+              {enrollmentModuleSigned ? "presente" : "assente"}
+            </span>
+            {!enrollmentModuleSigned ? (
+              <span className="mt-1 block text-xs font-normal">
+                <Link href="/onboarding/modulo" className="font-medium underline">
+                  Firma il modulo
+                </Link>{" "}
+                per l&apos;archivio associativo.
+              </span>
+            ) : null}
+          </div>
+        ) : null}
         <ProfileSettingsForm
           initial={{
             memberId: member.id,

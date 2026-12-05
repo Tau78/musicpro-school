@@ -271,14 +271,12 @@ export function buildMemberQuotaHistory(params: {
   const quotaYears = params.quotas.map((q) => q.fiscalYear);
   const settingYears = [...settingByYear.keys()].filter((y) => y <= through);
 
-  let start =
-    enrolledYear ??
-    (quotaYears.length
-      ? Math.min(...quotaYears)
-      : settingYears.length
-        ? Math.min(...settingYears)
-        : through);
+  const startCandidates: number[] = [through];
+  if (enrolledYear != null) startCandidates.push(enrolledYear);
+  if (quotaYears.length) startCandidates.push(Math.min(...quotaYears));
+  if (settingYears.length) startCandidates.push(Math.min(...settingYears));
 
+  let start = Math.min(...startCandidates);
   if (start > through) start = through;
 
   const rows: MemberQuotaYearStatus[] = [];
