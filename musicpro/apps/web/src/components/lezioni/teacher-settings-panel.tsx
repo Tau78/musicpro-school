@@ -8,7 +8,7 @@ type TeacherSettingsTab = "profilo" | "orari" | "calendario";
 
 const TABS: { id: TeacherSettingsTab; label: string }[] = [
   { id: "profilo", label: "Profilo" },
-  { id: "orari", label: "Orari" },
+  { id: "orari", label: "Disponibilità" },
   { id: "calendario", label: "Calendario" },
 ];
 

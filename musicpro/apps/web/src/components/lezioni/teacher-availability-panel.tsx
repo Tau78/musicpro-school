@@ -19,6 +19,7 @@ import {
   ToggleRow,
   settingsInputClass,
 } from "@/components/admin/settings-chrome";
+import { SettingsStickySaveBar } from "@/components/admin/settings-page-chrome";
 import { createClient } from "@/lib/supabase/client";
 
 export interface TeacherAvailabilitySlotProp {
@@ -58,6 +59,52 @@ const DAY_LABELS: Record<IsoWeekday, string> = {
   6: "Sabato",
   7: "Domenica",
 };
+
+const DAY_SHORT: Record<IsoWeekday, string> = {
+  1: "Lun",
+  2: "Mar",
+  3: "Mer",
+  4: "Gio",
+  5: "Ven",
+  6: "Sab",
+  7: "Dom",
+};
+
+type SlotComparable = {
+  dayOfWeek: IsoWeekday;
+  startMinute: number;
+  endMinute: number;
+};
+
+function comparableSlots(
+  items: { dayOfWeek: IsoWeekday; startMinute: number; endMinute: number }[],
+): SlotComparable[] {
+  return [...items]
+    .map(({ dayOfWeek, startMinute, endMinute }) => ({
+      dayOfWeek,
+      startMinute,
+      endMinute,
+    }))
+    .sort(
+      (a, b) =>
+        a.dayOfWeek - b.dayOfWeek ||
+        a.startMinute - b.startMinute ||
+        a.endMinute - b.endMinute,
+    );
+}
+
+function slotsEqual(
+  a: { dayOfWeek: IsoWeekday; startMinute: number; endMinute: number }[],
+  b: { dayOfWeek: IsoWeekday; startMinute: number; endMinute: number }[],
+): boolean {
+  return (
+    JSON.stringify(comparableSlots(a)) === JSON.stringify(comparableSlots(b))
+  );
+}
+
+function formatSlotRange(startMinute: number, endMinute: number): string {
+  return `${minutesToTimeLabel(startMinute)}–${minutesToTimeLabel(endMinute)}`;
+}
 
 const TIME_STEP_SECONDS = 15 * 60;
 
@@ -163,6 +210,9 @@ export function TeacherAvailabilityPanel({
   const [offEnd, setOffEnd] = useState("");
   const [offReason, setOffReason] = useState("");
 
+  const [copySourceDay, setCopySourceDay] = useState<IsoWeekday | null>(null);
+  const [copyTargetDays, setCopyTargetDays] = useState<IsoWeekday[]>([]);
+
   const [savingWeekly, setSavingWeekly] = useState(false);
   const [savingOff, setSavingOff] = useState(false);
   const [deletingOffId, setDeletingOffId] = useState<string | null>(null);
@@ -176,6 +226,14 @@ export function TeacherAvailabilityPanel({
   const gridMin = minutesToTimeLabel(gridOpenMinute);
   const gridMax =
     gridCloseMinute >= 1440 ? undefined : minutesToTimeLabel(gridCloseMinute);
+  const gridHoursLabel =
+    gridMax != null ? `${gridMin}–${gridMax}` : `dalle ${gridMin}`;
+
+  const isRestricted = slots.length > 0;
+  const weeklyDirty = useMemo(
+    () => !slotsEqual(slots, initialSlots),
+    [slots, initialSlots],
+  );
 
   const { upcoming, past } = useMemo(() => {
     const now = Date.now();
@@ -227,6 +285,56 @@ export function TeacherAvailabilityPanel({
 
   function removeSlot(key: string) {
     setSlots((prev) => prev.filter((slot) => slot.key !== key));
+  }
+
+  function dayStatusLabel(day: IsoWeekday, daySlots: DraftSlot[]): string {
+    if (daySlots.length > 0) {
+      return daySlots
+        .map((slot) => formatSlotRange(slot.startMinute, slot.endMinute))
+        .join(", ");
+    }
+    if (!isRestricted) return "Tutto il giorno";
+    return "Non disponibile";
+  }
+
+  function toggleCopyTarget(day: IsoWeekday) {
+    setCopyTargetDays((prev) =>
+      prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day],
+    );
+  }
+
+  function startCopyFromDay(day: IsoWeekday) {
+    if (copySourceDay === day) {
+      setCopySourceDay(null);
+      setCopyTargetDays([]);
+      return;
+    }
+    setCopySourceDay(day);
+    setCopyTargetDays([]);
+  }
+
+  function applyCopyFromDay() {
+    if (copySourceDay == null || copyTargetDays.length === 0) return;
+    const source = slots.filter((slot) => slot.dayOfWeek === copySourceDay);
+    if (source.length === 0) return;
+
+    setSlots((prev) => {
+      const targets = new Set(copyTargetDays);
+      const withoutTargets = prev.filter((slot) => !targets.has(slot.dayOfWeek));
+      const copies = copyTargetDays.flatMap((day) =>
+        source.map((slot) => ({
+          key: nextDraftKey(),
+          dayOfWeek: day,
+          startMinute: slot.startMinute,
+          endMinute: slot.endMinute,
+        })),
+      );
+      return [...withoutTargets, ...copies];
+    });
+    setCopySourceDay(null);
+    setCopyTargetDays([]);
+    setSuccess(null);
+    setError(null);
   }
 
   async function handleSaveWeekly(e: React.FormEvent) {
@@ -392,41 +500,158 @@ export function TeacherAvailabilityPanel({
         </p>
       ) : null}
 
-      <form onSubmit={(e) => void handleSaveWeekly(e)} className="space-y-6">
-        <section className="space-y-4">
-          <div>
+      <form onSubmit={(e) => void handleSaveWeekly(e)} className="space-y-4">
+        <section className="space-y-3">
+          <div className="min-w-0">
             <h3 className="text-base font-semibold text-[var(--brand)]">
-              Disponibilità settimanale
+              Settimana tipo
             </h3>
-            <p className="mt-1 text-sm text-neutral-600">
-              Nessuna fascia = sempre disponibile. Aggiungendo fasce, il docente
-              risulta libero solo in quelle ore.
+            <p className="mt-0.5 text-sm text-neutral-600">
+              Orario scuola: {gridHoursLabel}. Le fasce fuori da questo intervallo
+              non sono ammesse.
             </p>
           </div>
 
-          {slots.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-neutral-300 bg-neutral-50 px-4 py-4 text-sm text-neutral-600">
-              Nessuna fascia impostata: il docente è sempre disponibile.
+          <div
+            className={`rounded-lg border px-3 py-2.5 text-sm ${
+              isRestricted
+                ? "border-amber-200 bg-amber-50"
+                : "border-emerald-200 bg-emerald-50"
+            }`}
+            role="status"
+          >
+            <p className="font-medium text-neutral-900">
+              {isRestricted
+                ? "Solo nelle fasce impostate"
+                : "Sempre disponibile"}
             </p>
-          ) : null}
+            <p className="mt-0.5 text-neutral-700">
+              {isRestricted
+                ? "La segreteria può proporre lezioni solo negli orari sotto. I giorni senza fascia sono chiusi."
+                : "Senza limiti settimanali: la segreteria può proporre lezioni in qualsiasi giorno e ora (salvo assenze sotto)."}
+            </p>
+          </div>
 
-          <div className="space-y-6">
+          <details className="text-sm text-neutral-600">
+            <summary className="cursor-pointer font-medium text-[var(--brand)]">
+              Come funziona
+            </summary>
+            <ul className="mt-2 list-inside list-disc space-y-1 pl-0.5">
+              <li>
+                Per limitare gli orari, aggiungi almeno una fascia con «+ Fascia».
+              </li>
+              <li>
+                Con almeno una fascia attiva, ogni giorno senza orario è considerato
+                non disponibile.
+              </li>
+              <li>
+                Per tornare «sempre disponibile», elimina tutte le fasce e salva.
+              </li>
+            </ul>
+          </details>
+
+          <div className="space-y-2">
             {visibleDays.map((day) => {
               const daySlots = slotsForDay(day);
+              const status = dayStatusLabel(day, daySlots);
+              const statusMuted = daySlots.length === 0 && isRestricted;
               return (
-                <div key={day} className="space-y-3">
-                  <h4 className="text-sm font-medium text-neutral-800">
-                    {DAY_LABELS[day]}
-                  </h4>
+                <div
+                  key={day}
+                  className="rounded-lg border border-neutral-100 bg-neutral-50/50 px-3 py-2"
+                >
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                    <span
+                      className="w-9 shrink-0 text-sm font-semibold text-neutral-800"
+                      aria-hidden
+                    >
+                      {DAY_SHORT[day]}
+                    </span>
+                    <span className="sr-only">{DAY_LABELS[day]}</span>
+                    <p
+                      className={`min-w-0 flex-1 text-sm ${
+                        statusMuted
+                          ? "text-neutral-500"
+                          : "text-neutral-800"
+                      }`}
+                    >
+                      {status}
+                    </p>
+                    {readOnly ? null : (
+                      <div className="flex shrink-0 flex-wrap items-center gap-2">
+                        {daySlots.length > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => startCopyFromDay(day)}
+                            className={`text-xs font-medium ${
+                              copySourceDay === day
+                                ? "text-neutral-900 underline"
+                                : "text-[var(--brand)] hover:underline"
+                            }`}
+                          >
+                            Copia
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={() => addSlot(day)}
+                          className="text-xs font-medium text-[var(--brand)] hover:underline"
+                        >
+                          + Fascia
+                        </button>
+                      </div>
+                    )}
+                  </div>
 
-                  {daySlots.length === 0 ? (
-                    <p className="text-sm text-neutral-500">Nessuna fascia.</p>
-                  ) : (
-                    <ul className="space-y-3">
+                  {copySourceDay === day && !readOnly ? (
+                    <div className="mt-2 flex min-w-0 max-w-full flex-wrap items-center gap-2 border-t border-neutral-200/80 pt-2">
+                      <span className="text-xs text-neutral-600">Su:</span>
+                      {visibleDays
+                        .filter((target) => target !== day)
+                        .map((target) => {
+                          const selected = copyTargetDays.includes(target);
+                          return (
+                            <button
+                              key={target}
+                              type="button"
+                              onClick={() => toggleCopyTarget(target)}
+                              className={`rounded-md px-2 py-0.5 text-xs font-medium ${
+                                selected
+                                  ? "bg-[var(--brand)] text-white"
+                                  : "border border-neutral-300 bg-white text-neutral-700"
+                              }`}
+                            >
+                              {DAY_SHORT[target]}
+                            </button>
+                          );
+                        })}
+                      <button
+                        type="button"
+                        disabled={copyTargetDays.length === 0}
+                        onClick={applyCopyFromDay}
+                        className="rounded-md border border-neutral-300 bg-white px-2 py-0.5 text-xs font-medium text-neutral-800 disabled:opacity-40"
+                      >
+                        Applica
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCopySourceDay(null);
+                          setCopyTargetDays([]);
+                        }}
+                        className="text-xs text-neutral-500 hover:underline"
+                      >
+                        Annulla
+                      </button>
+                    </div>
+                  ) : null}
+
+                  {daySlots.length > 0 ? (
+                    <ul className="mt-2 space-y-2 border-t border-neutral-200/80 pt-2">
                       {daySlots.map((slot) => (
                         <li
                           key={slot.key}
-                          className="flex flex-wrap items-end gap-3"
+                          className="flex min-w-0 max-w-full flex-wrap items-end gap-2"
                         >
                           <Field label="Dalle">
                             <input
@@ -443,7 +668,7 @@ export function TeacherAvailabilityPanel({
                                   ),
                                 })
                               }
-                              className={inputClass}
+                              className={`${inputClass} min-w-0 max-w-full`}
                             />
                           </Field>
                           <Field label="Alle">
@@ -459,7 +684,7 @@ export function TeacherAvailabilityPanel({
                                   endMinute: timeLabelToMinutes(e.target.value),
                                 })
                               }
-                              className={inputClass}
+                              className={`${inputClass} min-w-0 max-w-full`}
                             />
                           </Field>
                           {readOnly ? null : (
@@ -475,38 +700,39 @@ export function TeacherAvailabilityPanel({
                         </li>
                       ))}
                     </ul>
-                  )}
-
-                  {readOnly ? null : (
-                    <button
-                      type="button"
-                      onClick={() => addSlot(day)}
-                      className="text-sm font-medium text-[var(--brand)] hover:underline"
-                    >
-                      + Fascia
-                    </button>
-                  )}
+                  ) : null}
                 </div>
               );
             })}
           </div>
         </section>
 
-        {readOnly ? null : (
-          <button
-            type="submit"
-            disabled={savingWeekly || savingOff}
-            className="rounded-lg bg-[var(--brand)] px-6 py-2 text-sm font-medium text-white hover:bg-[var(--brand)]/90 disabled:opacity-50"
-          >
-            {savingWeekly ? "Salvataggio…" : "Salva disponibilità"}
-          </button>
-        )}
+        {readOnly ? null : weeklyDirty ? (
+          <SettingsStickySaveBar>
+            <span className="mr-auto text-sm text-amber-800">
+              Modifiche non salvate
+            </span>
+            <button
+              type="submit"
+              disabled={savingWeekly || savingOff}
+              className="rounded-lg bg-[var(--brand)] px-5 py-2 text-sm font-medium text-white hover:bg-[var(--brand)]/90 disabled:opacity-50"
+            >
+              {savingWeekly ? "Salvataggio…" : "Salva settimana tipo"}
+            </button>
+          </SettingsStickySaveBar>
+        ) : null}
       </form>
 
-      <section className="space-y-4">
-        <h3 className="text-base font-semibold text-[var(--brand)]">
-          Ferie e assenze
-        </h3>
+      <section className="space-y-4 border-t border-neutral-100 pt-6">
+        <div>
+          <h3 className="text-base font-semibold text-[var(--brand)]">
+            Assenze e ferie
+          </h3>
+          <p className="mt-0.5 text-sm text-neutral-600">
+            Eccezioni su date precise (ferie, permessi). Non sostituiscono la settimana
+            tipo sopra.
+          </p>
+        </div>
 
         {timeOff.length === 0 ? (
           <p className="rounded-lg border border-dashed border-neutral-300 bg-neutral-50 px-4 py-4 text-sm text-neutral-600">
