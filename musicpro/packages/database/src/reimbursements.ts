@@ -124,10 +124,7 @@ export async function listReimbursements(
   client: ReimbursementsClient,
   params: { fiscalYear?: number; memberId?: string } = {},
 ): Promise<ReimbursementListResult> {
-  let query = client
-    .from("reimbursements")
-    .select(REIMBURSEMENT_COLUMNS)
-    .order("generated_at", { ascending: false });
+  let query = client.from("reimbursements").select(REIMBURSEMENT_COLUMNS);
 
   if (params.fiscalYear != null) {
     query = query.eq("fiscal_year", params.fiscalYear);
@@ -147,8 +144,10 @@ export async function listReimbursements(
   const memberIds = [...new Set(rows.map((row) => row.member_id))];
   const memberNames = await loadMemberNames(client, memberIds);
 
-  const reimbursements = rows.map((row) =>
-    mapReimbursement(row, memberNames.get(row.member_id) ?? "—"),
+  const reimbursements = sortReimbursementsByDocumentDesc(
+    rows.map((row) =>
+      mapReimbursement(row, memberNames.get(row.member_id) ?? "—"),
+    ),
   );
   const totalAmountEur = reimbursements.reduce(
     (sum, item) => sum + item.grossAmountEur,
@@ -453,6 +452,28 @@ export interface GenerateReimbursementInput {
 function parseProgressiveNumber(progressive: string): number {
   const digits = progressive.replace(/\D/g, "");
   return parseInt(digits, 10) || 0;
+}
+
+/** Documento N/ANNO: anno decrescente, poi progressivo decrescente (più recenti in alto). */
+export function compareReimbursementsByDocumentDesc(
+  a: Pick<ReimbursementDisplay, "fiscalYear" | "progressive" | "generatedAt">,
+  b: Pick<ReimbursementDisplay, "fiscalYear" | "progressive" | "generatedAt">,
+): number {
+  if (a.fiscalYear !== b.fiscalYear) {
+    return b.fiscalYear - a.fiscalYear;
+  }
+  const progressiveDiff =
+    parseProgressiveNumber(b.progressive) - parseProgressiveNumber(a.progressive);
+  if (progressiveDiff !== 0) {
+    return progressiveDiff;
+  }
+  return b.generatedAt.localeCompare(a.generatedAt);
+}
+
+export function sortReimbursementsByDocumentDesc(
+  items: ReimbursementDisplay[],
+): ReimbursementDisplay[] {
+  return [...items].sort(compareReimbursementsByDocumentDesc);
 }
 
 function formatProgressive(n: number): string {
