@@ -383,40 +383,6 @@ export default async function DashboardImpostazioniPage() {
         </div>
       </MemberSettingsSection>
 
-      <MemberSettingsSection
-        id="sicurezza"
-        title="Accesso e sicurezza"
-        description="Password, passkey e privacy"
-        icon="🔐"
-      >
-        <div className="space-y-5">
-          <div>
-            <h3 className="text-sm font-medium text-neutral-800">Privacy</h3>
-            <a
-              href={PRIVACY_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-2 inline-flex text-sm font-medium text-[var(--brand)] underline-offset-2 hover:underline"
-            >
-              Apri informativa privacy
-            </a>
-          </div>
-          <div>
-            <h3 className="text-sm font-medium text-neutral-800">Password</h3>
-            <div className="mt-2">
-              <ChangePasswordForm />
-            </div>
-          </div>
-          <div>
-            <h3 className="text-sm font-medium text-neutral-800">Accesso rapido</h3>
-            <div className="mt-2">
-              <PasskeySettings />
-            </div>
-          </div>
-          <DeleteAccountButton />
-        </div>
-      </MemberSettingsSection>
-
       {showMyNotule ? (
         <MemberSettingsSection
           id="notule"
@@ -473,18 +439,47 @@ export default async function DashboardImpostazioniPage() {
       <MemberSettingsSection
         id="sessione"
         title="Sessione"
-        description="Uscita dall’area riservata"
-        icon="🚪"
+        description="Password, passkey, privacy e uscita"
+        icon="🔐"
         accentClass="from-neutral-500/[0.08]"
       >
-        <p className="text-sm text-neutral-600">
-          Chiudi la sessione su questo dispositivo e torna al login.
-        </p>
-        <SignOutButton
-          label="Esci / Cambia utente"
-          loadingLabel="Uscita…"
-          className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border border-neutral-300 bg-white px-4 py-2.5 text-sm font-medium text-neutral-800 touch-manipulation hover:bg-neutral-50 disabled:opacity-60 sm:w-auto"
-        />
+        <div className="space-y-5">
+          <div>
+            <h3 className="text-sm font-medium text-neutral-800">Password</h3>
+            <div className="mt-2">
+              <ChangePasswordForm />
+            </div>
+          </div>
+          <div>
+            <h3 className="text-sm font-medium text-neutral-800">Accesso rapido</h3>
+            <div className="mt-2">
+              <PasskeySettings />
+            </div>
+          </div>
+          <div>
+            <h3 className="text-sm font-medium text-neutral-800">Privacy</h3>
+            <a
+              href={PRIVACY_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 inline-flex text-sm font-medium text-[var(--brand)] underline-offset-2 hover:underline"
+            >
+              Apri informativa privacy
+            </a>
+          </div>
+          <DeleteAccountButton />
+          <div className="border-t border-neutral-100 pt-5">
+            <h3 className="text-sm font-medium text-neutral-800">Uscita</h3>
+            <p className="mt-1 text-sm text-neutral-600">
+              Chiudi la sessione su questo dispositivo e torna al login.
+            </p>
+            <SignOutButton
+              label="Esci / Cambia utente"
+              loadingLabel="Uscita…"
+              className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border border-neutral-300 bg-white px-4 py-2.5 text-sm font-medium text-neutral-800 touch-manipulation hover:bg-neutral-50 disabled:opacity-60 sm:w-auto"
+            />
+          </div>
+        </div>
       </MemberSettingsSection>
     </div>
   );
