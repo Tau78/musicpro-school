@@ -56,11 +56,11 @@ function mainContracts() {
     "musicpro/apps/web/src/components/admin/reimbursements-panel.tsx",
     [
       "sendEmail: true",
-      "if (input.sendEmail)",
+      "if (input.sendEmail || input.digitalSign)",
       "/api/admin/reimbursements/${encodeURIComponent(id)}/email",
       "Invia email notula",
       "listRecentReimbursementAssociates",
-      "Recenti",
+      "Ultimi usati",
       "recentAssociates",
     ],
   );
