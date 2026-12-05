@@ -33,14 +33,12 @@ export async function OnboardingProfileSection({
   firstName,
   lastName,
   showPdfLink = false,
-  pdfHref,
 }: {
   supabase: ServerClient;
   memberId: string;
   firstName: string;
   lastName: string;
   showPdfLink?: boolean;
-  pdfHref?: string;
 }) {
   const detail = await getMemberById(supabase, memberId);
   const requireGdprConsent = Boolean(
@@ -62,16 +60,14 @@ export async function OnboardingProfileSection({
         requireTaxCode={requireTaxCode}
         requireGdprConsent={requireGdprConsent}
       />
-      {showPdfLink && pdfHref ? (
+      {showPdfLink ? (
         <p className="mt-6 border-t border-neutral-100 pt-4 text-sm text-neutral-600">
-          Serve anche il modulo con firma digitale?{" "}
+          Modulo con firma digitale:{" "}
           <a
-            href={pdfHref}
-            target="_blank"
-            rel="noopener noreferrer"
+            href="/onboarding/modulo"
             className="font-medium text-[var(--brand)] underline-offset-2 hover:underline"
           >
-            Modulo completo (PDF)
+            Firma modulo in app
           </a>
         </p>
       ) : null}

@@ -104,10 +104,6 @@ export default async function DashboardPage({ searchParams }: PageProps) {
   const incompleteWard = tutorWards.find(
     (ward) => ward.isEnrollmentDraft || !String(ward.taxCode || "").trim(),
   );
-  const enrollmentFormUrl =
-    process.env.NEXT_PUBLIC_ENROLLMENT_FORM_URL?.trim() ||
-    "https://iscrizione.musicproeventi.it/";
-
   const anagraficaBanner =
     ui.view === "admin"
       ? null
@@ -121,10 +117,10 @@ export default async function DashboardPage({ searchParams }: PageProps) {
       />
     ) : membershipStatus?.formalEnrollmentModuleMissing ? (
       <NextActionBanner
-        title="Modulo iscrizione con firma (consigliato)"
-        description="Hai accesso alla scuola; per l’archivio associativo invia anche il modulo PDF firmato (stessa email dell’account)."
-        href={enrollmentFormUrl}
-        ctaLabel="Apri modulo PDF"
+        title="Firma il modulo di iscrizione"
+        description="Controlla l’anagrafica e aggiungi la firma per l’archivio associativo."
+        href="/onboarding/modulo"
+        ctaLabel="Firma modulo"
       />
     ) : incompleteWard ? (
       <NextActionBanner
