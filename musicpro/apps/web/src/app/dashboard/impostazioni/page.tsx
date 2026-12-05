@@ -13,11 +13,7 @@ import {
   listReimbursements,
   listTutorWards,
 } from "@musicpro/database";
-import {
-  APP_NAME,
-  MEMBER_ROLE_LABELS,
-  MemberRole,
-} from "@musicpro/shared";
+import { APP_NAME, MemberRole } from "@musicpro/shared";
 
 import { AssociatePageShell } from "@/components/associate/associate-page-shell";
 import { AssociateHeaderNav } from "@/components/dashboard/associate-header-nav";
@@ -419,36 +415,6 @@ export default async function DashboardImpostazioniPage() {
           </div>
           <DeleteAccountButton />
         </div>
-      </MemberSettingsSection>
-
-      <MemberSettingsSection
-        id="ruoli"
-        title="I tuoi ruoli"
-        summary={
-          member.roles.length > 0
-            ? member.roles
-                .map((role) => MEMBER_ROLE_LABELS[role as MemberRole])
-                .join(", ")
-            : "Nessun ruolo"
-        }
-        icon="🏷️"
-      >
-        {member.roles.length > 0 ? (
-          <ul className="flex flex-wrap gap-2">
-            {member.roles.map((role) => (
-              <li
-                key={role}
-                className="rounded-full bg-[var(--brand)]/10 px-3 py-1 text-sm font-medium text-[var(--brand)]"
-              >
-                {MEMBER_ROLE_LABELS[role as MemberRole]}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-neutral-600">
-            Nessun ruolo assegnato. Contatta la segreteria.
-          </p>
-        )}
       </MemberSettingsSection>
 
       {showMyNotule ? (
