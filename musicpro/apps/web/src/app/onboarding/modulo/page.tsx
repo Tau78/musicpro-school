@@ -7,7 +7,7 @@ import {
 } from "@musicpro/database";
 import { APP_NAME } from "@musicpro/shared";
 
-import { SignOutButton } from "@/components/auth/sign-out-button";
+import { AssociateHeaderNav } from "@/components/dashboard/associate-header-nav";
 import { EnrollmentModuleSignClient } from "@/components/onboarding/enrollment-module-sign-client";
 import { OnboardingProfileSection } from "@/components/onboarding/onboarding-profile-section";
 import { getMembershipStatus } from "@/lib/membership";
@@ -85,7 +85,7 @@ export default async function OnboardingModuloPage() {
               Modulo di iscrizione
             </h1>
           </div>
-          <SignOutButton />
+          <AssociateHeaderNav />
         </div>
       </header>
 

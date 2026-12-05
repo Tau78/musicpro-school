@@ -29,7 +29,7 @@ import {
 import { isLessonsModuleEnabled } from "@/lib/lessons-module";
 import { StaffDashboardLoading } from "@/components/admin/admin-page-loading";
 import { StaffDashboardLoader } from "@/components/dashboard/staff-dashboard-loader";
-import { HeaderSettingsActions } from "@/components/dashboard/header-settings-actions";
+import { AssociateHeaderNav } from "@/components/dashboard/associate-header-nav";
 import { BookingPaymentReturnNotice } from "@/components/prenotazioni/booking-payment-return";
 import {
   canAccessAdmin,
@@ -153,7 +153,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
       return <div className="space-y-4">{teacherHome}</div>;
     }
     return (
-      <AssociatePageShell actions={<HeaderSettingsActions />}>
+      <AssociatePageShell actions={<AssociateHeaderNav />}>
         {teacherHome}
       </AssociatePageShell>
     );
@@ -296,7 +296,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
     }
 
     return (
-      <AssociatePageShell actions={<HeaderSettingsActions />}>{home}</AssociatePageShell>
+      <AssociatePageShell actions={<AssociateHeaderNav />}>{home}</AssociatePageShell>
     );
   }
 

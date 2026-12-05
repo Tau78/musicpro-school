@@ -27,6 +27,8 @@ import {
 } from "@musicpro/database";
 import { mapUserFacingError } from "@musicpro/shared";
 
+import { AssociateHeaderNav } from "@/components/dashboard/associate-header-nav";
+import { SiteHeader } from "@/components/layout/site-header";
 import { BookingPaymentReturnNotice } from "@/components/prenotazioni/booking-payment-return";
 import { BookingModifyPanel } from "@/components/prenotazioni/booking-modify-panel";
 import { BookingExtrasEditPanel } from "@/components/prenotazioni/booking-extras-edit-panel";
@@ -299,33 +301,15 @@ function MiePrenotazioniContent() {
   }
 
   return (
-    <main className="min-h-screen">
-      <header className="border-b border-neutral-200 bg-white">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-6 py-4">
-          <div>
-            <p className="text-sm font-medium text-[var(--brand-accent)]">
-              Sale prova
-            </p>
-            <h1 className="text-xl font-semibold text-[var(--brand)]">
-              Le mie prenotazioni
-            </h1>
-          </div>
-          <nav className="flex gap-4 text-sm">
-            <Link
-              href="/prenotazioni"
-              className="text-neutral-600 underline hover:text-neutral-900"
-            >
-              Prenota
-            </Link>
-            <Link
-              href="/dashboard"
-              className="text-neutral-600 underline hover:text-neutral-900"
-            >
-              Dashboard
-            </Link>
-          </nav>
-        </div>
-      </header>
+    <main className="min-h-screen associate-gradient-page">
+      <SiteHeader
+        eyebrow="Sale prova"
+        title="Le mie prenotazioni"
+        navLinks={[
+          { href: "/prenotazioni", label: "Prenota sala", mobileLabel: "Prenota" },
+        ]}
+        actions={<AssociateHeaderNav />}
+      />
 
       <div className="mx-auto max-w-3xl px-6 py-8">
         {nexiReturnBookingId !== null ? (

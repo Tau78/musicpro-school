@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { getCurrentMemberWithRoles } from "@musicpro/database";
 import { APP_NAME } from "@musicpro/shared";
 
-import { SignOutButton } from "@/components/auth/sign-out-button";
+import { AssociateHeaderNav } from "@/components/dashboard/associate-header-nav";
 import { OnboardingProfileSection } from "@/components/onboarding/onboarding-profile-section";
 import { getMembershipStatus } from "@/lib/membership";
 import { createClient } from "@/lib/supabase/server";
@@ -39,7 +39,7 @@ export default async function OnboardingFormPage() {
                 Anagrafica
               </h1>
             </div>
-            <SignOutButton />
+            <AssociateHeaderNav />
           </div>
         </header>
 
@@ -76,7 +76,7 @@ export default async function OnboardingFormPage() {
               Anagrafica
             </h1>
           </div>
-          <SignOutButton />
+          <AssociateHeaderNav />
         </div>
       </header>
 

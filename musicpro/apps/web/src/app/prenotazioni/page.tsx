@@ -47,7 +47,7 @@ import {
 import { mapUserFacingError, MemberRole } from "@musicpro/shared";
 import { MemberQuotaAlert } from "@/components/associate/member-quota-alert";
 import { AuthSignInPanel } from "@/components/auth/auth-sign-in-panel";
-import { SignOutButton } from "@/components/auth/sign-out-button";
+import { AssociateHeaderNav } from "@/components/dashboard/associate-header-nav";
 import { SiteHeader } from "@/components/layout/site-header";
 import { BandSelectStep } from "@/components/prenotazioni/band-select-step";
 import {
@@ -919,12 +919,15 @@ function PrenotazioniPageInner() {
         navLinks={
           hasSession
             ? [
-                { href: "/prenotazioni/mie", label: "Le mie prenotazioni" },
-                { href: "/dashboard", label: "Dashboard" },
+                {
+                  href: "/prenotazioni/mie",
+                  label: "Le mie prenotazioni",
+                  mobileLabel: "Le mie",
+                },
               ]
             : []
         }
-        actions={hasSession ? <SignOutButton className="rounded-lg border border-neutral-200 px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50" /> : null}
+        actions={hasSession ? <AssociateHeaderNav /> : null}
       />
 
       {!loading && !hasSession ? (

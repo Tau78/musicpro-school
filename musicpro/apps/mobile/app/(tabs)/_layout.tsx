@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, Tabs, useRouter } from "expo-router";
+import { Tabs, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable, Text } from "react-native";
+
+import { AssociateHeaderNav } from "@/components/associate-header-nav";
 
 import { hasActiveCourseEnrollment } from "@musicpro/database";
 import { APP_NAME, MemberRole } from "@musicpro/shared";
@@ -10,19 +11,6 @@ import { useAuthenticatedWeb } from "@/contexts/AuthenticatedWebContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { createClient } from "@/lib/supabase";
 import { theme } from "@/lib/theme";
-
-function GearButton() {
-  return (
-    <Link href="/impostazioni" asChild>
-      <Pressable
-        accessibilityLabel="Impostazioni"
-        style={{ marginRight: 16, padding: 4 }}
-      >
-        <Ionicons name="settings-outline" size={22} color={theme.brand} />
-      </Pressable>
-    </Link>
-  );
-}
 
 export default function TabsLayout() {
   const router = useRouter();
@@ -75,7 +63,7 @@ export default function TabsLayout() {
           borderTopColor: "rgba(255, 255, 255, 0.85)",
         },
         sceneStyle: { backgroundColor: theme.gradientBottom },
-        headerRight: () => <GearButton />,
+        headerRight: () => <AssociateHeaderNav />,
       }}
     >
       <Tabs.Screen
@@ -96,18 +84,7 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="calendar-outline" size={size} color={color} />
           ),
-          headerRight: () => (
-            <>
-              <Link href="/mie-prenotazioni" asChild>
-                <Pressable style={{ marginRight: 12 }}>
-                  <Text style={{ color: theme.brand, fontSize: 14, fontWeight: "500" }}>
-                    Le mie
-                  </Text>
-                </Pressable>
-              </Link>
-              <GearButton />
-            </>
-          ),
+          headerRight: () => <AssociateHeaderNav />,
         }}
       />
       <Tabs.Screen

@@ -9,7 +9,7 @@ import {
 
 import { AssociatePageShell } from "@/components/associate/associate-page-shell";
 import { LessonFeeDetailPanel } from "@/components/associate/lesson-fee-detail-panel";
-import { HeaderSettingsActions } from "@/components/dashboard/header-settings-actions";
+import { AssociateHeaderNav } from "@/components/dashboard/associate-header-nav";
 import { LessonsUnavailableNotice } from "@/components/lezioni/lessons-unavailable-notice";
 import { canAccessAdmin } from "@/lib/admin/roles";
 import { redirectForUiView } from "@/lib/admin/ui-view.server";
@@ -41,7 +41,7 @@ export default async function DashboardRetteFeePage({ params }: PageProps) {
     );
     if (inAdminShell) return body;
     return (
-      <AssociatePageShell actions={<HeaderSettingsActions />}>{body}</AssociatePageShell>
+      <AssociatePageShell actions={<AssociateHeaderNav />}>{body}</AssociatePageShell>
     );
   }
 
@@ -80,7 +80,7 @@ export default async function DashboardRetteFeePage({ params }: PageProps) {
   }
 
   return (
-    <AssociatePageShell actions={<HeaderSettingsActions />}>
+    <AssociatePageShell actions={<AssociateHeaderNav />}>
       {content}
     </AssociatePageShell>
   );

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { getCurrentMemberWithRoles } from "@musicpro/database";
 import { APP_NAME, MemberRole } from "@musicpro/shared";
 
-import { HeaderSettingsActions } from "@/components/dashboard/header-settings-actions";
+import { AssociateHeaderNav } from "@/components/dashboard/associate-header-nav";
 import { UiRoleSwitchSlot } from "@/components/dashboard/ui-role-switch-slot";
 import { LessonsSandboxBanner } from "@/components/lezioni/lessons-sandbox-banner";
 import { TeacherTabBar } from "@/components/lezioni/teacher-tab-bar";
@@ -64,7 +64,7 @@ export default async function LezioniLayout({
           </div>
           <TeacherTabBar placement="inline" />
           <div className="shrink-0">
-            <HeaderSettingsActions variant="onBrand" />
+            <AssociateHeaderNav variant="onBrand" />
           </div>
         </div>
       </header>
