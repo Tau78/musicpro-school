@@ -1573,7 +1573,9 @@ export async function listMyBookings(
     .from("bookings")
     .select(BOOKING_SELECT)
     .eq("member_id", memberId)
-    .neq("status", "cancelled");
+    .neq("status", "cancelled")
+    // source=lesson è l'occupazione sala di una lezione, non una prenotazione sala prove.
+    .neq("source", "lesson");
 
   if (filter === "upcoming") {
     query = query.gte("start_at", now).order("start_at", { ascending: true });
