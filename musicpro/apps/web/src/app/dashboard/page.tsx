@@ -29,7 +29,7 @@ import {
 import { isLessonsModuleEnabled } from "@/lib/lessons-module";
 import { StaffDashboardLoading } from "@/components/admin/admin-page-loading";
 import { StaffDashboardLoader } from "@/components/dashboard/staff-dashboard-loader";
-import { HeaderSettingsActions } from "@/components/dashboard/header-settings-actions";
+import { AssociateHeaderNav } from "@/components/dashboard/associate-header-nav";
 import { BookingPaymentReturnNotice } from "@/components/prenotazioni/booking-payment-return";
 import {
   canAccessAdmin,
@@ -104,10 +104,6 @@ export default async function DashboardPage({ searchParams }: PageProps) {
   const incompleteWard = tutorWards.find(
     (ward) => ward.isEnrollmentDraft || !String(ward.taxCode || "").trim(),
   );
-  const enrollmentFormUrl =
-    process.env.NEXT_PUBLIC_ENROLLMENT_FORM_URL?.trim() ||
-    "https://iscrizione.musicproeventi.it/";
-
   const anagraficaBanner =
     ui.view === "admin"
       ? null
@@ -121,10 +117,10 @@ export default async function DashboardPage({ searchParams }: PageProps) {
       />
     ) : membershipStatus?.formalEnrollmentModuleMissing ? (
       <NextActionBanner
-        title="Modulo iscrizione con firma (consigliato)"
-        description="Hai accesso alla scuola; per l’archivio associativo invia anche il modulo PDF firmato (stessa email dell’account)."
-        href={enrollmentFormUrl}
-        ctaLabel="Apri modulo PDF"
+        title="Firma il modulo di iscrizione"
+        description="Controlla l’anagrafica e aggiungi la firma per l’archivio associativo."
+        href="/onboarding/modulo"
+        ctaLabel="Firma modulo"
       />
     ) : incompleteWard ? (
       <NextActionBanner
@@ -157,7 +153,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
       return <div className="space-y-4">{teacherHome}</div>;
     }
     return (
-      <AssociatePageShell actions={<HeaderSettingsActions />}>
+      <AssociatePageShell actions={<AssociateHeaderNav />}>
         {teacherHome}
       </AssociatePageShell>
     );
@@ -300,7 +296,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
     }
 
     return (
-      <AssociatePageShell actions={<HeaderSettingsActions />}>{home}</AssociatePageShell>
+      <AssociatePageShell actions={<AssociateHeaderNav />}>{home}</AssociatePageShell>
     );
   }
 

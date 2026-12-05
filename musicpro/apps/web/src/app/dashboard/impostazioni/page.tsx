@@ -20,6 +20,7 @@ import {
 } from "@musicpro/shared";
 
 import { AssociatePageShell } from "@/components/associate/associate-page-shell";
+import { AssociateHeaderNav } from "@/components/dashboard/associate-header-nav";
 import { MemberProfileHero } from "@/components/associate/member-profile-hero";
 import { MemberQuotaPanel } from "@/components/associate/member-quota-panel";
 import { MemberSettingsSection } from "@/components/associate/member-settings-section";
@@ -467,16 +468,7 @@ export default async function DashboardImpostazioniPage() {
   }
 
   return (
-    <AssociatePageShell
-      actions={
-        <Link
-          href="/dashboard"
-          className="text-sm font-medium text-[var(--brand)] hover:underline"
-        >
-          Home
-        </Link>
-      }
-    >
+    <AssociatePageShell actions={<AssociateHeaderNav />}>
       {body}
     </AssociatePageShell>
   );

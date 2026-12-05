@@ -9,6 +9,7 @@ export const dynamic = "force-dynamic";
 interface Body {
   email?: string;
   redirect?: string;
+  platform?: string;
 }
 
 const GENERIC_OK =
@@ -38,10 +39,18 @@ export async function POST(request: Request) {
   }
 
   const redirectTo = safeAuthNextPath(body.redirect, "/dashboard");
+  const platform =
+    body.platform?.trim().toLowerCase() === "mobile" ? "mobile" : "web";
 
   try {
     const service = createServiceRoleClient();
-    const result = await sendMagicLinkEmail(service, email, redirectTo);
+    const result = await sendMagicLinkEmail(
+      service,
+      email,
+      redirectTo,
+      process.env,
+      platform,
+    );
 
     if (result.sent) {
       return NextResponse.json({ success: true, message: GENERIC_OK });

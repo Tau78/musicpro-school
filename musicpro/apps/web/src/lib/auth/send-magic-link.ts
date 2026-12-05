@@ -55,6 +55,7 @@ function buildMagicLinkUrl(
   data: NonNullable<
     Awaited<ReturnType<ServiceClient["auth"]["admin"]["generateLink"]>>["data"]
   >,
+  platform: "web" | "mobile",
 ): string {
   const next = safeAuthNextPath(nextPath, "/dashboard");
   const hashedToken =
@@ -68,6 +69,10 @@ function buildMagicLinkUrl(
       type: "magiclink",
       next,
     });
+    if (platform === "mobile") {
+      params.set("redirect", next);
+      return `musicpro://auth/callback?${params.toString()}`;
+    }
     return `${origin}/auth/confirm?${params.toString()}`;
   }
 
@@ -86,11 +91,15 @@ export async function sendMagicLinkEmail(
   rawEmail: string,
   nextPath: string,
   env: NodeJS.ProcessEnv = process.env,
+  platform: "web" | "mobile" = "web",
 ): Promise<SendMagicLinkResult> {
   const email = rawEmail.trim().toLowerCase();
   const next = safeAuthNextPath(nextPath, "/dashboard");
   const origin = authPublicOrigin(env);
-  const redirectTo = `${origin}/auth/callback?redirect=${encodeURIComponent(next)}`;
+  const redirectTo =
+    platform === "mobile"
+      ? `musicpro://auth/callback?redirect=${encodeURIComponent(next)}`
+      : `${origin}/auth/callback?redirect=${encodeURIComponent(next)}`;
 
   let { data, error } = await service.auth.admin.generateLink({
     type: "magiclink",
@@ -118,7 +127,7 @@ export async function sendMagicLinkEmail(
     return { sent: false, reason: "not_registered" };
   }
 
-  const loginUrl = buildMagicLinkUrl(origin, next, data);
+  const loginUrl = buildMagicLinkUrl(origin, next, data, platform);
   if (!loginUrl) {
     console.error("[magic-link] missing login url/token");
     return { sent: false, reason: "no_link" };

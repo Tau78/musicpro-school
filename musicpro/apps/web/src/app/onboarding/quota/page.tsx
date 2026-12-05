@@ -7,7 +7,7 @@ import {
 } from "@musicpro/database";
 import { APP_NAME } from "@musicpro/shared";
 
-import { SignOutButton } from "@/components/auth/sign-out-button";
+import { AssociateHeaderNav } from "@/components/dashboard/associate-header-nav";
 import { QuotaPayButton } from "@/components/onboarding/quota-pay-button";
 import { getMembershipStatus } from "@/lib/membership";
 import { createClient } from "@/lib/supabase/server";
@@ -49,7 +49,7 @@ export default async function OnboardingQuotaPage({ searchParams }: QuotaPagePro
               Quota associativa {status.fiscalYear}
             </h1>
           </div>
-          <SignOutButton />
+          <AssociateHeaderNav />
         </div>
       </header>
 

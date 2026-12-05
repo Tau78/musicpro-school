@@ -22,12 +22,25 @@ function parseAuthUrl(url: string) {
     return hashParams.get(key) ?? undefined;
   };
 
+  const redirectRaw = read("redirect") ?? read("next");
+  let redirectPath = "/(tabs)/dashboard";
+  if (redirectRaw) {
+    try {
+      const decoded = decodeURIComponent(redirectRaw);
+      if (decoded.startsWith("/dashboard")) {
+        redirectPath = "/(tabs)/dashboard";
+      }
+    } catch {
+      /* ignore */
+    }
+  }
   return {
     accessToken: read("access_token"),
     refreshToken: read("refresh_token"),
     code: read("code"),
     tokenHash: read("token_hash"),
     type: read("type") as OtpType | undefined,
+    redirectPath,
   };
 }
 
@@ -81,7 +94,9 @@ export default function AuthCallbackScreen() {
         }
 
         if (!cancelled) {
-          router.replace("/(tabs)/dashboard");
+          router.replace(
+            (parsed?.redirectPath ?? "/(tabs)/dashboard") as "/(tabs)/dashboard",
+          );
         }
       } catch (err) {
         if (!cancelled) {

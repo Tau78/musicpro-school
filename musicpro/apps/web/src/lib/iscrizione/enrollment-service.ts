@@ -3003,7 +3003,8 @@ export async function salvaAggiornamentoAssociatoIscrizione(
     );
   }
 
-  if (cashDocs) {
+  const signedModule = Boolean(formText(data.signatureData));
+  if (cashDocs || (signedModule && quotaOk)) {
     await finalizeCashEnrollmentDocuments({
       db,
       memberId: member.id,
@@ -3019,11 +3020,29 @@ export async function salvaAggiornamentoAssociatoIscrizione(
   return {
     success: true,
     skipPayment: true,
-    message: cashDocs
+    message: cashDocs || signedModule
       ? "Iscrizione completata. Ti abbiamo inviato il modulo PDF via email e avvisato la segreteria."
       : "Dati aggiornati con successo. La quota per quest'anno risulta già pagata.",
     nome: formText(data.nome),
   };
+}
+
+/** Modulo formale + firma dall'area associati (app / dashboard), senza FTP. */
+export async function submitLoggedInAssociateEnrollmentModule(
+  member: MemberRow,
+  signatureData: string,
+) {
+  const png = String(signatureData || "").trim();
+  if (!png) {
+    throw new Error("Firma digitale obbligatoria.");
+  }
+  const data = {
+    ...memberToFormFields(member),
+    signatureData: png.startsWith("data:") ? png : `data:image/png;base64,${png}`,
+    privacy_accepted: true,
+    rinnovo_associato: true,
+  } as EnrollmentFormData;
+  return salvaAggiornamentoAssociatoIscrizione(data, member);
 }
 
 

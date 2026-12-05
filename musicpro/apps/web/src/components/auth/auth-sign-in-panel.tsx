@@ -123,10 +123,19 @@ export function AuthSignInPanel({
 
     try {
       const trimmedEmail = email.trim();
+      const platform =
+        typeof navigator !== "undefined" &&
+        navigator.userAgent.includes("Expo")
+          ? "mobile"
+          : "web";
       const response = await fetch("/api/auth/magic-link", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: trimmedEmail, redirect: redirectTo }),
+        body: JSON.stringify({
+          email: trimmedEmail,
+          redirect: redirectTo,
+          platform,
+        }),
       });
       const payload = (await response.json()) as {
         success?: boolean;

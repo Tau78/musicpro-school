@@ -4,20 +4,10 @@ import { redirect } from "next/navigation";
 import { getCurrentMemberWithRoles } from "@musicpro/database";
 import { APP_NAME } from "@musicpro/shared";
 
-import { SignOutButton } from "@/components/auth/sign-out-button";
+import { AssociateHeaderNav } from "@/components/dashboard/associate-header-nav";
 import { OnboardingProfileSection } from "@/components/onboarding/onboarding-profile-section";
 import { getMembershipStatus } from "@/lib/membership";
 import { createClient } from "@/lib/supabase/server";
-
-/** Form pubblico (FTP); evita GET su /api/iscrizione che restituisce solo JSON. */
-const DEFAULT_ENROLLMENT_FORM_URL = "https://iscrizione.musicproeventi.it/";
-
-function enrollmentFormHref(): string {
-  return (
-    process.env.NEXT_PUBLIC_ENROLLMENT_FORM_URL?.trim() ||
-    DEFAULT_ENROLLMENT_FORM_URL
-  );
-}
 
 export default async function OnboardingFormPage() {
   const supabase = await createClient();
@@ -28,8 +18,6 @@ export default async function OnboardingFormPage() {
   }
 
   const status = await getMembershipStatus(supabase, member.id);
-  const pdfHref = enrollmentFormHref();
-
   if (status.formCompleted && status.quotaPaid) {
     redirect("/dashboard");
   }
@@ -51,7 +39,7 @@ export default async function OnboardingFormPage() {
                 Anagrafica
               </h1>
             </div>
-            <SignOutButton />
+            <AssociateHeaderNav />
           </div>
         </header>
 
@@ -68,7 +56,6 @@ export default async function OnboardingFormPage() {
             firstName={member.firstName}
             lastName={member.lastName}
             showPdfLink
-            pdfHref={pdfHref}
           />
         </div>
       </main>
@@ -89,7 +76,7 @@ export default async function OnboardingFormPage() {
               Anagrafica
             </h1>
           </div>
-          <SignOutButton />
+          <AssociateHeaderNav />
         </div>
       </header>
 
@@ -100,7 +87,6 @@ export default async function OnboardingFormPage() {
           firstName={member.firstName}
           lastName={member.lastName}
           showPdfLink
-          pdfHref={pdfHref}
         />
 
         {canSkipToQuota ? (

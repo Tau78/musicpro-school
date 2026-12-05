@@ -22,12 +22,16 @@ export function authPublicOrigin(
       env.SCHOOL_PUBLIC_URL ??
       env.NEXT_PUBLIC_APP_URL,
   );
-  if (fromEnv && !isLocalDevOrigin(fromEnv)) {
+  if (fromEnv && !isLocalDevOrigin(fromEnv) && !isEnrollmentFtpOrigin(fromEnv)) {
     return fromEnv;
   }
 
   const runtimeOrigin = trimOrigin(windowOrigin);
-  if (runtimeOrigin && !isLocalDevOrigin(runtimeOrigin)) {
+  if (
+    runtimeOrigin &&
+    !isLocalDevOrigin(runtimeOrigin) &&
+    !isEnrollmentFtpOrigin(runtimeOrigin)
+  ) {
     return runtimeOrigin;
   }
 
@@ -36,7 +40,22 @@ export function authPublicOrigin(
   return SCHOOL_PRODUCTION_ORIGIN;
 }
 
+function isEnrollmentFtpOrigin(origin: string): boolean {
+  try {
+    const host = new URL(origin).hostname.toLowerCase();
+    return (
+      host === "iscrizione.musicproeventi.it" ||
+      host.endsWith(".iscrizione.musicproeventi.it")
+    );
+  } catch {
+    return /iscrizione\.musicproeventi/i.test(origin);
+  }
+}
+
 function isAllowedSchoolOrigin(origin: string): boolean {
+  if (isEnrollmentFtpOrigin(origin)) {
+    return false;
+  }
   return (
     origin === SCHOOL_PRODUCTION_ORIGIN ||
     origin === "https://school.musicproeventi.it"

@@ -142,6 +142,13 @@ export default function LoginScreen() {
 
         <Pressable
           style={styles.linkRow}
+          onPress={() => router.push("/magic-link")}
+        >
+          <Text style={styles.linkText}>Entra con link via email</Text>
+        </Pressable>
+
+        <Pressable
+          style={styles.linkRow}
           onPress={() =>
             openAuthenticatedWeb("/signup", {
               title: "Registrati",

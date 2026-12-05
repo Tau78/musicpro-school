@@ -15,7 +15,7 @@ import {
 
 import { AssociatePageShell } from "@/components/associate/associate-page-shell";
 import { MyLessonFeesPanel } from "@/components/associate/my-lesson-fees-panel";
-import { HeaderSettingsActions } from "@/components/dashboard/header-settings-actions";
+import { AssociateHeaderNav } from "@/components/dashboard/associate-header-nav";
 import { LessonsUnavailableNotice } from "@/components/lezioni/lessons-unavailable-notice";
 import { canAccessAdmin } from "@/lib/admin/roles";
 import { redirectForUiView } from "@/lib/admin/ui-view.server";
@@ -156,7 +156,7 @@ export default async function DashboardRettePage({ searchParams }: PageProps) {
   }
 
   return (
-    <AssociatePageShell actions={<HeaderSettingsActions />}>
+    <AssociatePageShell actions={<AssociateHeaderNav />}>
       {body}
     </AssociatePageShell>
   );

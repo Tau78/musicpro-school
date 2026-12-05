@@ -7,7 +7,7 @@ import { APP_NAME } from "@musicpro/shared";
 
 import { BandCard } from "@/components/band/band-card";
 import { BandCreateForm } from "@/components/band/band-create-form";
-import { HeaderSettingsActions } from "@/components/dashboard/header-settings-actions";
+import { AssociateHeaderNav } from "@/components/dashboard/associate-header-nav";
 import { UiRoleSwitchSlot } from "@/components/dashboard/ui-role-switch-slot";
 import { createClient } from "@/lib/supabase/server";
 
@@ -37,13 +37,7 @@ export default async function BandDashboardPage() {
             <Suspense fallback={null}>
               <UiRoleSwitchSlot tone="onLight" when="associato" />
             </Suspense>
-            <Link
-              href="/dashboard/impostazioni"
-              className="text-sm text-neutral-600 hover:text-[var(--brand)]"
-            >
-              Impostazioni
-            </Link>
-            <HeaderSettingsActions />
+            <AssociateHeaderNav />
           </div>
         </div>
       </header>

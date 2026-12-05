@@ -7,6 +7,7 @@ import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { StyleSheet } from "react-native";
 
+import { AssociateHeaderNav } from "@/components/associate-header-nav";
 import { DeepLinkHandler } from "@/components/deep-link-handler";
 import { PushTokenRegistrar } from "@/components/push-token-registrar";
 import { UsageTracker } from "@/components/usage-tracker";
@@ -40,15 +41,28 @@ export default function RootLayout() {
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen
               name="impostazioni"
-              options={{ title: "Impostazioni" }}
+              options={{
+                title: "Impostazioni",
+                headerRight: () => <AssociateHeaderNav />,
+              }}
             />
             <Stack.Screen
               name="calendario-lezioni"
-              options={{ title: "Calendario" }}
+              options={{
+                title: "Calendario",
+                headerRight: () => <AssociateHeaderNav />,
+              }}
             />
             <Stack.Screen
               name="mie-prenotazioni"
-              options={{ title: "Le mie prenotazioni" }}
+              options={{
+                title: "Le mie prenotazioni",
+                headerRight: () => <AssociateHeaderNav />,
+              }}
+            />
+            <Stack.Screen
+              name="magic-link"
+              options={{ title: "Link di accesso" }}
             />
           </Stack>
         </AuthenticatedWebProvider>

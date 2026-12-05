@@ -10,7 +10,7 @@ import {
 } from "@musicpro/database";
 import { APP_NAME } from "@musicpro/shared";
 
-import { HeaderSettingsActions } from "@/components/dashboard/header-settings-actions";
+import { AssociateHeaderNav } from "@/components/dashboard/associate-header-nav";
 import { UiRoleSwitchSlot } from "@/components/dashboard/ui-role-switch-slot";
 import { CreditShopPackages } from "@/components/shop/credit-shop-packages";
 import { MemberCreditHistory } from "@/components/shop/member-credit-history";
@@ -56,13 +56,7 @@ export default async function DashboardShopPage({ searchParams }: ShopPageProps)
             <Suspense fallback={null}>
               <UiRoleSwitchSlot tone="onLight" when="associato" />
             </Suspense>
-            <Link
-              href="/dashboard/impostazioni"
-              className="text-sm text-neutral-600 hover:text-[var(--brand)]"
-            >
-              Impostazioni
-            </Link>
-            <HeaderSettingsActions />
+            <AssociateHeaderNav />
           </div>
         </div>
       </header>

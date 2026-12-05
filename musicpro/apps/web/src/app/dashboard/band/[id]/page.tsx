@@ -18,7 +18,7 @@ import {
   QuotaPayForMembers,
   type BandMemberQuotaOption,
 } from "@/components/band/quota-pay-for-members";
-import { SignOutButton } from "@/components/auth/sign-out-button";
+import { AssociateHeaderNav } from "@/components/dashboard/associate-header-nav";
 import { UiRoleSwitchSlot } from "@/components/dashboard/ui-role-switch-slot";
 import { createClient } from "@/lib/supabase/server";
 
@@ -96,7 +96,7 @@ export default async function BandDetailPage({ params }: BandDetailPageProps) {
             <Suspense fallback={null}>
               <UiRoleSwitchSlot tone="onLight" when="associato" />
             </Suspense>
-            <SignOutButton />
+            <AssociateHeaderNav />
           </div>
         </div>
       </header>
