@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { cancelBooking, getCurrentMemberWithRoles } from "@musicpro/database";
+import {
+  bookingCancelRefundSummaryFromResult,
+  cancelBooking,
+  getCurrentMemberWithRoles,
+} from "@musicpro/database";
 
 import { canManageBookings } from "@/lib/admin/roles";
 import { processBookingEmail } from "@/lib/booking/process-booking-email";
@@ -78,7 +82,14 @@ export async function POST(request: NextRequest, context: RouteContext) {
   }
 
   try {
-    await processBookingEmail({ bookingId, template: "cancelled" });
+    await processBookingEmail({
+      bookingId,
+      template: "cancelled",
+      cancelRefund: bookingCancelRefundSummaryFromResult({
+        ...cancelResult,
+        penaltySkipped: cancelResult.penaltySkipped ?? skipPenalty,
+      }),
+    });
   } catch (err) {
     console.error(
       "[admin/bookings/cancel] email",
