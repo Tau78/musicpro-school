@@ -55,6 +55,8 @@ interface PageProps {
     hl?: string;
     dopoPagamento?: string;
     bookingId?: string;
+    pagamentoAnnullato?: string;
+    esito?: string;
     info?: string;
   }>;
 }
@@ -71,6 +73,9 @@ export default async function DashboardPage({ searchParams }: PageProps) {
   const today = todayInRome();
   const paymentComplete = params.dopoPagamento === "1";
   const paymentBookingId = params.bookingId?.trim() || null;
+  const paymentCancelled =
+    params.pagamentoAnnullato === "1" ||
+    params.esito?.toUpperCase() === "ANNULLO";
   const ui = await getUiContext(member.roles);
   const uiRoles = ui.roles;
   const inAdminShell = canAccessAdmin(uiRoles);
@@ -93,9 +98,13 @@ export default async function DashboardPage({ searchParams }: PageProps) {
   const showUnifiedCalendar =
     showBookingsCalendar || showStaffLessons || showTeacherLessons;
 
-  const paymentNotice = paymentComplete ? (
-    <BookingPaymentReturnNotice bookingId={paymentBookingId} />
-  ) : null;
+  const paymentNotice =
+    paymentComplete || paymentCancelled ? (
+      <BookingPaymentReturnNotice
+        bookingId={paymentBookingId}
+        paymentCancelled={paymentCancelled && !paymentComplete}
+      />
+    ) : null;
 
   const [membershipStatus, tutorWards] = await Promise.all([
     getMembershipStatus(supabase, member.id).catch(() => null),
