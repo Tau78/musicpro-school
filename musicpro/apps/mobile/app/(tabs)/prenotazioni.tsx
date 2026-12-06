@@ -464,6 +464,12 @@ export default function PrenotazioniScreen() {
 
         if (payment.success && payment.url) {
           await Linking.openURL(payment.url);
+          setMessage(
+            "Pagamento aperto nel browser: la prenotazione non è confermata finché non completi il pagamento. Torna in app e apri «Le mie prenotazioni» per verificare o riprovare.",
+          );
+          setSelectedSlot(null);
+          setStepIndex(0);
+          await loadAvailability();
           return;
         }
 

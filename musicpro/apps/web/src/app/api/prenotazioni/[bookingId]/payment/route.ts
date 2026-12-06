@@ -72,7 +72,7 @@ export async function POST(
         ? requestOrigin.replace(/\/$/, "")
         : authPublicOrigin(process.env);
 
-    const returnBase = `${origin.replace(/\/$/, "")}/dashboard`;
+    const returnBase = `${origin.replace(/\/$/, "")}/prenotazioni/mie`;
 
     const service = createServiceRoleClient();
     const result = await createNexiRoomBookingPaymentSession(

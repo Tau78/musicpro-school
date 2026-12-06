@@ -55,6 +55,7 @@ import {
   type SessionType,
 } from "@/components/prenotazioni/session-type-step";
 import { RoomPickerGrid } from "@/components/prenotazioni/room-picker-grid";
+import { BookingPaymentReturnNotice } from "@/components/prenotazioni/booking-payment-return";
 import { PrenotazioniWelcomeHero } from "@/components/prenotazioni/welcome-hero";
 import {
   BookingCompanionInvite,
@@ -248,15 +249,54 @@ function PrenotazioniPageInner() {
     }
   }, [stepIndex, wizardSteps.length]);
 
-  // Back da Stripe (bfcache / history): sblocca i CTA lasciati su «Reindirizzamento…».
+  const [returnedUnpaidBookingId, setReturnedUnpaidBookingId] = useState<
+    string | null
+  >(null);
+
+  // Back da Nexi (bfcache / history): sblocca CTA e segnala prenotazione non pagata.
   useEffect(() => {
-    function unlockPaymentButtons() {
+    async function onPageShow(event: PageTransitionEvent) {
       setSubmitting(false);
       setPayingWithCredits(false);
+
+      let pendingId: string | null = null;
+      try {
+        pendingId = sessionStorage.getItem("mp_pending_booking_payment");
+      } catch {
+        /* ignore */
+      }
+      if (!pendingId?.trim()) return;
+
+      if (!event.persisted && document.visibilityState !== "visible") return;
+
+      try {
+        const response = await fetch(
+          `/api/prenotazioni/${encodeURIComponent(pendingId)}/payment-status`,
+          { cache: "no-store" },
+        );
+        if (response.ok) {
+          const body = (await response.json()) as {
+            isPaid?: boolean;
+            isConfirmed?: boolean;
+          };
+          if (body.isPaid && body.isConfirmed) {
+            sessionStorage.removeItem("mp_pending_booking_payment");
+            return;
+          }
+        }
+      } catch {
+        /* ignore */
+      }
+
+      sessionStorage.removeItem("mp_pending_booking_payment");
+      setReturnedUnpaidBookingId(pendingId);
+      setError(null);
+      setMessage(null);
     }
-    window.addEventListener("pageshow", unlockPaymentButtons);
+
+    window.addEventListener("pageshow", onPageShow);
     return () => {
-      window.removeEventListener("pageshow", unlockPaymentButtons);
+      window.removeEventListener("pageshow", onPageShow);
     };
   }, []);
 
@@ -532,6 +572,14 @@ function PrenotazioniPageInner() {
     if (needsCardPayment) {
       const payment = await requestRoomBookingPaymentUrl(result.bookingId!);
       if (payment.success && payment.url) {
+        try {
+          sessionStorage.setItem(
+            "mp_pending_booking_payment",
+            result.bookingId!,
+          );
+        } catch {
+          /* ignore */
+        }
         window.location.href = payment.url;
         return "redirect";
       }
@@ -1060,6 +1108,15 @@ function PrenotazioniPageInner() {
         {loading && (
           <p className="mt-6 text-sm text-neutral-500">Caricamento…</p>
         )}
+
+        {returnedUnpaidBookingId ? (
+          <div className="mt-6">
+            <BookingPaymentReturnNotice
+              bookingId={returnedUnpaidBookingId}
+              paymentCancelled
+            />
+          </div>
+        ) : null}
 
         {error && (
           <p className="mt-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">

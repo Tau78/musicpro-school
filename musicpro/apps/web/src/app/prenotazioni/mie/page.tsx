@@ -103,6 +103,7 @@ function MiePrenotazioniContent() {
   const [nexiReturnBookingId, setNexiReturnBookingId] = useState<string | null>(
     null,
   );
+  const [paymentCancelled, setPaymentCancelled] = useState(false);
 
   const bookings = bookingsByTab[tab];
 
@@ -205,9 +206,17 @@ function MiePrenotazioniContent() {
   }, [memberId, supabase]);
 
   useEffect(() => {
-    if (searchParams.get("dopoPagamento") !== "1") return;
+    const dopoPagamento = searchParams.get("dopoPagamento") === "1";
+    const pagamentoAnnullato =
+      searchParams.get("pagamentoAnnullato") === "1" ||
+      searchParams.get("esito")?.toUpperCase() === "ANNULLO";
+    if (!dopoPagamento && !pagamentoAnnullato) return;
+
     const id = searchParams.get("bookingId")?.trim() || null;
-    setNexiReturnBookingId(id);
+    setNexiReturnBookingId(
+      id ?? (dopoPagamento || pagamentoAnnullato ? "" : null),
+    );
+    setPaymentCancelled(pagamentoAnnullato && !dopoPagamento);
     router.replace("/prenotazioni/mie", { scroll: false });
   }, [router, searchParams]);
 
@@ -231,6 +240,11 @@ function MiePrenotazioniContent() {
       return;
     }
 
+    try {
+      sessionStorage.setItem("mp_pending_booking_payment", bookingId);
+    } catch {
+      /* ignore */
+    }
     window.location.href = result.url;
   }
 
@@ -314,7 +328,10 @@ function MiePrenotazioniContent() {
       <div className="mx-auto max-w-3xl px-6 py-8">
         {nexiReturnBookingId !== null ? (
           <div className="mb-6">
-            <BookingPaymentReturnNotice bookingId={nexiReturnBookingId} />
+            <BookingPaymentReturnNotice
+              bookingId={nexiReturnBookingId || undefined}
+              paymentCancelled={paymentCancelled}
+            />
           </div>
         ) : null}
 
