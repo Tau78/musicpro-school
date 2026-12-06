@@ -1,4 +1,9 @@
-import { bookingPaymentMethodLabel } from "@musicpro/database";
+import {
+  bookingPaymentMethodLabel,
+  formatBookingCancelRefundForAdmin,
+  parseBookingCancelRefundFromAudit,
+  type BookingCancelRefundSummary,
+} from "@musicpro/database";
 import { createClient } from "@supabase/supabase-js";
 
 import { authPublicOrigin } from "@/lib/auth/redirect-url";
@@ -535,10 +540,36 @@ function buildBookingEmailContent(
   return { subject, html, text, recipientEmail };
 }
 
+async function loadLatestCancelRefundSummary(
+  bookingId: string,
+): Promise<BookingCancelRefundSummary | null> {
+  const client = serviceClient();
+  const { data, error } = await client
+    .from("booking_audit_log")
+    .select("changes")
+    .eq("booking_id", bookingId)
+    .eq("action", "cancel")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) {
+    console.error("[booking-email] cancel audit:", error.message);
+    return null;
+  }
+
+  return parseBookingCancelRefundFromAudit(
+    (data?.changes as Record<string, unknown> | null) ?? null,
+  );
+}
+
 function buildAdminBookingNotifyContent(
   booking: BookingRow,
   template: BookingEmailTemplate,
-  options: { paymentUrl?: string | null },
+  options: {
+    paymentUrl?: string | null;
+    cancelRefund?: BookingCancelRefundSummary | null;
+  },
 ): { subject: string; html: string; text: string } {
   const memberName = booking.members
     ? `${booking.members.first_name} ${booking.members.last_name}`.trim()
@@ -578,6 +609,12 @@ function buildAdminBookingNotifyContent(
     ["Importo", price],
   ];
   if (paymentLine) adminRows.push(["Pagamento", paymentLine]);
+  if (template === "cancelled") {
+    adminRows.push([
+      "Metodo rimborso",
+      formatBookingCancelRefundForAdmin(options.cancelRefund),
+    ]);
+  }
   adminRows.push(["Rif.", bookingRef]);
 
   const text = [
@@ -685,6 +722,8 @@ export async function processBookingEmail(params: {
   force?: boolean;
   paymentUrl?: string | null;
   upgradeGratuito?: boolean;
+  /** Esito rimborso annullamento (opzionale; altrimenti da audit). */
+  cancelRefund?: BookingCancelRefundSummary | null;
 }): Promise<BookingEmailProcessResult> {
   const bookingId = params.bookingId.trim();
   const template = params.template ?? "confirm";
@@ -718,6 +757,10 @@ export async function processBookingEmail(params: {
 
   const cancelPolicyHours = await getCancelPolicyHours();
   const creditBalance = await getMemberCreditAvailable(booking.member_id);
+  let cancelRefund = params.cancelRefund ?? null;
+  if (template === "cancelled" && !cancelRefund) {
+    cancelRefund = await loadLatestCancelRefundSummary(bookingId);
+  }
   const upgradeGratuito =
     template === "modified" &&
     params.upgradeGratuito === true &&
@@ -774,6 +817,7 @@ export async function processBookingEmail(params: {
       if (adminEmails.length > 0) {
         const adminContent = buildAdminBookingNotifyContent(booking, template, {
           paymentUrl,
+          cancelRefund,
         });
         const adminAlready = await hasRecentSentEmail(
           bookingId,
@@ -912,6 +956,7 @@ export async function processBookingEmail(params: {
   if (adminEmails.length > 0) {
     const adminContent = buildAdminBookingNotifyContent(booking, template, {
       paymentUrl,
+      cancelRefund,
     });
     const adminDelivery = await sendEnrollmentEmail({
       to: adminEmails,

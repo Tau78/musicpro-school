@@ -315,6 +315,8 @@ export interface CreateBookingResult {
 
 export interface BookingStripeRefundPlan {
   needed?: boolean;
+  /** Euro pagati riaccreditati come crediti wallet (non rimborso carta). */
+  wallet_credits?: boolean;
   booking_id?: string;
   payment_intent_id?: string;
   amount_cents?: number;
