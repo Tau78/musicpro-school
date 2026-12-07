@@ -58,7 +58,7 @@ export function BoardsAdmin({
       setError(result.errorMessage ?? "Impossibile creare il tabellone.");
       return;
     }
-    router.push(`/admin/lezioni/tabelloni/${result.id}`);
+    router.push(`/admin/lezioni/scuola/${result.id}`);
   }
 
   async function remove(board: PublicBoard) {
@@ -162,7 +162,7 @@ export function BoardsAdmin({
                     Apri
                   </Link>
                   <Link
-                    href={`/admin/lezioni/tabelloni/${board.id}`}
+                    href={`/admin/lezioni/scuola/${board.id}`}
                     className="mr-3 text-[var(--brand)]"
                   >
                     Modifica

@@ -131,13 +131,13 @@ export function BoardEditor({
       setError(result.errorMessage ?? "Impossibile eliminare il tabellone.");
       return;
     }
-    router.push("/admin/lezioni/tabelloni");
+    router.push("/admin/lezioni/scuola");
   }
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Link href="/admin/lezioni/tabelloni" className="text-sm text-[var(--brand)]">
+        <Link href="/admin/lezioni/scuola" className="text-sm text-[var(--brand)]">
           Tabelloni
         </Link>
         <h1 className="text-lg font-semibold text-neutral-900">{board.name}</h1>

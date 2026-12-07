@@ -31,7 +31,7 @@ export const ADMIN_LEZIONI_NAV: readonly LessonsNavGroup[] = [
   },
   {
     label: "Scuola",
-    items: [{ href: "/admin/lezioni/tabelloni", label: "Tabelloni" }],
+    items: [{ href: "/admin/lezioni/scuola", label: "Tabelloni" }],
   },
   {
     label: "Impostazioni",
