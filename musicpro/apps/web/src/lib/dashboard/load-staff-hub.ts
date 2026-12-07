@@ -118,8 +118,8 @@ export async function loadStaffDashboardHub(
   const codaCount = lessonDeskCount + lessonIntentCount;
   const lessonsAlertHref =
     lessonDeskCount > 0
-      ? "/admin/lezioni/coda"
-      : "/admin/lezioni/richieste-iscrizione";
+      ? "/admin/lezioni/corsi#da-fare"
+      : "/admin/lezioni/corsi#richieste";
 
   const creditsInCirculation =
     circulation == null ? null : circulation.totalAvailable;

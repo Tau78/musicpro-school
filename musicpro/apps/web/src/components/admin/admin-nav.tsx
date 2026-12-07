@@ -82,7 +82,7 @@ const NAV_DEFS: NavDef[] = [
     key: "lezioni",
     label: "Lezioni",
     mobileLabel: "Lezioni",
-    href: "/admin/lezioni/rette",
+    href: "/admin/lezioni/oggi",
     mobileHref: "/admin/lezioni/oggi",
     mobileIcon: <NavIconLezioni />,
   },

@@ -12,7 +12,7 @@ import {
 
 const ITEMS = [
   { key: "casa", label: "Casa", href: "/dashboard" },
-  { key: "giorno", label: "Giorno", href: "/lezioni/oggi" },
+  { key: "giorno", label: "Oggi", href: "/lezioni/oggi" },
   { key: "corsi", label: "Corsi", href: "/lezioni/corsi" },
   { key: "soldi", label: "Soldi", href: "/lezioni/notule" },
   { key: "scuola", label: "Scuola", href: "/lezioni/impostazioni" },
@@ -120,7 +120,7 @@ function isItemActive(key: ItemKey, pathname: string): boolean {
   if (key === "giorno") {
     return (
       pathname.startsWith("/lezioni/oggi") ||
-      pathname.startsWith("/lezioni/calendario")
+      pathname.startsWith("/admin/lezioni/oggi")
     );
   }
   if (key === "corsi") {

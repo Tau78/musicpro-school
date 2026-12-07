@@ -160,7 +160,7 @@ export function StaffDashboardHub({
   canManageShop = false,
   pendingApprovalCount,
   codaCount,
-  lessonsAlertHref = "/admin/lezioni/coda",
+  lessonsAlertHref = "/admin/lezioni/corsi#da-fare",
   arrearsCount,
   upcomingBookings,
   bookingRooms = [],

@@ -135,7 +135,7 @@ export function EnrollmentLessonIntentsList({
                     <Link
                       href={
                         mode === "staff"
-                          ? `/admin/lezioni/calendario?docente=${encodeURIComponent(calendarTeacherId)}`
+                          ? `/admin/prenotazioni/calendario?docente=${encodeURIComponent(calendarTeacherId)}`
                           : `/lezioni/calendario?docente=${encodeURIComponent(calendarTeacherId)}`
                       }
                       className="inline-flex items-center justify-center rounded-lg border border-neutral-300 px-3 py-1.5 text-sm font-medium text-neutral-800 hover:bg-neutral-50"

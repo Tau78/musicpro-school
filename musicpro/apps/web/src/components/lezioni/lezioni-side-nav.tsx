@@ -11,22 +11,12 @@ export type { LessonsNavGroup };
 
 export const ADMIN_LEZIONI_NAV: readonly LessonsNavGroup[] = [
   {
-    label: "Giorno",
-    items: [
-      { href: "/admin/lezioni/oggi", label: "Oggi" },
-      { href: "/admin/lezioni/calendario", label: "Calendario" },
-    ],
+    label: "Oggi",
+    items: [{ href: "/admin/lezioni/oggi", label: "Oggi" }],
   },
   {
     label: "Corsi",
-    items: [
-      { href: "/admin/lezioni/corsi", label: "Corsi" },
-      { href: "/admin/lezioni/coda", label: "Da fare" },
-      {
-        href: "/admin/lezioni/richieste-iscrizione",
-        label: "Richieste iscrizione",
-      },
-    ],
+    items: [{ href: "/admin/lezioni/corsi", label: "Corsi" }],
   },
   {
     label: "Soldi",
@@ -36,23 +26,23 @@ export const ADMIN_LEZIONI_NAV: readonly LessonsNavGroup[] = [
     ],
   },
   {
+    label: "Orari",
+    items: [{ href: "/admin/lezioni/disponibilita", label: "Orari" }],
+  },
+  {
     label: "Scuola",
-    items: [
-      { href: "/admin/lezioni/disponibilita", label: "Orari" },
-      { href: "/admin/lezioni/tabelloni", label: "Tabelloni" },
-      { href: "/admin/lezioni/impostazioni", label: "Scuola" },
-    ],
+    items: [{ href: "/admin/lezioni/scuola", label: "Tabelloni" }],
+  },
+  {
+    label: "Impostazioni",
+    items: [{ href: "/admin/lezioni/impostazioni", label: "Impostazioni" }],
   },
 ] as const;
 
 export const TEACHER_LEZIONI_NAV: readonly LessonsNavGroup[] = [
   {
-    label: "Giorno",
-    items: [
-      { href: "/lezioni", label: "Home" },
-      { href: "/lezioni/oggi", label: "Oggi" },
-      { href: "/lezioni/calendario", label: "Calendario" },
-    ],
+    label: "Oggi",
+    items: [{ href: "/lezioni/oggi", label: "Oggi" }],
   },
   {
     label: "Corsi",
