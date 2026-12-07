@@ -634,44 +634,49 @@ export function LessonsCalendarPage({
     }
   }
 
+  const unifiedScopeAccordion =
+    unified && isStaff && scopeOptions.length > 1
+      ? {
+          trailing: scopeOptions.includes("tutto") ? (
+            <ModePill
+              active={scope === "tutto"}
+              onClick={() => pushQuery({ ambito: "tutto" })}
+            >
+              Tutto
+            </ModePill>
+          ) : null,
+          content: (
+            <>
+              <UnifiedScopeFilterGroup
+                scope={scope}
+                scopeOptions={scopeOptions}
+                onScope={(ambito) => pushQuery({ ambito })}
+              />
+              <UnifiedFilterSelects
+                scope={scope}
+                lockTeacherId={lockTeacherId}
+                teacherId={teacherId}
+                roomId={roomId}
+                teachers={teachers}
+                rooms={rooms}
+                onTeacher={(docente) => pushQuery({ docente })}
+                onRoom={(sala) => pushQuery({ sala })}
+              />
+              <CalendarEventLegend
+                scopeIncludesLessons={scopeIncludesLessons}
+                scopeIncludesBookings={scopeIncludesBookings}
+                colorByRoom={colorByRoom}
+              />
+            </>
+          ),
+        }
+      : undefined;
+
   return (
     <div className="space-y-1">
-      {isStaff ? (
+      {isStaff && !unified ? (
         <div className="rounded-lg border border-neutral-200 bg-white px-2 py-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2 sm:border-0 sm:bg-transparent sm:p-0">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:contents">
-            {unified && scopeOptions.length > 1 ? (
-              <div
-                className="inline-flex shrink-0 rounded-md bg-neutral-100 p-0.5"
-                role="group"
-                aria-label="Cosa mostrare"
-              >
-                {scopeOptions.includes("tutto") ? (
-                  <ModePill
-                    active={scope === "tutto"}
-                    onClick={() => pushQuery({ ambito: "tutto" })}
-                  >
-                    Tutto
-                  </ModePill>
-                ) : null}
-                {scopeOptions.includes("lezioni") ? (
-                  <ModePill
-                    active={scope === "lezioni"}
-                    onClick={() => pushQuery({ ambito: "lezioni" })}
-                  >
-                    Lezioni
-                  </ModePill>
-                ) : null}
-                {scopeOptions.includes("prenotazioni") ? (
-                  <ModePill
-                    active={scope === "prenotazioni"}
-                    onClick={() => pushQuery({ ambito: "prenotazioni" })}
-                  >
-                    Prenotazioni
-                  </ModePill>
-                ) : null}
-              </div>
-            ) : null}
-
             {!bookingsOnly && !unified ? (
               <div
                 className="inline-flex shrink-0 rounded-md bg-neutral-100 p-0.5"
@@ -693,47 +698,7 @@ export function LessonsCalendarPage({
               </div>
             ) : null}
 
-            {unified ? (
-              <>
-                {(scope === "tutto" || scope === "lezioni") &&
-                !lockTeacherId ? (
-                  <select
-                    aria-label="Docente"
-                    value={teacherId}
-                    onChange={(event) =>
-                      pushQuery({ docente: event.target.value || null })
-                    }
-                    className="h-7 min-w-0 flex-1 rounded-md border border-neutral-300 bg-white px-2 text-xs focus:border-[var(--brand)] focus:outline-none focus:ring-1 focus:ring-[var(--brand)] sm:min-w-[9rem] sm:flex-none"
-                  >
-                    <option value="">Tutti i docenti</option>
-                    {teachers.map((teacher) => (
-                      <option key={teacher.id} value={teacher.id}>
-                        {teacher.label}
-                      </option>
-                    ))}
-                  </select>
-                ) : null}
-                {scope === "tutto" ||
-                scope === "prenotazioni" ||
-                scope === "lezioni" ? (
-                  <select
-                    aria-label="Sala"
-                    value={roomId}
-                    onChange={(event) =>
-                      pushQuery({ sala: event.target.value || null })
-                    }
-                    className="h-7 min-w-0 flex-1 rounded-md border border-neutral-300 bg-white px-2 text-xs focus:border-[var(--brand)] focus:outline-none focus:ring-1 focus:ring-[var(--brand)] sm:min-w-[9rem] sm:flex-none"
-                  >
-                    <option value="">Tutte le sale</option>
-                    {rooms.map((room) => (
-                      <option key={room.id} value={room.id}>
-                        {room.name}
-                      </option>
-                    ))}
-                  </select>
-                ) : null}
-              </>
-            ) : bookingsOnly || mode === "sala" ? (
+            {bookingsOnly || mode === "sala" ? (
               <select
                 aria-label="Sala"
                 value={roomId}
@@ -768,40 +733,11 @@ export function LessonsCalendarPage({
             )}
           </div>
 
-          <span className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] text-neutral-500 sm:mt-0 sm:gap-x-3 sm:text-[11px]">
-            {scopeIncludesLessons ? (
-              colorByRoom ? (
-                <span className="inline-flex items-center gap-1">
-                  <span className="h-2.5 w-3 rounded-sm border border-dashed border-neutral-500 bg-emerald-100" />
-                  Lezione
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1">
-                  <span className="h-1.5 w-1.5 rounded-sm bg-amber-300" />
-                  Lezioni
-                </span>
-              )
-            ) : null}
-            {scopeIncludesBookings ? (
-              <>
-                <span className="inline-flex items-center gap-1">
-                  <span
-                    className={`h-2.5 w-3 rounded-sm border bg-emerald-100 ${
-                      colorByRoom ? "border-emerald-500" : "border-transparent"
-                    }`}
-                  />
-                  Prenotazione
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="h-1.5 w-1.5 rounded-sm bg-neutral-300" />
-                  Esterno
-                </span>
-              </>
-            ) : null}
-            {colorByRoom && scopeIncludesLessons ? (
-              <span className="text-neutral-400">Colore = sala</span>
-            ) : null}
-          </span>
+          <CalendarEventLegend
+            scopeIncludesLessons={scopeIncludesLessons}
+            scopeIncludesBookings={scopeIncludesBookings}
+            colorByRoom={colorByRoom}
+          />
         </div>
       ) : null}
 
@@ -847,6 +783,7 @@ export function LessonsCalendarPage({
           onViewChange={(next) => pushQuery({ view: next })}
           onAnchorDateChange={(date) => pushQuery({ date })}
           lastMinuteMarkers={bookingsOnly ? lastMinuteMarkers : undefined}
+          filterAccordion={unifiedScopeAccordion}
         />
       </div>
 
@@ -1058,6 +995,144 @@ export function LessonsCalendarPage({
         </Dialog>
       ) : null}
     </div>
+  );
+}
+
+function UnifiedScopeFilterGroup({
+  scope,
+  scopeOptions,
+  onScope,
+}: {
+  scope: CalendarScope;
+  scopeOptions: readonly CalendarScope[];
+  onScope: (scope: CalendarScope) => void;
+}) {
+  const inner = scopeOptions.filter((entry) => entry !== "tutto");
+  if (inner.length < 1) return null;
+  return (
+    <div
+      className="inline-flex shrink-0 rounded-md bg-neutral-100 p-0.5"
+      role="group"
+      aria-label="Ambito calendario"
+    >
+      {inner.includes("lezioni") ? (
+        <ModePill
+          active={scope === "lezioni"}
+          onClick={() => onScope("lezioni")}
+        >
+          Lezioni
+        </ModePill>
+      ) : null}
+      {inner.includes("prenotazioni") ? (
+        <ModePill
+          active={scope === "prenotazioni"}
+          onClick={() => onScope("prenotazioni")}
+        >
+          Prove
+        </ModePill>
+      ) : null}
+    </div>
+  );
+}
+
+function UnifiedFilterSelects({
+  scope,
+  lockTeacherId,
+  teacherId,
+  roomId,
+  teachers,
+  rooms,
+  onTeacher,
+  onRoom,
+}: {
+  scope: CalendarScope;
+  lockTeacherId?: string | null;
+  teacherId: string;
+  roomId: string;
+  teachers: { id: string; label: string }[];
+  rooms: CalendarRoomOption[];
+  onTeacher: (id: string | null) => void;
+  onRoom: (id: string | null) => void;
+}) {
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+      {(scope === "tutto" || scope === "lezioni") && !lockTeacherId ? (
+        <select
+          aria-label="Docente"
+          value={teacherId}
+          onChange={(event) => onTeacher(event.target.value || null)}
+          className="h-7 min-w-0 max-w-full flex-1 rounded-md border border-neutral-300 bg-white px-2 text-xs focus:border-[var(--brand)] focus:outline-none focus:ring-1 focus:ring-[var(--brand)] sm:min-w-[9rem] sm:flex-none"
+        >
+          <option value="">Tutti i docenti</option>
+          {teachers.map((teacher) => (
+            <option key={teacher.id} value={teacher.id}>
+              {teacher.label}
+            </option>
+          ))}
+        </select>
+      ) : null}
+      <select
+        aria-label="Sala"
+        value={roomId}
+        onChange={(event) => onRoom(event.target.value || null)}
+        className="h-7 min-w-0 max-w-full flex-1 rounded-md border border-neutral-300 bg-white px-2 text-xs focus:border-[var(--brand)] focus:outline-none focus:ring-1 focus:ring-[var(--brand)] sm:min-w-[9rem] sm:flex-none"
+      >
+        <option value="">Tutte le sale</option>
+        {rooms.map((room) => (
+          <option key={room.id} value={room.id}>
+            {room.name}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+function CalendarEventLegend({
+  scopeIncludesLessons,
+  scopeIncludesBookings,
+  colorByRoom,
+}: {
+  scopeIncludesLessons: boolean;
+  scopeIncludesBookings: boolean;
+  colorByRoom: boolean;
+}) {
+  if (!scopeIncludesLessons && !scopeIncludesBookings) return null;
+  return (
+    <span className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] text-neutral-500 sm:text-[11px]">
+      {scopeIncludesLessons ? (
+        colorByRoom ? (
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2.5 w-3 rounded-sm border-2 border-dashed border-amber-600 bg-emerald-100/80" />
+            Lezione (tratteggio)
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1">
+            <span className="h-1.5 w-1.5 rounded-sm bg-amber-300" />
+            Lezioni
+          </span>
+        )
+      ) : null}
+      {scopeIncludesBookings ? (
+        <>
+          <span className="inline-flex items-center gap-1">
+            <span
+              className={`h-2.5 w-3 rounded-sm border-2 bg-emerald-100/90 shadow-[inset_3px_0_0_0_var(--brand)] ${
+                colorByRoom ? "border-[var(--brand)]/50" : "border-emerald-500"
+              }`}
+            />
+            Prova (pieno)
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="h-1.5 w-1.5 rounded-sm bg-neutral-300" />
+            Esterno
+          </span>
+        </>
+      ) : null}
+      {colorByRoom && scopeIncludesLessons ? (
+        <span className="text-neutral-400">Sfondo = sala</span>
+      ) : null}
+    </span>
   );
 }
 

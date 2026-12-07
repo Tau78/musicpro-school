@@ -70,27 +70,30 @@ export function lessonCardClass(
       : "bg-neutral-100 border-neutral-400";
   }
   if (isCalendarBooking(lesson)) {
+    const proveAccent =
+      "border-2 border-solid shadow-[inset_3px_0_0_0_var(--brand)]";
     if (lesson.bookingStatus === "pending_approval") {
       return hasRoomPalette
-        ? "border border-dashed"
-        : "bg-emerald-50 border-dashed border-emerald-400";
+        ? `${proveAccent} border-dashed border-[var(--brand)]/70`
+        : "bg-emerald-50 border-2 border-dashed border-emerald-500";
     }
     return hasRoomPalette
-      ? "border"
-      : "bg-emerald-100 border-emerald-300";
+      ? `${proveAccent} border-[var(--brand)]/45`
+      : "bg-emerald-100 border-2 border-solid border-emerald-500 shadow-[inset_3px_0_0_0_var(--brand)]";
   }
 
   if (ctx.colorByRoom && lesson.roomId && hasRoomPalette) {
     const pending =
       lesson.courseStatus === "in_attesa" || lesson.placement === "da_piazzare";
+    const lessonDash = "border-2 border-dashed";
     if (lesson.isTrial) {
       return pending
-        ? "border border-dashed border-rose-400 border-amber-500"
-        : "border border-dashed border-rose-400";
+        ? `${lessonDash} border-rose-400 border-amber-500`
+        : `${lessonDash} border-rose-400`;
     }
     return pending
-      ? "border border-dashed border-amber-500"
-      : "border border-dashed";
+      ? `${lessonDash} border-amber-500`
+      : `${lessonDash} border-neutral-500/70`;
   }
 
   const dashed =
