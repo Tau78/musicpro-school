@@ -26,6 +26,7 @@ import {
   isSchoolMarketDeskOnly,
   canManageTemplates,
 } from "@/lib/admin/roles";
+import { canManageDocumentiPermissions } from "@/lib/admin/documenti-permissions";
 import {
   buildDocumentiNavFlags,
   firstDocumentiHref,
@@ -82,13 +83,15 @@ export default async function AdminLayout({
   const showDocumentiSettings =
     canManageSettings(uiRoles) || canManageTemplates(uiRoles);
   const showUtenti = canManageStaffUsers(uiRoles);
+  const showDocumentiAccess = canManageDocumentiPermissions(uiRoles);
   const showImpostazioni =
     showQuote ||
     showSale ||
     showShop ||
     showPrenotazioniSettings ||
     showDocumentiSettings ||
-    showUtenti;
+    showUtenti ||
+    showDocumentiAccess;
   const settingsHref =
     ui.view === "docente"
       ? "/dashboard/impostazioni"
@@ -99,6 +102,7 @@ export default async function AdminLayout({
           showPrenotazioniSettings,
           showDocumenti: showDocumentiSettings,
           showUtenti,
+          showDocumentiAccess,
         });
 
   const documentiFlags = await getDocumentiSegreteriaFlags();
@@ -179,6 +183,7 @@ export default async function AdminLayout({
             showPrenotazioniSettings={showPrenotazioniSettings}
             showDocumenti={showDocumentiSettings}
             showUtenti={showUtenti}
+            showDocumentiAccess={showDocumentiAccess}
           >
             <DocumentiSubNav>{children}</DocumentiSubNav>
           </SettingsSubNav>

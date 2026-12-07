@@ -32,7 +32,6 @@ function buildDocumentiGroups(flags: {
   showRicevute: boolean;
   showVerbali: boolean;
   showCespiti: boolean;
-  showPermessi: boolean;
 }): DocumentiNavGroup[] {
   const groups: DocumentiNavGroup[] = [];
 
@@ -83,17 +82,6 @@ function buildDocumentiGroups(flags: {
   if (registriItems.length > 0) {
     groups.push({ label: "Registri", items: registriItems });
   }
-  if (flags.showPermessi) {
-    groups.push({
-      label: "Accesso",
-      items: [
-        {
-          href: DOCUMENTI_SUBSECTION_HREFS.permessi,
-          label: "Permessi",
-        },
-      ],
-    });
-  }
   return groups;
 }
 
@@ -135,32 +123,12 @@ function IconFile({ className = "h-3.5 w-3.5" }: { className?: string }) {
   );
 }
 
-function IconLock({ className = "h-3.5 w-3.5" }: { className?: string }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden
-    >
-      <rect x="5" y="11" width="14" height="10" rx="2" />
-      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-    </svg>
-  );
-}
-
 const ITEM_ICONS: Record<string, ReactNode> = {
   Rimborsi: <IconFile />,
   "Libro Associati": <IconBook />,
   Ricevute: <IconFile />,
   Verbali: <IconFile />,
   "Libro Cespiti": <IconBook />,
-  Permessi: <IconLock />,
 };
 
 export function DocumentiWorkspaceNav({
@@ -169,14 +137,12 @@ export function DocumentiWorkspaceNav({
   showRicevute,
   showVerbali,
   showCespiti,
-  showPermessi,
 }: {
   showRimborsi: boolean;
   showAssociati: boolean;
   showRicevute: boolean;
   showVerbali: boolean;
   showCespiti: boolean;
-  showPermessi: boolean;
 }) {
   const pathname = usePathname();
   const groups = useMemo(
@@ -187,16 +153,8 @@ export function DocumentiWorkspaceNav({
         showRicevute,
         showVerbali,
         showCespiti,
-        showPermessi,
       }),
-    [
-      showRimborsi,
-      showAssociati,
-      showRicevute,
-      showVerbali,
-      showCespiti,
-      showPermessi,
-    ],
+    [showRimborsi, showAssociati, showRicevute, showVerbali, showCespiti],
   );
   const activeHref = useMemo(
     () => resolveActiveHref(pathname, groups),

@@ -8,7 +8,6 @@ import { getAdminMember } from "@/lib/admin/current-member";
 import {
   canAccessDocumentiRicevute,
   canAccessDocumentiSubsection,
-  canManageDocumentiPermissions,
   getDocumentiSegreteriaFlags,
 } from "@/lib/admin/documenti-permissions";
 import { canManageReimbursements } from "@/lib/admin/roles";
@@ -39,7 +38,6 @@ export default async function DocumentiLayout({
     "libro_cespiti",
     flags,
   );
-  const showPermessi = canManageDocumentiPermissions(member.roles);
   const showRicevute = canAccessDocumentiRicevute(member.roles);
   const showRimborsi = canManageReimbursements(member.roles);
 
@@ -49,8 +47,7 @@ export default async function DocumentiLayout({
     showAssociati ||
     showRicevute ||
     showVerbali ||
-    showCespiti ||
-    showPermessi;
+    showCespiti;
 
   if (!isAdmin && !hasSubsection) {
     redirect("/dashboard?error=unauthorized");
@@ -65,7 +62,6 @@ export default async function DocumentiLayout({
           showRicevute={showRicevute}
           showVerbali={showVerbali}
           showCespiti={showCespiti}
-          showPermessi={showPermessi}
         />
       </Suspense>
       <div className="min-w-0">{children}</div>

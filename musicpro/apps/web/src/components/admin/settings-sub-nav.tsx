@@ -7,7 +7,10 @@ import {
   AdminWorkspaceNav,
   type AdminWorkspaceNavGroup,
 } from "@/components/admin/admin-workspace-nav";
-import { isSettingsPath } from "@/lib/admin/settings-nav";
+import {
+  DOCUMENTI_ACCESS_SETTINGS_HREF,
+  isSettingsPath,
+} from "@/lib/admin/settings-nav";
 
 interface SettingsSubNavProps {
   showQuote: boolean;
@@ -17,6 +20,7 @@ interface SettingsSubNavProps {
   showPrenotazioniSettings: boolean;
   showDocumenti: boolean;
   showUtenti: boolean;
+  showDocumentiAccess: boolean;
   children: ReactNode;
 }
 
@@ -28,6 +32,7 @@ export function SettingsSubNav({
   showPrenotazioniSettings,
   showDocumenti,
   showUtenti,
+  showDocumentiAccess,
   children,
 }: SettingsSubNavProps) {
   const pathname = usePathname();
@@ -41,6 +46,9 @@ export function SettingsSubNav({
   const onShop = pathname.startsWith("/admin/shop");
   const onMarket = pathname.startsWith("/admin/market");
   const onUtenti = pathname.startsWith("/admin/impostazioni/utenti");
+  const onDocumentiAccess =
+    pathname === DOCUMENTI_ACCESS_SETTINGS_HREF ||
+    pathname.startsWith(`${DOCUMENTI_ACCESS_SETTINGS_HREF}/`);
   const onDocumenti =
     pathname.startsWith("/admin/impostazioni/documenti") ||
     pathname.startsWith("/admin/template");
@@ -48,7 +56,8 @@ export function SettingsSubNav({
     (pathname === "/admin/impostazioni" ||
       pathname.startsWith("/admin/penali")) &&
     !onDocumenti &&
-    !onUtenti;
+    !onUtenti &&
+    !onDocumentiAccess;
 
   const groups: AdminWorkspaceNavGroup[] = [];
 
@@ -82,6 +91,9 @@ export function SettingsSubNav({
     showUtenti
       ? { href: "/admin/impostazioni/utenti", label: "Utenti" }
       : null,
+    showDocumentiAccess
+      ? { href: DOCUMENTI_ACCESS_SETTINGS_HREF, label: "Accesso" }
+      : null,
   ].filter((item): item is { href: string; label: string } => item != null);
 
   if (segreteriaItems.length > 0) {
@@ -92,7 +104,9 @@ export function SettingsSubNav({
     return children;
   }
 
-  const activeHref = onUtenti
+  const activeHref = onDocumentiAccess
+    ? DOCUMENTI_ACCESS_SETTINGS_HREF
+    : onUtenti
     ? "/admin/impostazioni/utenti"
     : onDocumenti
       ? "/admin/impostazioni/documenti"

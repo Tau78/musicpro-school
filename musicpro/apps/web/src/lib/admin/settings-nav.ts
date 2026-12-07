@@ -8,6 +8,10 @@ export const SETTINGS_PATH_PREFIXES = [
   "/admin/penali",
 ] as const;
 
+/** Permessi registri documenti (ex tab Accesso in Documenti). */
+export const DOCUMENTI_ACCESS_SETTINGS_HREF =
+  "/admin/impostazioni/permessi-documenti";
+
 export function isSettingsPath(pathname: string): boolean {
   return SETTINGS_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 }
@@ -19,6 +23,7 @@ export function firstSettingsHref(flags: {
   showPrenotazioniSettings: boolean;
   showDocumenti: boolean;
   showUtenti?: boolean;
+  showDocumentiAccess?: boolean;
 }): string {
   if (flags.showQuote) return "/admin/quote";
   if (flags.showShop) return "/admin/shop";
@@ -26,6 +31,7 @@ export function firstSettingsHref(flags: {
   if (flags.showPrenotazioniSettings) return "/admin/impostazioni";
   if (flags.showDocumenti) return "/admin/impostazioni/documenti";
   if (flags.showUtenti) return "/admin/impostazioni/utenti";
+  if (flags.showDocumentiAccess) return DOCUMENTI_ACCESS_SETTINGS_HREF;
   return "/admin/impostazioni";
 }
 
