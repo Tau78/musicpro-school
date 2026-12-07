@@ -6,6 +6,7 @@ import { useState } from "react";
 import {
   placeLesson,
   romeLocalInputToUtcIso,
+  utcIsoToRomeLocalInput,
   type LessonScheduleActor,
 } from "@musicpro/database";
 
@@ -24,6 +25,8 @@ interface PlaceLessonFormProps {
   /** YYYY-MM-DD — blocca datetime-local prima di questo giorno. */
   minDate?: string;
   label?: string;
+  defaultStartsAtIso?: string | null;
+  onPlaced?: () => void;
 }
 
 export function PlaceLessonForm({
@@ -35,11 +38,15 @@ export function PlaceLessonForm({
   slotStepMinutes = 15,
   minDate,
   label = "Data e ora",
+  defaultStartsAtIso,
+  onPlaced,
 }: PlaceLessonFormProps) {
   const router = useRouter();
   const supabase = createClient();
 
-  const [startsLocal, setStartsLocal] = useState("");
+  const [startsLocal, setStartsLocal] = useState(() =>
+    defaultStartsAtIso ? utcIsoToRomeLocalInput(defaultStartsAtIso) : "",
+  );
   const [roomId, setRoomId] = useState(defaultRoomId ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -87,6 +94,7 @@ export function PlaceLessonForm({
 
     if (result.warnings?.length) setWarnings(result.warnings);
     setStartsLocal("");
+    onPlaced?.();
     router.refresh();
   }
 

@@ -1817,6 +1817,36 @@ export async function repairAllCourseLessonCalendarTimes(
   }
 }
 
+async function resolvePlannedSlotStartsAtForLesson(
+  client: CoursesClient,
+  course: Course,
+  lesson: Pick<Lesson, "sequenceNumber" | "startsAt">,
+): Promise<string | null> {
+  if (lesson.startsAt) {
+    return lesson.startsAt;
+  }
+
+  const term = await loadCourseTerm(client, course.termId);
+  if (!term) {
+    return null;
+  }
+
+  const closures = await listSchoolClosures(client);
+  const plan = buildCourseLessonSchedulePlan(
+    {
+      startsOn: course.startsOn,
+      weeklyDow: course.weeklyDow,
+      weeklyStartMinute: course.weeklyStartMinute,
+      durationMinutes: course.durationMinutes,
+    },
+    term,
+    closures,
+    { planFrom: maxDate(course.startsOn, term.startsOn) },
+  );
+
+  return plan.entries[lesson.sequenceNumber - 1]?.startsAt ?? null;
+}
+
 export async function placeLesson(
   client: CoursesClient,
   lessonId: string,
@@ -1914,6 +1944,58 @@ export async function placeLesson(
     return fail(error.message || "Impossibile piazzare la lezione.");
   }
   return ok(lessonId);
+}
+
+/** Riprova il booking sullo slot pianificato (utile se la sala era occupata alla creazione). */
+export async function retryPlaceLessonAtPlannedSlot(
+  client: CoursesClient,
+  lessonId: string,
+  actor: LessonScheduleActor,
+): Promise<CourseMutationResult> {
+  const { data: lessonRow, error: lessonError } = await client
+    .from("lessons")
+    .select(LESSON_COLUMNS)
+    .eq("id", lessonId)
+    .maybeSingle();
+  if (lessonError) {
+    return fail(lessonError.message || "Impossibile caricare la lezione.");
+  }
+  if (!lessonRow) {
+    return fail("Lezione non trovata.");
+  }
+
+  const lesson = mapLesson(lessonRow);
+  if (lesson.cancelledAt) {
+    return fail("La lezione è stata annullata.");
+  }
+  if (lesson.placement !== "da_piazzare") {
+    return fail("Il ritento automatico vale solo per le lezioni «da piazzare».");
+  }
+
+  const course = await loadCourse(client, lesson.courseId);
+  if (!course) {
+    return fail("Corso non trovato.");
+  }
+
+  const startsAt = await resolvePlannedSlotStartsAtForLesson(
+    client,
+    course,
+    lesson,
+  );
+  if (!startsAt) {
+    return fail(
+      "Impossibile determinare l'orario pianificato per questa lezione.",
+    );
+  }
+
+  const roomId =
+    course.courseKind === "online" ? null : lesson.roomId ?? course.roomId;
+
+  return placeLesson(client, lessonId, {
+    startsAt,
+    roomId,
+    actor,
+  });
 }
 
 export async function transferCourseTitular(

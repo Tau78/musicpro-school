@@ -11,7 +11,7 @@ import {
 } from "@musicpro/database";
 
 import { CollapsibleSection } from "@/components/admin/collapsible-section";
-import { PlaceLessonForm } from "@/components/lezioni/place-lesson-form";
+import { UnplacedLessonActions } from "@/components/lezioni/unplaced-lesson-actions";
 import { createClient } from "@/lib/supabase/server";
 
 function formatDateTimeIt(iso: string): string {
@@ -102,30 +102,29 @@ export async function UnplacedLessonsBlock({
                   {courseName}
                 </Link>
                 <span className="text-neutral-500">#{lesson.sequenceNumber}</span>
-                {isRecovery ? (
-                  <span className="rounded-full bg-sky-50 px-1.5 py-0.5 text-[10px] font-medium text-sky-800 sm:px-2 sm:text-xs">
-                    Da recuperare
-                  </span>
-                ) : (
-                  <span className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 sm:px-2 sm:text-xs">
-                    Da piazzare
-                  </span>
-                )}
                 {lesson.originalStartsAt ? (
                   <span className="w-full text-[11px] text-neutral-500 sm:w-auto sm:text-xs">
                     Originale: {formatDateTimeIt(lesson.originalStartsAt)}
                   </span>
                 ) : null}
               </div>
-              <PlaceLessonForm
+              <UnplacedLessonActions
                 lessonId={lesson.id}
+                placement={lesson.placement}
+                startsAt={lesson.startsAt}
                 rooms={rooms}
                 requiresRoom={!online}
                 defaultRoomId={lesson.roomId ?? detail?.roomId ?? null}
                 actor={actor}
                 slotStepMinutes={slotStepMinutes}
                 minDate={isRecovery ? today : undefined}
-                label={isRecovery ? "Nuova data e ora" : undefined}
+                placeLabel={isRecovery ? "Nuova data e ora" : undefined}
+                canPlace={
+                  actor.canReschedule &&
+                  actor.memberId === detail?.titularMemberId &&
+                  detail?.status === "attivo"
+                }
+                inline={false}
               />
             </li>
           );

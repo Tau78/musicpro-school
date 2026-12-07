@@ -639,6 +639,7 @@ export {
   listPendingCourses,
   listUnplacedLessons,
   placeLesson,
+  retryPlaceLessonAtPlannedSlot,
   rejectCourse,
   repairAllCourseLessonCalendarTimes,
   repairCourseLessonCalendarTimes,

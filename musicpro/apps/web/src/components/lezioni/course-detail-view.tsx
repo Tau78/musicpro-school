@@ -25,7 +25,7 @@ import { CourseDeleteButton } from "@/components/lezioni/course-delete-button";
 import { CourseEditSection } from "@/components/lezioni/course-edit-section";
 import { CourseLifecycleActions } from "@/components/lezioni/course-lifecycle-actions";
 import { LessonAttendancePanel } from "@/components/lezioni/lesson-attendance-panel";
-import { PlaceLessonForm } from "@/components/lezioni/place-lesson-form";
+import { UnplacedLessonActions } from "@/components/lezioni/unplaced-lesson-actions";
 import { TransferTitularForm } from "@/components/lezioni/transfer-titular-form";
 import { TrialActions } from "@/components/lezioni/trial-actions";
 import { CourseProgrammingPanel } from "@/components/lezioni/course-programming-panel";
@@ -393,15 +393,35 @@ export function CourseDetailView({
                     {when}
                   </span>
                   <span className="text-neutral-500">{sala}</span>
-                  {lesson.placement === "da_piazzare" ? (
-                    <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
-                      Da piazzare
-                    </span>
-                  ) : null}
-                  {isRecovery ? (
-                    <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-800">
-                      Da recuperare
-                    </span>
+                  {unplaced ? (
+                    actorMemberId ? (
+                    <UnplacedLessonActions
+                      lessonId={lesson.id}
+                      placement={lesson.placement}
+                      startsAt={lesson.startsAt}
+                      rooms={rooms}
+                      requiresRoom={course.courseKind !== "online"}
+                      defaultRoomId={lesson.roomId ?? course.roomId}
+                      slotStepMinutes={slotStepMinutes}
+                      actor={{
+                        memberId: actorMemberId,
+                        isStaff: false,
+                        canReschedule,
+                      }}
+                      minDate={isRecovery ? today : undefined}
+                      placeLabel={isRecovery ? "Nuova data e ora" : undefined}
+                      canPlace={canPlace}
+                      inline
+                    />
+                    ) : lesson.placement === "da_piazzare" ? (
+                      <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                        Da piazzare
+                      </span>
+                    ) : isRecovery ? (
+                      <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-800">
+                        Da recuperare
+                      </span>
+                    ) : null
                   ) : null}
                   {lesson.cancelledAt ? (
                     <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-neutral-600">
@@ -454,22 +474,6 @@ export function CourseDetailView({
                         isStaff={isStaff}
                       />
                     </div>
-                  ) : null}
-                  {canPlace && unplaced && actorMemberId ? (
-                    <PlaceLessonForm
-                      lessonId={lesson.id}
-                      rooms={rooms}
-                      requiresRoom={course.courseKind !== "online"}
-                      defaultRoomId={lesson.roomId ?? course.roomId}
-                      slotStepMinutes={slotStepMinutes}
-                      actor={{
-                        memberId: actorMemberId,
-                        isStaff: false,
-                        canReschedule,
-                      }}
-                      minDate={isRecovery ? today : undefined}
-                      label={isRecovery ? "Nuova data e ora" : undefined}
-                    />
                   ) : null}
                 </li>
               );
