@@ -11,11 +11,8 @@ export type { LessonsNavGroup };
 
 export const ADMIN_LEZIONI_NAV: readonly LessonsNavGroup[] = [
   {
-    label: "Giorno",
-    items: [
-      { href: "/admin/lezioni/oggi", label: "Oggi" },
-      { href: "/admin/lezioni/calendario", label: "Calendario" },
-    ],
+    label: "Oggi",
+    items: [{ href: "/admin/lezioni/oggi", label: "Oggi" }],
   },
   {
     label: "Corsi",
@@ -47,12 +44,8 @@ export const ADMIN_LEZIONI_NAV: readonly LessonsNavGroup[] = [
 
 export const TEACHER_LEZIONI_NAV: readonly LessonsNavGroup[] = [
   {
-    label: "Giorno",
-    items: [
-      { href: "/lezioni", label: "Home" },
-      { href: "/lezioni/oggi", label: "Oggi" },
-      { href: "/lezioni/calendario", label: "Calendario" },
-    ],
+    label: "Oggi",
+    items: [{ href: "/lezioni/oggi", label: "Oggi" }],
   },
   {
     label: "Corsi",
