@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export type InvitedAssociateSummary = {
   id: string;
@@ -14,9 +14,12 @@ const inputClass =
 
 export function AssociateEnrollmentInviteForm({
   onInvited,
+  onNotice,
   accessToken,
 }: {
   onInvited: (member: InvitedAssociateSummary) => void;
+  /** Messaggio in evidenza nel form «Nuovo corso». */
+  onNotice?: (kind: "ok" | "err", text: string) => void;
   /** App mobile: Bearer verso API web. */
   accessToken?: string | null;
 }) {
@@ -26,6 +29,13 @@ export function AssociateEnrollmentInviteForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const feedbackRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if ((feedback || error) && feedbackRef.current) {
+      feedbackRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [feedback, error]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -60,7 +70,9 @@ export function AssociateEnrollmentInviteForm({
       };
 
       if (!res.ok || !data.success || !data.memberId) {
-        setError(data.message || "Invio non riuscito.");
+        const msg = data.message || "Invio non riuscito.";
+        setError(msg);
+        onNotice?.("err", msg);
         return;
       }
 
@@ -72,17 +84,20 @@ export function AssociateEnrollmentInviteForm({
       });
 
       const sent = data.emailSent
-        ? "Email inviata."
-        : `Email non inviata${data.emailError ? ` (${data.emailError})` : ""}.`;
+        ? "Email con link inviata."
+        : `Email non inviata${data.emailError ? ` (${data.emailError})` : ""} — condividi il link dalla segreteria se serve.`;
       const warn = data.warning ? ` ${data.warning}` : "";
-      setFeedback(
-        `${sent} Puoi selezionare l'allievo in bozza; il corso si conferma dopo modulo e quota.${warn}`,
-      );
+      const invitedName = `${data.firstName || nome.trim()} ${data.lastName || cognome.trim()}`.trim();
+      const msg = `${sent} ${invitedName} è in rubrica come bozza ed è già selezionat${invitedName.split(" ").length > 1 ? "i" : "o"} come allievo: completa il corso qui sotto e premi «Crea corso». Modulo e quota via link (24h).${warn}`;
+      setFeedback(msg);
+      onNotice?.("ok", msg);
       setNome("");
       setCognome("");
       setEmail("");
     } catch {
-      setError("Errore di rete. Riprova.");
+      const msg = "Errore di rete. Riprova.";
+      setError(msg);
+      onNotice?.("err", msg);
     } finally {
       setBusy(false);
     }
@@ -143,16 +158,24 @@ export function AssociateEnrollmentInviteForm({
           {busy ? "Invio…" : "Invia"}
         </button>
       </form>
-      {error ? (
-        <p className="mt-2 text-sm text-red-700" role="alert">
-          {error}
-        </p>
-      ) : null}
-      {feedback ? (
-        <p className="mt-2 text-sm text-emerald-800" role="status">
-          {feedback}
-        </p>
-      ) : null}
+      <div ref={feedbackRef}>
+        {error ? (
+          <p
+            className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
+            role="alert"
+          >
+            {error}
+          </p>
+        ) : null}
+        {feedback ? (
+          <p
+            className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
+            role="status"
+          >
+            {feedback}
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 }

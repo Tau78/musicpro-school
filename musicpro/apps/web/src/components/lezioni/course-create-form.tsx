@@ -127,7 +127,9 @@ function defaultStartsOn(term: CourseCreateFormTerm): string {
 
 function memberLabel(member: MemberSummary): string {
   const name = `${member.lastName} ${member.firstName}`.trim();
-  return member.memberNumber != null ? `${name} (#${member.memberNumber})` : name;
+  const base =
+    member.memberNumber != null ? `${name} (#${member.memberNumber})` : name;
+  return member.isEnrollmentDraft ? `${base} · bozza` : base;
 }
 
 function buildStartMinutes(
@@ -203,6 +205,10 @@ export function CourseCreateForm({
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [draftReady, setDraftReady] = useState(false);
   const [invitedMembers, setInvitedMembers] = useState<MemberSummary[]>([]);
+  const [inviteNotice, setInviteNotice] = useState<{
+    kind: "ok" | "err";
+    text: string;
+  } | null>(null);
 
   useEffect(() => {
     const draft = readDraft();
@@ -412,8 +418,8 @@ export function CourseCreateForm({
         maxStudents: kind === "gruppo" ? maxStudents : 1,
         priceEur: parsedPrice,
         openingPrepaidLessons,
-        // Admin/segreteria: forza iscrizione anche con anagrafica incompleta (warning).
-        allowDraftEnrollment: isStaff,
+        // Bozza da link invito: warning su modulo/quota, non blocco (staff o docente abilitato).
+        allowDraftEnrollment: isStaff || canCreateCourses,
       },
       { memberId: actorMemberId, isStaff, canCreateCourses },
     );
@@ -422,6 +428,13 @@ export function CourseCreateForm({
 
     if (!result.success) {
       setError(result.errorMessage ?? "Impossibile creare il corso.");
+      return;
+    }
+
+    if (result.warnings?.length && result.id) {
+      clearDraft();
+      router.push(detailHref(result.id));
+      router.refresh();
       return;
     }
 
@@ -473,6 +486,18 @@ export function CourseCreateForm({
       {error ? (
         <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
+        </p>
+      ) : null}
+      {inviteNotice ? (
+        <p
+          role="status"
+          className={`rounded-lg border px-4 py-3 text-sm ${
+            inviteNotice.kind === "ok"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+              : "border-red-200 bg-red-50 text-red-700"
+          }`}
+        >
+          {inviteNotice.text}
         </p>
       ) : null}
       {warnings.length > 0 ? (
@@ -563,7 +588,10 @@ export function CourseCreateForm({
                   )}
                 </ul>
               ) : null}
-              <AssociateEnrollmentInviteForm onInvited={handleAssociateInvited} />
+              <AssociateEnrollmentInviteForm
+                onInvited={handleAssociateInvited}
+                onNotice={(kind, text) => setInviteNotice({ kind, text })}
+              />
             </div>
           ) : null}
         </div>

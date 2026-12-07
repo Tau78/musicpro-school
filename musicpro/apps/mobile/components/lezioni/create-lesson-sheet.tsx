@@ -7,6 +7,7 @@ import {
 } from "react";
 import {
   ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -154,7 +155,9 @@ function buildStartMinutes(
 
 function memberLabel(member: MemberSummary): string {
   const name = `${member.lastName} ${member.firstName}`.trim();
-  return member.memberNumber != null ? `${name} (#${member.memberNumber})` : name;
+  const base =
+    member.memberNumber != null ? `${name} (#${member.memberNumber})` : name;
+  return member.isEnrollmentDraft ? `${base} · bozza` : base;
 }
 
 function ageFromBirthDate(isoDate: string): number | null {
@@ -519,7 +522,7 @@ export function CreateLessonSheet({
         maxStudents: courseKind === "gruppo" ? maxStudents : 1,
         priceEur: parsedPrice,
         openingPrepaidLessons,
-        allowDraftEnrollment: data.isStaff,
+        allowDraftEnrollment: data.isStaff || data.canCreateCourses,
       },
       {
         memberId: actorMemberId,
@@ -541,24 +544,23 @@ export function CreateLessonSheet({
       warnings: result.warnings,
     };
 
+    const successLabel =
+      result.warnings?.length
+        ? data.isStaff
+          ? "Corso creato (attivo), con avvisi."
+          : "Corso creato (in attesa), con avvisi."
+        : data.isStaff
+          ? "Corso creato e attivo."
+          : "Corso creato: in attesa.";
+
     if (result.warnings?.length) {
       setWarnings(result.warnings);
-      setSuccess(
-        data.isStaff
-          ? "Corso creato (attivo), con avvisi."
-          : "Corso creato (in attesa di conferma), con avvisi.",
-      );
-      onCreated?.(created);
-      return;
     }
-
-    setSuccess(
-      data.isStaff ? "Corso creato e attivo." : "Corso creato: in attesa.",
-    );
+    setSuccess(successLabel);
     onCreated?.(created);
     setTimeout(() => {
       onClose();
-    }, 700);
+    }, result.warnings?.length ? 1200 : 700);
   }
 
   async function handleSubmitTrial() {
@@ -1278,12 +1280,16 @@ function CourseFields({
     setInviteOk(null);
     if (!inviteNome.trim() || !inviteCognome.trim() || !inviteEmail.trim()) {
       setInviteBusy(false);
-      setInviteError("Nome, cognome e email sono obbligatori.");
+      const msg = "Nome, cognome e email sono obbligatori.";
+      setInviteError(msg);
+      Alert.alert("Dati mancanti", msg);
       return;
     }
     if (!accessToken) {
       setInviteBusy(false);
-      setInviteError("Sessione scaduta: esci e rientra.");
+      const msg = "Sessione scaduta: esci e rientra.";
+      setInviteError(msg);
+      Alert.alert("Sessione", msg);
       return;
     }
     try {
@@ -1312,7 +1318,9 @@ function CourseFields({
         warning?: string | null;
       };
       if (!res.ok || !payload.success || !payload.memberId) {
-        setInviteError(payload.message ?? "Invio non riuscito.");
+        const msg = payload.message ?? "Invio non riuscito.";
+        setInviteError(msg);
+        Alert.alert("Invito non riuscito", msg);
         return;
       }
       onAssociateInvited({
@@ -1321,16 +1329,19 @@ function CourseFields({
         lastName: payload.lastName || inviteCognome.trim(),
         email: inviteEmail.trim(),
       });
-      setInviteOk(
-        payload.emailSent
-          ? "Link inviato. Allievo selezionato in bozza."
-          : "Bozza creata; invia il link dalla segreteria se serve.",
-      );
+      const name = `${payload.firstName || inviteNome.trim()} ${payload.lastName || inviteCognome.trim()}`.trim();
+      const msg = payload.emailSent
+        ? `${name} in bozza, link inviato. Selezionato come allievo: completa il corso e salva.`
+        : `${name} in bozza (email non inviata). Selezionato come allievo: completa il corso e salva.`;
+      setInviteOk(msg);
+      Alert.alert("Bozza creata", msg);
       setInviteNome("");
       setInviteCognome("");
       setInviteEmail("");
     } catch {
-      setInviteError("Errore di rete.");
+      const msg = "Errore di rete.";
+      setInviteError(msg);
+      Alert.alert("Errore", msg);
     } finally {
       setInviteBusy(false);
     }
@@ -1571,9 +1582,15 @@ function CourseFields({
           )}
         </Pressable>
         {inviteError ? (
-          <Text style={styles.errorText}>{inviteError}</Text>
+          <View style={styles.alertError}>
+            <Text style={styles.alertErrorText}>{inviteError}</Text>
+          </View>
         ) : null}
-        {inviteOk ? <Text style={styles.successText}>{inviteOk}</Text> : null}
+        {inviteOk ? (
+          <View style={styles.alertSuccess}>
+            <Text style={styles.alertSuccessText}>{inviteOk}</Text>
+          </View>
+        ) : null}
       </View>
     </View>
   );

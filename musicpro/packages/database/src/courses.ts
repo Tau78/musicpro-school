@@ -210,6 +210,16 @@ function isStudentEnrollmentIncomplete(student: StudentRow): boolean {
   return !String(student.tax_code || "").trim();
 }
 
+/** Staff o docente con permesso creazione: iscrizione/quote in sospeso → warning, non blocco. */
+function canRelaxEnrollmentChecks(
+  input: { allowDraftEnrollment?: boolean },
+  actor: { isStaff: boolean; canCreateCourses: boolean },
+): boolean {
+  return Boolean(
+    input.allowDraftEnrollment && (actor.isStaff || actor.canCreateCourses),
+  );
+}
+
 type LessonBookingRpc = {
   success?: boolean;
   booking_id?: string;
@@ -802,8 +812,7 @@ export async function createCourse(
     }
     if (isStudentEnrollmentIncomplete(student)) {
       const label = memberLabel(student.last_name, student.first_name);
-      // Staff può forzare (allowDraftEnrollment) con warning; docente/altri bloccati.
-      if (input.allowDraftEnrollment && actor.isStaff) {
+      if (canRelaxEnrollmentChecks(input, actor)) {
         warnings.push(
           `Iscrizione incompleta per ${label}: completa il modulo (CF e firma) prima del corso regolare.`,
         );
@@ -823,10 +832,11 @@ export async function createCourse(
       return { student, ok: Boolean(data), error };
     }),
   );
+  const relaxEnrollment = canRelaxEnrollmentChecks(input, actor);
   for (const row of quotaResults) {
     if (row.error || !row.ok) {
       const label = memberLabel(row.student.last_name, row.student.first_name);
-      if (!actor.isStaff) {
+      if (!relaxEnrollment) {
         return fail(
           `Quota associativa mancante per ${label}. Chiedi alla segreteria.`,
         );
