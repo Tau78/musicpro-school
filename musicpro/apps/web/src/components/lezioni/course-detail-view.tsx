@@ -6,7 +6,6 @@ import { useState } from "react";
 import {
   formatBookingDateTime,
   formatEuro,
-  todayInRome,
   type CourseDetail,
   type CourseKind,
   type Lesson,
@@ -25,7 +24,6 @@ import { CourseDeleteButton } from "@/components/lezioni/course-delete-button";
 import { CourseEditSection } from "@/components/lezioni/course-edit-section";
 import { CourseLifecycleActions } from "@/components/lezioni/course-lifecycle-actions";
 import { LessonAttendancePanel } from "@/components/lezioni/lesson-attendance-panel";
-import { UnplacedLessonActions } from "@/components/lezioni/unplaced-lesson-actions";
 import { TransferTitularForm } from "@/components/lezioni/transfer-titular-form";
 import { TrialActions } from "@/components/lezioni/trial-actions";
 import { CourseProgrammingPanel } from "@/components/lezioni/course-programming-panel";
@@ -64,6 +62,7 @@ export function CourseDetailView({
   sundayVisible = false,
   gridOpenMinute = 600,
   gridCloseMinute = 1380,
+  placeLessonHrefBase,
 }: {
   course: CourseDetail;
   lessons: Lesson[];
@@ -91,6 +90,8 @@ export function CourseDetailView({
   sundayVisible?: boolean;
   gridOpenMinute?: number;
   gridCloseMinute?: number;
+  /** Se omesso: staff → /admin/lezioni/piazza, docente → /lezioni/piazza */
+  placeLessonHrefBase?: string;
 }) {
   const canMutate = !readOnly && Boolean(actorMemberId);
   const canEditStaff =
@@ -109,12 +110,13 @@ export function CourseDetailView({
   const editGridOpen = gridOpenMinute ?? 600;
   const editGridClose = gridCloseMinute ?? 1380;
   const editSunday = sundayVisible ?? false;
-  const canPlace =
+  const resolvedPlaceLessonHrefBase =
+    placeLessonHrefBase ?? (isStaff ? "/admin/lezioni/piazza" : "/lezioni/piazza");
+  const canPlaceLesson =
     canMutate &&
-    canReschedule &&
-    actorMemberId === course.titularMemberId &&
-    course.status === "attivo";
-  const today = todayInRome();
+    course.status === "attivo" &&
+    (isStaff ||
+      (canReschedule && actorMemberId === course.titularMemberId));
   const [expandedLessonId, setExpandedLessonId] = useState<string | null>(null);
   const [detailTab, setDetailTab] = useState<CourseDetailTab>("panoramica");
   const showProgrammingTab = !course.isTrial;
@@ -384,6 +386,22 @@ export function CourseDetailView({
                 lesson.placement === "scheduled" &&
                 Boolean(lesson.startsAt);
               const expanded = expandedLessonId === lesson.id;
+              const placeHref =
+                unplaced && canPlaceLesson
+                  ? `${resolvedPlaceLessonHrefBase.replace(/\/$/, "")}/${lesson.id}`
+                  : null;
+              const unplacedBadge = unplaced ? (
+                <span
+                  className={[
+                    "rounded-full px-2 py-0.5 text-[11px] font-medium",
+                    isRecovery
+                      ? "bg-sky-50 text-sky-800"
+                      : "bg-amber-50 text-amber-800",
+                  ].join(" ")}
+                >
+                  {isRecovery ? "Da recuperare" : "Da piazzare"}
+                </span>
+              ) : null;
               const rowInner = (
                 <>
                   <span className="w-8 shrink-0 text-neutral-400">
@@ -393,35 +411,11 @@ export function CourseDetailView({
                     {when}
                   </span>
                   <span className="text-neutral-500">{sala}</span>
-                  {unplaced ? (
-                    actorMemberId ? (
-                    <UnplacedLessonActions
-                      lessonId={lesson.id}
-                      placement={lesson.placement}
-                      startsAt={lesson.startsAt}
-                      rooms={rooms}
-                      requiresRoom={course.courseKind !== "online"}
-                      defaultRoomId={lesson.roomId ?? course.roomId}
-                      slotStepMinutes={slotStepMinutes}
-                      actor={{
-                        memberId: actorMemberId,
-                        isStaff: false,
-                        canReschedule,
-                      }}
-                      minDate={isRecovery ? today : undefined}
-                      placeLabel={isRecovery ? "Nuova data e ora" : undefined}
-                      canPlace={canPlace}
-                      inline
-                    />
-                    ) : lesson.placement === "da_piazzare" ? (
-                      <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
-                        Da piazzare
-                      </span>
-                    ) : isRecovery ? (
-                      <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-800">
-                        Da recuperare
-                      </span>
-                    ) : null
+                  {unplacedBadge}
+                  {placeHref ? (
+                    <span className="text-[11px] font-semibold text-[var(--brand)]">
+                      Piazza →
+                    </span>
                   ) : null}
                   {lesson.cancelledAt ? (
                     <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-neutral-600">
@@ -461,6 +455,13 @@ export function CourseDetailView({
                     >
                       {rowInner}
                     </button>
+                  ) : placeHref ? (
+                    <Link
+                      href={placeHref}
+                      className="-mx-1.5 flex w-[calc(100%+0.75rem)] flex-wrap items-center gap-2 rounded-lg px-1.5 py-1 transition-colors hover:bg-[var(--brand)]/5"
+                    >
+                      {rowInner}
+                    </Link>
                   ) : (
                     <div className="flex flex-wrap items-center gap-2">
                       {rowInner}
