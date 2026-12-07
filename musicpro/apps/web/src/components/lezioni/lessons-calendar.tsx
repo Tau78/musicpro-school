@@ -284,23 +284,6 @@ export function LessonsCalendar({
     [configuredCloseMinute, visibleLessons],
   );
 
-  const hoursLabel = formatOreLabel(
-    visibleLessons.reduce((sum, lesson) => {
-      return sum + Math.max(0, lesson.endMinute - lesson.startMinute);
-    }, 0),
-  );
-
-  const dateLabel = isTimeGrid
-    ? view === "day"
-      ? formatDayLong(anchorDate)
-      : weekRangeLabel(gridDates[0]!, gridDates[gridDates.length - 1]!)
-    : monthTitle(anchorDate);
-  const dateLabelShort = isTimeGrid
-    ? view === "day"
-      ? formatDayShort(anchorDate)
-      : weekRangeLabelShort(gridDates[0]!, gridDates[gridDates.length - 1]!)
-    : dateLabel;
-
   const [pending, setPending] = useState<PendingMove | null>(null);
   const [hover, setHover] = useState<HoverSlot | null>(null);
   const [moving, setMoving] = useState(false);
@@ -546,11 +529,6 @@ export function LessonsCalendar({
     <div className="space-y-1">
       <LessonsCalendarToolbar
         view={view}
-        dateLabel={dateLabel}
-        dateLabelShort={dateLabelShort}
-        hoursLabel={hoursLabel}
-        onPrev={goPrev}
-        onNext={goNext}
         onToday={goToday}
         onViewChange={onViewChange}
         filterAccordion={filterAccordion}
@@ -1876,14 +1854,6 @@ function teacherLabel(lesson: CalendarLesson): string | null {
   return name || null;
 }
 
-function formatOreLabel(minutes: number): string {
-  const hours = Math.max(0, minutes) / 60;
-  const text = new Intl.NumberFormat("it-IT", {
-    maximumFractionDigits: 2,
-  }).format(hours);
-  return `${text} ore`;
-}
-
 function minuteToPx(
   minute: number,
   openMinute: number,
@@ -1950,45 +1920,6 @@ function monthCellDates(anchorDate: string): string[] {
   return Array.from({ length: 42 }, (_, i) => addDays(first, i));
 }
 
-function weekRangeLabel(start: string, end: string): string {
-  const startDay = Number(start.slice(8, 10));
-  const endDay = Number(end.slice(8, 10));
-  const startMonth = MONTHS_SHORT[Number(start.slice(5, 7)) - 1];
-  const endMonth = MONTHS_SHORT[Number(end.slice(5, 7)) - 1];
-  const startYear = start.slice(0, 4);
-  const endYear = end.slice(0, 4);
-  if (start.slice(0, 7) === end.slice(0, 7)) {
-    return `${startDay} ${endMonth} ${endYear} – ${endDay} ${endMonth} ${endYear}`;
-  }
-  if (startYear === endYear) {
-    return `${startDay} ${startMonth} ${startYear} – ${endDay} ${endMonth} ${endYear}`;
-  }
-  return `${startDay} ${startMonth} ${startYear} – ${endDay} ${endMonth} ${endYear}`;
-}
-
-/** Range compatto per toolbar mobile (es. «21–26 set 2026»). */
-function weekRangeLabelShort(start: string, end: string): string {
-  const startDay = Number(start.slice(8, 10));
-  const endDay = Number(end.slice(8, 10));
-  const startMonth = MONTHS_SHORT[Number(start.slice(5, 7)) - 1]!.toLowerCase();
-  const endMonth = MONTHS_SHORT[Number(end.slice(5, 7)) - 1]!.toLowerCase();
-  const year = end.slice(0, 4);
-  if (start.slice(0, 7) === end.slice(0, 7)) {
-    return `${startDay}–${endDay} ${endMonth} ${year}`;
-  }
-  if (start.slice(0, 4) === end.slice(0, 4)) {
-    return `${startDay} ${startMonth} – ${endDay} ${endMonth} ${year}`;
-  }
-  const startYear = start.slice(0, 4);
-  const endYear = end.slice(0, 4);
-  return `${startDay} ${startMonth} ${startYear} – ${endDay} ${endMonth} ${endYear}`;
-}
-
-function monthTitle(date: string): string {
-  const month = MONTHS_IT[Number(date.slice(5, 7)) - 1];
-  return `${month} ${date.slice(0, 4)}`;
-}
-
 function formatDayLong(date: string): string {
   const noon = `${date}T12:00:00`;
   return new Intl.DateTimeFormat("it-IT", {
@@ -1997,13 +1928,6 @@ function formatDayLong(date: string): string {
     day: "numeric",
     month: "long",
   }).format(new Date(romeLocalNoonUtc(date) ?? noon));
-}
-
-function formatDayShort(date: string): string {
-  const day = Number(date.slice(8, 10));
-  const month = MONTHS_SHORT[Number(date.slice(5, 7)) - 1];
-  const dow = DOW_SHORT[isoDow(date) - 1];
-  return `${dow} ${day} ${month}`;
 }
 
 function romeLocalNoonUtc(date: string): string | null {
