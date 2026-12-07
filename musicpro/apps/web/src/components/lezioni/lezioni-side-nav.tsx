@@ -26,9 +26,12 @@ export const ADMIN_LEZIONI_NAV: readonly LessonsNavGroup[] = [
     ],
   },
   {
+    label: "Orari",
+    items: [{ href: "/admin/lezioni/disponibilita", label: "Orari" }],
+  },
+  {
     label: "Scuola",
     items: [
-      { href: "/admin/lezioni/disponibilita", label: "Orari" },
       { href: "/admin/lezioni/tabelloni", label: "Tabelloni" },
       { href: "/admin/lezioni/impostazioni", label: "Scuola" },
     ],
