@@ -2,7 +2,6 @@ import {
   countPendingApprovalBookings,
   getCreditsCirculationSummary,
   getMemberCreditBalance,
-  listAdminBookings,
   listIntentsForStaff,
   listLessonsInRange,
   listLessonsOnDate,
