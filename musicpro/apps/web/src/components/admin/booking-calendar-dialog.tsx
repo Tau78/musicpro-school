@@ -101,8 +101,11 @@ export function BookingCalendarDialog({
   const [booking, setBooking] = useState<AdminBookingDetail | null>(null);
   const [bookingKind, setBookingKind] =
     useState<AdminBookingCreateKind>("standard");
-  const [memberQuery, setMemberQuery] = useState("");
+  const [memberSearch, setMemberSearch] = useState("");
   const [memberResults, setMemberResults] = useState<MemberSummary[]>([]);
+  const [selectedMember, setSelectedMember] = useState<MemberSummary | null>(
+    null,
+  );
   const [memberId, setMemberId] = useState("");
   const [roomId, setRoomId] = useState(
     draft?.roomId ?? rooms[0]?.id ?? "",
@@ -173,8 +176,8 @@ export function BookingCalendarDialog({
   }, [bookingId, mode, supabase]);
 
   useEffect(() => {
-    if (mode !== "create") return;
-    const term = memberQuery.trim();
+    if (mode !== "create" || selectedMember) return;
+    const term = memberSearch.trim();
     if (term.length < 2) {
       setMemberResults([]);
       return;
@@ -185,7 +188,15 @@ export function BookingCalendarDialog({
         .catch(() => setMemberResults([]));
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [memberQuery, mode, supabase]);
+  }, [memberSearch, mode, selectedMember, supabase]);
+
+  useEffect(() => {
+    if (mode !== "create") return;
+    setSelectedMember(null);
+    setMemberId("");
+    setMemberSearch("");
+    setMemberResults([]);
+  }, [bookingKind, mode]);
 
   useEffect(() => {
     if (mode !== "create" || !memberId) {
@@ -609,45 +620,72 @@ export function BookingCalendarDialog({
                     ? "Docente host (Musica di Insieme)"
                     : "Associato"}
                 </label>
-                <input
-                  type="search"
-                  value={memberQuery}
-                  onChange={(e) => setMemberQuery(e.target.value)}
-                  placeholder={
-                    isMusicaInsiemeCreate
-                      ? "Cerca docente per nome…"
-                      : "Cerca per nome…"
-                  }
-                  className="mt-1 w-full min-w-0 max-w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-                />
-                {memberResults.length > 0 ? (
-                  <ul className="mt-2 max-h-36 overflow-y-auto rounded-lg border border-neutral-200">
-                    {memberResults.map((member) => {
-                      const label =
-                        `${member.lastName} ${member.firstName}`.trim();
-                      const selected = member.id === memberId;
-                      return (
-                        <li key={member.id}>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setMemberId(member.id);
-                              setMemberQuery(label);
-                              setMemberResults([]);
-                            }}
-                            className={`block w-full px-3 py-2 text-left text-sm ${
-                              selected
-                                ? "bg-[var(--brand)]/10 font-medium text-[var(--brand)]"
-                                : "hover:bg-neutral-50"
-                            }`}
-                          >
-                            {label}
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : null}
+                {selectedMember ? (
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-neutral-100 px-3 py-1.5 text-sm text-neutral-900">
+                      {`${selectedMember.lastName} ${selectedMember.firstName}`.trim()}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedMember(null);
+                        setMemberId("");
+                        setMemberSearch("");
+                        setMemberResults([]);
+                      }}
+                      className="text-sm font-medium text-[var(--brand)] hover:underline"
+                    >
+                      Cambia
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <input
+                      type="text"
+                      value={memberSearch}
+                      onChange={(e) => {
+                        setMemberSearch(e.target.value);
+                        setMemberId("");
+                      }}
+                      placeholder={
+                        isMusicaInsiemeCreate
+                          ? "Cerca docente per nome…"
+                          : "Cerca per nome…"
+                      }
+                      autoComplete="off"
+                      className="mt-1 w-full min-w-0 max-w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
+                    />
+                    {memberSearch.trim().length >= 2 &&
+                    memberResults.length > 0 ? (
+                      <ul className="mt-2 max-h-36 overflow-y-auto rounded-lg border border-neutral-200">
+                        {memberResults.map((member) => {
+                          const label =
+                            `${member.lastName} ${member.firstName}`.trim();
+                          return (
+                            <li key={member.id}>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedMember(member);
+                                  setMemberId(member.id);
+                                  setMemberSearch("");
+                                  setMemberResults([]);
+                                }}
+                                className="block w-full px-3 py-2 text-left text-sm hover:bg-neutral-50"
+                              >
+                                {label}
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : memberSearch.trim().length >= 2 ? (
+                      <p className="mt-1 text-xs text-neutral-500">
+                        Nessun risultato.
+                      </p>
+                    ) : null}
+                  </>
+                )}
                 {isMusicaInsiemeCreate ? (
                   <p className="mt-2 rounded-lg border border-[var(--brand)]/15 bg-[var(--brand)]/5 px-3 py-2 text-xs text-neutral-700">
                     Il docente titolare non paga la sala. Ogni partecipante
