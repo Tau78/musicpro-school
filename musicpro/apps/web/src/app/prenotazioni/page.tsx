@@ -51,6 +51,7 @@ import { SiteHeader } from "@/components/layout/site-header";
 import { BandSelectStep } from "@/components/prenotazioni/band-select-step";
 import { BookingWhenStep } from "@/components/prenotazioni/booking-when-step";
 import { RoomPickerGrid } from "@/components/prenotazioni/room-picker-grid";
+import { LastMinuteQuickPicks } from "@/components/prenotazioni/last-minute-quick-picks";
 import { SmartRoomPicker } from "@/components/prenotazioni/smart-room-picker";
 import { BookingPaymentReturnNotice } from "@/components/prenotazioni/booking-payment-return";
 import { PrenotazioniWelcomeHero } from "@/components/prenotazioni/welcome-hero";
@@ -73,6 +74,10 @@ import { requestLastMinuteSyncAfterConfirm } from "@/lib/booking/request-lm-sync
 import { requestBookingConfirmationEmail } from "@/lib/booking/send-confirmation-email";
 import { requestParticipantInviteEmails } from "@/lib/booking/send-participant-invite-emails";
 import { requestBookingCalendarSync } from "@/lib/calendar/sync-booking";
+import {
+  quickPickToTimeSlot,
+  type LastMinuteQuickPick,
+} from "@/lib/booking/load-last-minute-quick-picks";
 import {
   filterSlotsByFlex,
   roomAvailabilityHint,
@@ -148,6 +153,10 @@ function PrenotazioniPageInner() {
   const [smartSlotsByRoom, setSmartSlotsByRoom] = useState<
     Record<string, TimeSlot[]>
   >({});
+  const [lastMinuteOffers, setLastMinuteOffers] = useState<
+    LastMinuteQuickPick[]
+  >([]);
+  const [lastMinuteLoading, setLastMinuteLoading] = useState(false);
 
   const selectedRoom = useMemo(
     () => rooms.find((r) => r.id === selectedRoomId) ?? null,
@@ -684,6 +693,63 @@ function PrenotazioniPageInner() {
     setMessage(null);
   }
 
+  const loadLastMinuteOffers = useCallback(async () => {
+    if (!memberId) {
+      setLastMinuteOffers([]);
+      return;
+    }
+
+    setLastMinuteLoading(true);
+    try {
+      const response = await fetch("/api/prenotazioni/last-minute-offers", {
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        setLastMinuteOffers([]);
+        return;
+      }
+      const body = (await response.json()) as {
+        offers?: LastMinuteQuickPick[];
+      };
+      setLastMinuteOffers(body.offers ?? []);
+    } catch {
+      setLastMinuteOffers([]);
+    } finally {
+      setLastMinuteLoading(false);
+    }
+  }, [memberId]);
+
+  useEffect(() => {
+    if (!memberId || quotaBlocksBooking || bookingLocked) {
+      setLastMinuteOffers([]);
+      return;
+    }
+    void loadLastMinuteOffers();
+  }, [
+    bookingLocked,
+    loadLastMinuteOffers,
+    memberId,
+    quotaBlocksBooking,
+  ]);
+
+  function applyLastMinuteQuickPick(pick: LastMinuteQuickPick) {
+    const slot = quickPickToTimeSlot(pick);
+    if (wizardMode !== "room_first") {
+      setWizardMode("room_first");
+      setSmartSlotsByRoom({});
+    }
+    setSelectedRoomId(pick.roomId);
+    setSelectedDate(pick.date);
+    setDurationMinutes(pick.durationMinutes);
+    setSlots([slot]);
+    setSelectedSlot(slot);
+    setProviDaSolo(false);
+    setError(null);
+    setMessage(null);
+    const confirmIndex = (musicaInsiemeNeedsBandStep ? 1 : 0) + 3;
+    setStepIndex(confirmIndex);
+  }
+
   function handleSmartRoomSelect(roomId: string) {
     const matching = smartSlotsByRoom[roomId] ?? [];
     if (matching.length === 0) return;
@@ -817,6 +883,7 @@ function PrenotazioniPageInner() {
       if (result.status === "confirmed") {
         requestLastMinuteSyncAfterConfirm(result.bookingId);
       }
+      void loadLastMinuteOffers();
     }
 
     if (paidWithCredits) {
@@ -1228,6 +1295,13 @@ function PrenotazioniPageInner() {
               Prima la sala
             </button>
           </span>
+        ) : null}
+        {!isMusicaInsiemeSession ? (
+          <LastMinuteQuickPicks
+            offers={lastMinuteOffers}
+            loading={lastMinuteLoading}
+            onSelect={applyLastMinuteQuickPick}
+          />
         ) : null}
         <ol
           className="-mx-1 flex flex-nowrap gap-1 overflow-x-auto px-1 pb-0.5 text-xs sm:text-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
