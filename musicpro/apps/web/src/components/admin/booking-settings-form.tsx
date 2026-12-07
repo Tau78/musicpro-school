@@ -200,10 +200,16 @@ export function BookingSettingsForm({
       </div>
 
       <ToggleRow
-        label="Band obbligatoria"
+        label="Band obbligatoria (solo backend)"
         checked={form.bandRequired}
         onChange={(checked) => updateField("bandRequired", checked)}
       />
+      <p className="text-xs text-neutral-500">
+        Il wizard associato su <code>/prenotazioni</code> non espone il flusso
+        band (piano prodotto). Se attivo, la RPC richiede ancora{" "}
+        <code>band_id</code> — lasciare spento finché il flusso non è in
+        produzione.
+      </p>
 
       <div className="space-y-3">
         <ToggleRow
