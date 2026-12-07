@@ -9,6 +9,8 @@ interface MemberPasswordResetProps {
   /** Dentro un altro <form> (es. modifica rapida): niente form annidato. */
   embedded?: boolean;
   compact?: boolean;
+  /** Dentro CollapsibleSection in anagrafica completa: senza riquadro duplicato. */
+  nestedInAccordion?: boolean;
 }
 
 function generatePassword(): string {
@@ -30,6 +32,7 @@ export function MemberPasswordReset({
   memberFirstName,
   embedded = false,
   compact = false,
+  nestedInAccordion = false,
 }: MemberPasswordResetProps) {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -224,23 +227,27 @@ export function MemberPasswordReset({
     </div>
   );
 
+  const shellClass = nestedInAccordion
+    ? "space-y-3"
+    : compact
+      ? "min-w-0 max-w-full space-y-2 rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 py-2 sm:px-3"
+      : "space-y-3 rounded-xl border border-neutral-200 bg-white p-4 sm:p-6";
+
+  const Shell = nestedInAccordion ? "div" : "fieldset";
+
   return (
-    <fieldset
-      className={
-        compact
-          ? "min-w-0 max-w-full space-y-2 rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 py-2 sm:px-3"
-          : "space-y-3 rounded-xl border border-neutral-200 bg-white p-4 sm:p-6"
-      }
-    >
-      <legend
-        className={
-          compact
-            ? "px-1 text-xs font-medium text-neutral-800"
-            : "px-1 text-sm font-semibold text-[var(--brand)]"
-        }
-      >
-        Accesso / password
-      </legend>
+    <Shell className={shellClass}>
+      {nestedInAccordion ? null : (
+        <legend
+          className={
+            compact
+              ? "px-1 text-xs font-medium text-neutral-800"
+              : "px-1 text-sm font-semibold text-[var(--brand)]"
+          }
+        >
+          Accesso / password
+        </legend>
+      )}
       {compact ? (
         <p className="text-[11px] leading-snug text-neutral-600">
           Login su school.musicproeventi.it
@@ -331,6 +338,6 @@ export function MemberPasswordReset({
           {memberFirstName ? ` · saluto a ${memberFirstName}` : ""}.
         </p>
       )}
-    </fieldset>
+    </Shell>
   );
 }

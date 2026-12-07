@@ -12,6 +12,7 @@ import {
   listMemberCreditTransactions,
 } from "@musicpro/database";
 
+import { CollapsibleSection } from "@/components/admin/collapsible-section";
 import {
   CREDIT_TRANSACTION_TYPE_LABELS,
   formatCreditAmount,
@@ -112,16 +113,11 @@ export function MemberCreditsPanel({
   }
 
   return (
-    <section className="mt-8 space-y-4 border-t border-neutral-200 pt-6 pb-8 sm:mt-10 sm:space-y-6 sm:pt-8">
-      <div>
-        <h3 className="text-lg font-semibold text-[var(--brand)]">
-          Crediti sala
-        </h3>
-        <p className="mt-1 text-sm text-neutral-600">
-          Saldo e movimenti del wallet crediti per le prenotazioni.
-        </p>
-      </div>
-
+    <section className="mt-3 pb-6 sm:pb-8">
+      <CollapsibleSection
+        title="Crediti sala"
+        description="Saldo, rettifiche e movimenti prenotazioni"
+      >
       {error ? (
         <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
@@ -261,6 +257,7 @@ export function MemberCreditsPanel({
           </div>
         )}
       </div>
+      </CollapsibleSection>
     </section>
   );
 }

@@ -15,6 +15,7 @@ import {
   type MemberRoleValue,
 } from "@musicpro/shared";
 
+import { CollapsibleSection } from "@/components/admin/collapsible-section";
 import { createClient } from "@/lib/supabase/client";
 
 const ASSIGNABLE_ROLES: MemberRoleValue[] = [
@@ -285,24 +286,23 @@ export function MemberRolesPanel({
   }
 
   return (
-    <div className="mb-8">
-      {error ? (
-        <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </p>
-      ) : null}
-      {success ? (
-        <p className="mb-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
-          {success}
-        </p>
-      ) : null}
-
-      <fieldset className="space-y-4 rounded-xl border border-neutral-200 bg-white p-6">
-        <legend className="px-1 text-sm font-semibold text-[var(--brand)]">
-          Ruoli
-        </legend>
+    <div className="mb-3">
+      <CollapsibleSection
+        title="Ruoli"
+        description="Amministratore, segreteria, docente, collaboratore"
+      >
+        {error ? (
+          <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            {error}
+          </p>
+        ) : null}
+        {success ? (
+          <p className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
+            {success}
+          </p>
+        ) : null}
         <div className="grid gap-3 sm:grid-cols-3">{flags}</div>
-      </fieldset>
+      </CollapsibleSection>
     </div>
   );
 }

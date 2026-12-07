@@ -21,6 +21,7 @@ import {
 } from "@musicpro/database";
 import { MemberRole } from "@musicpro/shared";
 
+import { CollapsibleSection } from "@/components/admin/collapsible-section";
 import { MemberCreditsPanel } from "@/components/admin/member-credits-panel";
 import { MemberForm } from "@/components/admin/member-form";
 import { MemberQuotaInline } from "@/components/admin/member-quota-inline";
@@ -161,10 +162,11 @@ export default async function AssociatoDetailPage({ params }: PageProps) {
       ) : null}
 
       {hasDocenteRole ? (
-        <section className="mt-10">
-          <h3 className="mb-6 text-lg font-semibold text-[var(--brand)]">
-            Disponibilità
-          </h3>
+        <CollapsibleSection
+          className="mt-6 sm:mt-8"
+          title="Disponibilità"
+          description="Fasce orarie settimanali e assenze"
+        >
           <TeacherAvailabilityPanel
             memberId={member.id}
             initialSlots={availabilitySlots}
@@ -173,7 +175,7 @@ export default async function AssociatoDetailPage({ params }: PageProps) {
             gridOpenMinute={lessonSettings?.gridOpenMinute ?? 600}
             gridCloseMinute={lessonSettings?.gridCloseMinute ?? 1380}
           />
-        </section>
+        </CollapsibleSection>
       ) : null}
 
       <MemberCreditsPanel

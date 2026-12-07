@@ -252,7 +252,7 @@ export function MemberDetailDialog({
         ) : null}
 
         {data && view === "full" ? (
-          <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-5 sm:py-5">
+          <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-4 sm:px-5 sm:py-5">
             <>
               {data.member.isEnrollmentDraft ? (
                 <p className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">

@@ -6,18 +6,22 @@ export function CollapsibleSection({
   title,
   description,
   defaultOpen = false,
+  className = "",
   children,
 }: {
   title: string;
   description?: string;
   defaultOpen?: boolean;
+  className?: string;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const panelId = useId();
 
   return (
-    <section className="overflow-hidden rounded-xl border border-neutral-200 bg-white">
+    <section
+      className={`overflow-hidden rounded-xl border border-neutral-200 bg-white ${className}`}
+    >
       <button
         type="button"
         aria-expanded={open}

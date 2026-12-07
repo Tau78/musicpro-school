@@ -20,6 +20,7 @@ import {
   type MemberRoleValue,
 } from "@musicpro/shared";
 
+import { CollapsibleSection } from "@/components/admin/collapsible-section";
 import { MemberPasswordReset } from "@/components/admin/member-password-reset";
 import { ensureMemberAuthClient } from "@/lib/admin/ensure-member-auth-client";
 import { MemberQuotaInline } from "@/components/admin/member-quota-inline";
@@ -278,7 +279,7 @@ export function MemberForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-8">
+    <form onSubmit={handleSubmit} className="space-y-3">
       {error ? (
         <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
@@ -290,10 +291,11 @@ export function MemberForm({
         </p>
       ) : null}
 
-      <fieldset className="space-y-4 rounded-xl border border-neutral-200 bg-white p-6">
-        <legend className="px-1 text-sm font-semibold text-[var(--brand)]">
-          Dati anagrafici
-        </legend>
+      <CollapsibleSection
+        title="Dati anagrafici"
+        description="Nome, iscrizione, nascita e codice fiscale"
+        defaultOpen={false}
+      >
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Numero associato">
             <input
@@ -371,12 +373,9 @@ export function MemberForm({
             />
           </Field>
         </div>
-      </fieldset>
+      </CollapsibleSection>
 
-      <fieldset className="space-y-4 rounded-xl border border-neutral-200 bg-white p-6">
-        <legend className="px-1 text-sm font-semibold text-[var(--brand)]">
-          Indirizzo
-        </legend>
+      <CollapsibleSection title="Indirizzo" description="Residenza">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Indirizzo" className="sm:col-span-2">
             <input
@@ -415,12 +414,9 @@ export function MemberForm({
             />
           </Field>
         </div>
-      </fieldset>
+      </CollapsibleSection>
 
-      <fieldset className="space-y-4 rounded-xl border border-neutral-200 bg-white p-6">
-        <legend className="px-1 text-sm font-semibold text-[var(--brand)]">
-          Contatti
-        </legend>
+      <CollapsibleSection title="Contatti" description="Telefono, email e Telegram">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Telefono">
             <input
@@ -448,12 +444,12 @@ export function MemberForm({
             />
           </Field>
         </div>
-      </fieldset>
+      </CollapsibleSection>
 
-      <fieldset className="space-y-4 rounded-xl border border-neutral-200 bg-white p-6">
-        <legend className="px-1 text-sm font-semibold text-[var(--brand)]">
-          Tutore
-        </legend>
+      <CollapsibleSection
+        title="Tutore"
+        description="Dati tutore manuale o legacy"
+      >
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="N. tutore (legacy)">
             <input
@@ -525,12 +521,9 @@ export function MemberForm({
           </Field>
         </div>
         {/* TODO: gestione tutor_links normalizzati (Phase 2) */}
-      </fieldset>
+      </CollapsibleSection>
 
-      <fieldset className="space-y-4 rounded-xl border border-neutral-200 bg-white p-6">
-        <legend className="px-1 text-sm font-semibold text-[var(--brand)]">
-          Ritiri
-        </legend>
+      <CollapsibleSection title="Ritiri" description="Tessera e gadget">
         <div className="grid gap-4 sm:grid-cols-2">
           <PickupFlag
             label="Tessera ritirata"
@@ -543,20 +536,26 @@ export function MemberForm({
             onChange={(next) => updateField("gadgetsPickedUpAt", next)}
           />
         </div>
-      </fieldset>
+      </CollapsibleSection>
 
       {isEdit && member ? (
-        <MemberPasswordReset
-          memberId={member.id}
-          memberEmail={form.email ?? member.email}
-          memberFirstName={form.firstName || member.firstName}
-        />
+        <CollapsibleSection
+          title="Accesso / password"
+          description="Login su school.musicproeventi.it"
+        >
+          <MemberPasswordReset
+            nestedInAccordion
+            memberId={member.id}
+            memberEmail={form.email ?? member.email}
+            memberFirstName={form.firstName || member.firstName}
+          />
+        </CollapsibleSection>
       ) : null}
 
-      <fieldset className="space-y-4 rounded-xl border border-neutral-200 bg-white p-4 sm:p-6">
-        <legend className="px-1 text-sm font-semibold text-[var(--brand)]">
-          Altro
-        </legend>
+      <CollapsibleSection
+        title="Consensi e stato"
+        description="GDPR, foto e associato attivo"
+      >
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="flex items-center gap-2 text-sm">
             <input
@@ -586,8 +585,10 @@ export function MemberForm({
             Associato attivo
           </label>
         </div>
+      </CollapsibleSection>
 
-        {isEdit && member ? (
+      {isEdit && member ? (
+        <CollapsibleSection title="Quote associative" description="Invio link e stato pagamento">
           <MemberQuotaInline
             memberId={member.id}
             memberFirstName={form.firstName || member.firstName}
@@ -596,14 +597,11 @@ export function MemberForm({
             quotaSettings={quotaSettings}
             enrolledAt={form.enrolledAt ?? member.enrolledAt ?? null}
           />
-        ) : null}
-      </fieldset>
+        </CollapsibleSection>
+      ) : null}
 
       {!isEdit ? (
-        <fieldset className="space-y-4 rounded-xl border border-neutral-200 bg-white p-6">
-          <legend className="px-1 text-sm font-semibold text-[var(--brand)]">
-            Ruoli
-          </legend>
+        <CollapsibleSection title="Ruoli" description="Permessi in scuola">
           <div className="grid gap-3 sm:grid-cols-3">
             {CREATE_ASSIGNABLE_ROLES.map((role) => {
               const allowed = canAssignRoleOnCreate(role, currentStaffRoles);
@@ -629,7 +627,7 @@ export function MemberForm({
               );
             })}
           </div>
-        </fieldset>
+        </CollapsibleSection>
       ) : null}
 
       <div className="space-y-4 border-t border-neutral-200 pt-5">

@@ -15,6 +15,7 @@ import {
   type TeacherTutorChoice,
 } from "@musicpro/database";
 
+import { CollapsibleSection } from "@/components/admin/collapsible-section";
 import { createClient } from "@/lib/supabase/client";
 
 type PayRateTypeOption = {
@@ -253,9 +254,7 @@ export function TeacherDidacticPanel({
   }
 
   return (
-    <section className="mt-10 space-y-8">
-      <h3 className="text-lg font-semibold text-[var(--brand)]">Didattica</h3>
-
+    <section className="mt-6 space-y-3 sm:mt-8">
       {error ? (
         <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
@@ -267,11 +266,11 @@ export function TeacherDidacticPanel({
         </p>
       ) : null}
 
-      <form onSubmit={(e) => void handleSave(e)} className="space-y-8">
-        <fieldset className="space-y-4 rounded-xl border border-neutral-200 bg-white p-6">
-          <legend className="px-1 text-sm font-semibold text-[var(--brand)]">
-            Materie
-          </legend>
+      <form onSubmit={(e) => void handleSave(e)} className="space-y-3">
+        <CollapsibleSection
+          title="Materie"
+          description="Strumenti e discipline di cui è titolare"
+        >
           {subjects.length === 0 ? (
             <p className="text-sm text-neutral-500">Nessuna materia attiva.</p>
           ) : (
@@ -300,12 +299,9 @@ export function TeacherDidacticPanel({
               indicata almeno una.
             </p>
           ) : null}
-        </fieldset>
+        </CollapsibleSection>
 
-        <fieldset className="space-y-4 rounded-xl border border-neutral-200 bg-white p-6">
-          <legend className="px-1 text-sm font-semibold text-[var(--brand)]">
-            Retribuzione
-          </legend>
+        <CollapsibleSection title="Retribuzione" description="Tariffe per voce">
           {types.length === 0 ? (
             <p className="text-sm text-neutral-500">
               Nessuna voce di retribuzione.
@@ -393,12 +389,9 @@ export function TeacherDidacticPanel({
               + Voce
             </button>
           )}
-        </fieldset>
+        </CollapsibleSection>
 
-        <fieldset className="space-y-4 rounded-xl border border-neutral-200 bg-white p-6">
-          <legend className="px-1 text-sm font-semibold text-[var(--brand)]">
-            Permessi
-          </legend>
+        <CollapsibleSection title="Permessi" description="Tutore e azioni sul calendario">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="flex flex-wrap items-center gap-2 text-sm sm:col-span-2">
               <span className="text-neutral-600">Tutore</span>
@@ -445,12 +438,12 @@ export function TeacherDidacticPanel({
               Chiudi corso
             </label>
           </div>
-        </fieldset>
+        </CollapsibleSection>
 
-        <fieldset className="space-y-4 rounded-xl border border-neutral-200 bg-white p-6">
-          <legend className="px-1 text-sm font-semibold text-[var(--brand)]">
-            Visibilità pagamenti allievo
-          </legend>
+        <CollapsibleSection
+          title="Visibilità pagamenti allievo"
+          description="Cosa vede il docente in app"
+        >
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Cosa vede il docente">
               <select
@@ -470,7 +463,7 @@ export function TeacherDidacticPanel({
               </select>
             </Field>
           </div>
-        </fieldset>
+        </CollapsibleSection>
 
         <button
           type="submit"
