@@ -30,6 +30,8 @@ export type AdminShellNavConfig = {
   showRubrica: boolean;
   showLezioni: boolean;
   showPrenotazioni: boolean;
+  /** Tab bar mobile: Crediti al posto del vecchio Calendario prenotazioni. */
+  showShop: boolean;
   showDocumenti: boolean;
   showSchoolMarket: boolean;
   showRimborsi: boolean;
@@ -96,6 +98,7 @@ export async function getAdminShellNavConfig(
     showRubrica,
     showLezioni: canManageMembers(roles) && isLessonsModuleEnabled(),
     showPrenotazioni,
+    showShop,
     showDocumenti: showDocumentiSection,
     showSchoolMarket: isSchoolMarketDeskOnly(roles),
     showRimborsi,

@@ -5,7 +5,6 @@ import {
   type AdminBookingListItem,
   type CalendarLesson,
   formatBookingDateTime,
-  formatCreditsCount,
   getRomeMinutesFromMidnight,
   minutesToTimeLabel,
   type Room,
@@ -23,7 +22,6 @@ export interface StaffDashboardHubProps {
   showBookings: boolean;
   showStaffLessons: boolean;
   showTeacherLessons: boolean;
-  canManageShop?: boolean;
   pendingApprovalCount: number;
   codaCount: number;
   /** Dove porta il numerino Lezioni: coda operativa o richieste corso. */
@@ -32,8 +30,6 @@ export interface StaffDashboardHubProps {
   upcomingBookings: AdminBookingListItem[];
   bookingRooms?: Room[];
   todayLessons: CalendarLesson[];
-  creditAvailable?: number;
-  creditsInCirculation?: number | null;
   today?: string;
   actorMemberId?: string;
 }
@@ -157,7 +153,6 @@ export function StaffDashboardHub({
   showBookings,
   showStaffLessons,
   showTeacherLessons,
-  canManageShop = false,
   pendingApprovalCount,
   codaCount,
   lessonsAlertHref = "/admin/lezioni/corsi#da-fare",
@@ -165,22 +160,14 @@ export function StaffDashboardHub({
   upcomingBookings,
   bookingRooms = [],
   todayLessons,
-  creditAvailable = 0,
-  creditsInCirculation = null,
   today = "",
   actorMemberId,
   embeddedCalendar = null,
 }: StaffDashboardHubProps & {
   embeddedCalendar?: ReactNode;
 }) {
-  const showLessons = showStaffLessons || showTeacherLessons;
   const lessonsTodayHref = showStaffLessons
     ? "/admin/lezioni/oggi"
-    : "/lezioni/oggi";
-  const lessonsHubHref = showStaffLessons
-    ? codaCount > 0
-      ? lessonsAlertHref
-      : "/admin/lezioni/oggi"
     : "/lezioni/oggi";
   const courseDetailBasePath = showStaffLessons
     ? "/admin/lezioni/corsi"
@@ -209,23 +196,6 @@ export function StaffDashboardHub({
     });
   }
 
-  const lessonsBadgeParts: string[] = [];
-  if (arrearsCount > 0) {
-    lessonsBadgeParts.push(`${arrearsCount} da segnare`);
-  }
-  if (todayLessons.length > 0 && lessonsBadgeParts.length === 0 && codaCount === 0) {
-    lessonsBadgeParts.push(`${todayLessons.length} oggi`);
-  }
-
-  const creditsHref = canManageShop ? "/admin/shop" : "/dashboard/shop";
-  const creditsDescription = canManageShop
-    ? creditsInCirculation != null && creditsInCirculation > 0
-      ? `${formatCreditsCount(creditsInCirculation)} in circolazione · shop e storico`
-      : "Totale, shop, promozioni e storico"
-    : creditAvailable > 0
-      ? `${formatCreditsCount(creditAvailable)} · vai allo shop`
-      : "Saldo e acquisto crediti sala";
-
   const bookingListChip = showBookings ? (
     <ActionChip
       href="/admin/prenotazioni/lista"
@@ -237,31 +207,23 @@ export function StaffDashboardHub({
     />
   ) : null;
 
-  const lessonsChip = showLessons ? (
-    <ActionChip
-      href={lessonsHubHref}
-      emoji="🎓"
-      emojiBg="bg-sky-100"
-      title={showStaffLessons ? "Lezioni" : "Lezioni oggi"}
-      description={
-        showStaffLessons
-          ? "Oggi, registro, coda e richieste"
-          : todayLessons.length > 0
+  /** Chip Lezioni solo per docente senza desk staff (in barra c’è già Lezioni). */
+  const lessonsChip =
+    showTeacherLessons && !showStaffLessons ? (
+      <ActionChip
+        href="/lezioni/oggi"
+        emoji="🎓"
+        emojiBg="bg-sky-100"
+        title="Lezioni oggi"
+        description={
+          todayLessons.length > 0
             ? `${todayLessons.length} in programma`
             : "Registro e presenze"
-      }
-      countBadge={showStaffLessons ? codaCount : 0}
-      countAria="in attesa"
-      badge={
-        lessonsBadgeParts.length > 0
-          ? lessonsBadgeParts.join(" · ")
-          : undefined
-      }
-    />
-  ) : null;
+        }
+      />
+    ) : null;
 
-  /** Griglia 2×2: evita colonna prenotazioni doppia che spinge Lezioni fuori riquadro. */
-  const actionGridFlat = showBookings && showLessons;
+  const showActionGrid = showBookings || lessonsChip;
 
   return (
     <div className="space-y-4">
@@ -269,33 +231,20 @@ export function StaffDashboardHub({
         <div className="min-w-0">{embeddedCalendar}</div>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-2.5">
-        <ActionChip
-          href={creditsHref}
-          emoji="🎟️"
-          emojiBg="bg-amber-100"
-          title="Crediti"
-          description={creditsDescription}
-        />
-        {showBookings ? (
-          actionGridFlat ? (
-            bookingListChip
-          ) : (
-            <div className="flex flex-col gap-2.5">
+      {showActionGrid ? (
+        <div className="grid grid-cols-2 gap-2.5">
+          {showBookings ? (
+            <>
               {bookingListChip}
               {today ? (
                 <StaffQuickBookingAction rooms={bookingRooms} today={today} />
               ) : null}
-            </div>
-          )
-        ) : (
-          lessonsChip
-        )}
-        {actionGridFlat ? lessonsChip : null}
-        {actionGridFlat && today ? (
-          <StaffQuickBookingAction rooms={bookingRooms} today={today} />
-        ) : null}
-      </div>
+            </>
+          ) : (
+            lessonsChip
+          )}
+        </div>
+      ) : null}
 
       {todoItems.length > 0 || (showTeacherLessons && actorMemberId) ? (
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">

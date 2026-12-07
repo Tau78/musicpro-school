@@ -147,6 +147,7 @@ export default async function AdminLayout({
                 canManageMembers(uiRoles) && isLessonsModuleEnabled()
               }
               showPrenotazioni={showPrenotazioni}
+              showShop={showShop}
               showDocumenti={showDocumentiSection}
               showSchoolMarket={isSchoolMarketDeskOnly(uiRoles)}
               showRimborsi={showRimborsi}

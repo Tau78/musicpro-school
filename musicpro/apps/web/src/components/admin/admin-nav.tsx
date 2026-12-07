@@ -6,6 +6,7 @@ import { useMemo, useOptimistic, useTransition, type ReactNode } from "react";
 
 import {
   NavIconCalendar,
+  NavIconCredits,
   NavIconDocumenti,
   NavIconHome,
   NavIconLezioni,
@@ -18,6 +19,7 @@ interface AdminNavProps {
   showRubrica: boolean;
   showLezioni: boolean;
   showPrenotazioni: boolean;
+  showShop?: boolean;
   showDocumenti: boolean;
   showSchoolMarket: boolean;
   showRimborsi: boolean;
@@ -35,6 +37,7 @@ type NavKey =
   | "lezioni"
   | "stats"
   | "prenotazioni"
+  | "shop"
   | "documenti"
   | "market"
   | "rimborsi";
@@ -46,6 +49,19 @@ type NavDef = {
   href: string;
   mobileHref?: string;
   mobileIcon: ReactNode;
+  /** Escluso dalla tab bar iPhone (resta in nav desktop). */
+  hideOnMobile?: boolean;
+  /** Solo tab bar mobile, non nella riga header desktop. */
+  mobileOnly?: boolean;
+};
+
+const SHOP_MOBILE_NAV: NavDef = {
+  key: "shop",
+  label: "Crediti",
+  mobileLabel: "Crediti",
+  href: "/admin/shop",
+  mobileIcon: <NavIconCredits />,
+  mobileOnly: true,
 };
 
 const NAV_DEFS: NavDef[] = [
@@ -63,6 +79,7 @@ const NAV_DEFS: NavDef[] = [
     href: "/admin/prenotazioni",
     mobileHref: "/admin/prenotazioni/calendario",
     mobileIcon: <NavIconCalendar />,
+    hideOnMobile: true,
   },
   {
     key: "stats",
@@ -113,6 +130,7 @@ export function AdminNav({
   showRubrica,
   showLezioni,
   showPrenotazioni,
+  showShop = false,
   showDocumenti,
   showSchoolMarket,
   showRimborsi,
@@ -124,7 +142,7 @@ export function AdminNav({
   const [optimisticPath, setOptimisticPath] = useOptimistic(pathname);
 
   const visibleItems = useMemo(() => {
-    return NAV_DEFS.filter((item) => {
+    const items = NAV_DEFS.filter((item) => {
       if (item.key === "home") return true;
       if (item.key === "rubrica") return showRubrica;
       if (item.key === "lezioni") return showLezioni;
@@ -139,6 +157,7 @@ export function AdminNav({
       if (item.key === "documenti") return { ...item, href: documentiHref };
       return item;
     });
+    return items.filter((item) => !item.mobileOnly);
   }, [
     documentiHref,
     showDocumenti,
@@ -148,6 +167,20 @@ export function AdminNav({
     showRimborsi,
     showRubrica,
   ]);
+
+  const mobileItems = useMemo(() => {
+    const items: NavDef[] = [];
+    for (const item of visibleItems) {
+      if (item.hideOnMobile) {
+        if (item.key === "prenotazioni" && showShop) {
+          items.push(SHOP_MOBILE_NAV);
+        }
+        continue;
+      }
+      items.push(item);
+    }
+    return items;
+  }, [visibleItems, showShop]);
 
   function navLinkClass(active: boolean) {
     const pad = placement === "inline" ? "px-2.5 py-1.5" : "px-4 py-3";
@@ -208,7 +241,7 @@ export function AdminNav({
         aria-label="Navigazione principale"
       >
         <div className="flex min-w-0 max-w-full pb-[max(0.625rem,env(safe-area-inset-bottom,0.625rem))] pt-1">
-          {visibleItems.map((item) => {
+          {mobileItems.map((item) => {
             const href = item.mobileHref ?? item.href;
             const active = isNavItemActive(item.key, item.href, optimisticPath);
             return (
@@ -253,6 +286,7 @@ function isNavItemActive(
   if (key === "market") return pathname.startsWith("/admin/market");
   if (key === "stats") return pathname.startsWith("/admin/stats");
   if (key === "prenotazioni") return pathname.startsWith("/admin/prenotazioni");
+  if (key === "shop") return pathname.startsWith("/admin/shop");
   if (key === "lezioni") return pathname.startsWith("/admin/lezioni");
   return pathname.startsWith(href);
 }
