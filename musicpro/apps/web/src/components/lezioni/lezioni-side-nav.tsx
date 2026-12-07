@@ -31,10 +31,11 @@ export const ADMIN_LEZIONI_NAV: readonly LessonsNavGroup[] = [
   },
   {
     label: "Scuola",
-    items: [
-      { href: "/admin/lezioni/tabelloni", label: "Tabelloni" },
-      { href: "/admin/lezioni/impostazioni", label: "Scuola" },
-    ],
+    items: [{ href: "/admin/lezioni/tabelloni", label: "Tabelloni" }],
+  },
+  {
+    label: "Impostazioni",
+    items: [{ href: "/admin/lezioni/impostazioni", label: "Impostazioni" }],
   },
 ] as const;
 

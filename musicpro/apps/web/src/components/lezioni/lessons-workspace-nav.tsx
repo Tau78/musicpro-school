@@ -226,6 +226,7 @@ const ITEM_ICONS: Record<string, ReactNode> = {
   Orari: <IconClock />,
   Tabelloni: <IconBoard />,
   Scuola: <IconSchool />,
+  Impostazioni: <IconSchool />,
 };
 
 export function LessonsWorkspaceNav({
