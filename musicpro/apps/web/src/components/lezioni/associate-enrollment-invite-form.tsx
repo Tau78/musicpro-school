@@ -88,7 +88,7 @@ export function AssociateEnrollmentInviteForm({
         : `Email non inviata${data.emailError ? ` (${data.emailError})` : ""} — condividi il link dalla segreteria se serve.`;
       const warn = data.warning ? ` ${data.warning}` : "";
       const invitedName = `${data.firstName || nome.trim()} ${data.lastName || cognome.trim()}`.trim();
-      const msg = `${sent} ${invitedName} è in rubrica come bozza ed è già selezionat${invitedName.split(" ").length > 1 ? "i" : "o"} come allievo: completa il corso qui sotto e premi «Crea corso». Modulo e quota via link (24h).${warn}`;
+      const msg = `${sent} ${invitedName} è in rubrica come bozza ed è già tra gli allievi selezionati: completa materia, orario e sala, poi premi «Crea corso». Modulo e quota via link (24h).${warn}`;
       setFeedback(msg);
       onNotice?.("ok", msg);
       setNome("");
