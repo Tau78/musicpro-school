@@ -1,6 +1,10 @@
 import { MemberRole, type MemberRoleValue } from "@musicpro/shared";
 
-import { canManageMembers, canManageSettings } from "@/lib/admin/roles";
+import {
+  canManageMembers,
+  canManageReimbursements,
+  canManageSettings,
+} from "@/lib/admin/roles";
 
 /** Pure helpers + tipi — sicuro per Client Components (niente next/headers). */
 
@@ -45,6 +49,7 @@ export function hasAnyDocumentiSubsection(
   roles: MemberRoleValue[],
   flags: DocumentiSegreteriaFlags,
 ): boolean {
+  if (canManageReimbursements(roles)) return true;
   if (roles.includes(MemberRole.Admin)) return true;
   if (roles.includes(MemberRole.Collaboratore)) return true;
   if (canAccessDocumentiRicevute(roles)) return true;

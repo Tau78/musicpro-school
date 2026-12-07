@@ -97,8 +97,8 @@ const NAV_DEFS: NavDef[] = [
   },
   {
     key: "lezioni",
-    label: "Lezioni",
-    mobileLabel: "Lezioni",
+    label: "Scuola",
+    mobileLabel: "Scuola",
     href: "/admin/lezioni/oggi",
     mobileHref: "/admin/lezioni/oggi",
     mobileIcon: <NavIconLezioni />,
@@ -151,7 +151,7 @@ export function AdminNav({
       if (item.key === "prenotazioni") return showPrenotazioni;
       if (item.key === "documenti") return showDocumenti;
       if (item.key === "market") return showSchoolMarket;
-      if (item.key === "rimborsi") return showRimborsi;
+      if (item.key === "rimborsi") return false;
       return false;
     }).map((item) => {
       if (item.key === "documenti") return { ...item, href: documentiHref };
@@ -282,7 +282,12 @@ function isNavItemActive(
         !pathname.startsWith("/dashboard/impostazioni"))
     );
   }
-  if (key === "documenti") return pathname.startsWith("/admin/documenti");
+  if (key === "documenti") {
+    return (
+      pathname.startsWith("/admin/documenti") ||
+      pathname.startsWith("/admin/rimborsi")
+    );
+  }
   if (key === "market") return pathname.startsWith("/admin/market");
   if (key === "stats") return pathname.startsWith("/admin/stats");
   if (key === "prenotazioni") return pathname.startsWith("/admin/prenotazioni");

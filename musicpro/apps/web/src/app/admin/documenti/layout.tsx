@@ -11,6 +11,7 @@ import {
   canManageDocumentiPermissions,
   getDocumentiSegreteriaFlags,
 } from "@/lib/admin/documenti-permissions";
+import { canManageReimbursements } from "@/lib/admin/roles";
 export default async function DocumentiLayout({
   children,
 }: {
@@ -40,10 +41,16 @@ export default async function DocumentiLayout({
   );
   const showPermessi = canManageDocumentiPermissions(member.roles);
   const showRicevute = canAccessDocumentiRicevute(member.roles);
+  const showRimborsi = canManageReimbursements(member.roles);
 
   const isAdmin = member.roles.includes(MemberRole.Admin);
   const hasSubsection =
-    showAssociati || showRicevute || showVerbali || showCespiti || showPermessi;
+    showRimborsi ||
+    showAssociati ||
+    showRicevute ||
+    showVerbali ||
+    showCespiti ||
+    showPermessi;
 
   if (!isAdmin && !hasSubsection) {
     redirect("/dashboard?error=unauthorized");
@@ -53,6 +60,7 @@ export default async function DocumentiLayout({
     <div className="space-y-3 sm:space-y-4">
       <Suspense fallback={null}>
         <DocumentiWorkspaceNav
+          showRimborsi={showRimborsi}
           showAssociati={showAssociati}
           showRicevute={showRicevute}
           showVerbali={showVerbali}
