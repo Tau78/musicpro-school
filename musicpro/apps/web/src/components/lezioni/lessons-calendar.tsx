@@ -15,7 +15,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   formatEuro,
   getRomeMinutesFromMidnight,
-  googleEventColorStyle,
   minutesToTimeLabel,
   romeLocalInputToUtcIso,
   todayInRome,
@@ -24,6 +23,16 @@ import {
 } from "@musicpro/database";
 
 import type { BookingCalendarLastMinuteMarker } from "@/lib/admin/booking-calendar-last-minute";
+import {
+  buildCalendarColorContext,
+  calendarColorCss,
+  isCalendarBooking,
+  isCalendarExternal,
+  lessonCardClass,
+  showLessonKindChip,
+  type CalendarColorContext,
+} from "@/lib/lezioni/calendar-lesson-styles";
+import type { CalendarRoomOption } from "@/lib/lezioni/calendar-room-options";
 
 import {
   EVENT_DRAG_ARM_MS,
@@ -103,7 +112,9 @@ export interface LessonsCalendarProps {
   /** Prenotazioni: conferma senza chiedere se spostare anche le successive. */
   moveSingleScope?: boolean;
   showTeacherName: boolean;
-  rooms: { id: string; name: string }[];
+  rooms: CalendarRoomOption[];
+  /** In vista sala (e calendario unificato): colore da Google Calendar della sala. */
+  colorByRoom?: boolean;
   onMove: (
     lessonId: string,
     startsAtIso: string,
@@ -210,7 +221,12 @@ export function LessonsCalendar({
   onAnchorDateChange,
   highlightDay,
   lastMinuteMarkers,
+  colorByRoom = false,
 }: LessonsCalendarProps) {
+  const colorContext = useMemo(
+    () => buildCalendarColorContext(colorByRoom, rooms),
+    [colorByRoom, rooms],
+  );
   const openMinute = Number.isFinite(gridOpenMinute) ? gridOpenMinute : 600;
   const configuredCloseMinute =
     Number.isFinite(gridCloseMinute) && gridCloseMinute > openMinute
@@ -567,6 +583,7 @@ export function LessonsCalendar({
               navGestureBlockedRef.current = active;
             }}
             lastMinuteMarkers={lastMinuteMarkers}
+            colorContext={colorContext}
           />
         ) : (
           <MonthGrid
@@ -576,6 +593,7 @@ export function LessonsCalendar({
             highlightDay={highlightDay}
             onSelectDay={handleDayClick}
             onOpenLesson={onOpenLesson}
+            colorContext={colorContext}
           />
         )}
       </div>
@@ -629,6 +647,7 @@ function WeekGrid({
   onSlotRangeSelect,
   onRangeGestureActiveChange,
   lastMinuteMarkers,
+  colorContext,
 }: {
   dates: string[];
   lessons: PlacedLesson[];
@@ -658,6 +677,7 @@ function WeekGrid({
   ) => void;
   onRangeGestureActiveChange?: (active: boolean) => void;
   lastMinuteMarkers?: BookingCalendarLastMinuteMarker[];
+  colorContext: CalendarColorContext;
 }) {
   const today = useTodayRome();
   const nowMinute = useNowMinute();
@@ -769,6 +789,7 @@ function WeekGrid({
             onSlotRangeSelect={onSlotRangeSelect}
             onRangeGestureActiveChange={onRangeGestureActiveChange}
             lastMinuteMarkers={lastMinuteByDate.get(date) ?? []}
+            colorContext={colorContext}
           />
         ))}
       </div>
@@ -807,6 +828,7 @@ function DayColumn({
   onSlotRangeSelect,
   onRangeGestureActiveChange,
   lastMinuteMarkers = [],
+  colorContext,
 }: {
   date: string;
   lessons: PlacedLesson[];
@@ -842,6 +864,7 @@ function DayColumn({
   ) => void;
   onRangeGestureActiveChange?: (active: boolean) => void;
   lastMinuteMarkers?: BookingCalendarLastMinuteMarker[];
+  colorContext: CalendarColorContext;
 }) {
   const layouts = useMemo(() => layoutOverlaps(lessons), [lessons]);
   const columnRef = useRef<HTMLDivElement>(null);
@@ -1169,6 +1192,7 @@ function DayColumn({
             canDragBookings={canDragBookings}
             showTeacherName={showTeacherName}
             isPointerDragging={pointerDragLessonId === lesson.id}
+            colorContext={colorContext}
             style={{
               top,
               height: heightPx,
@@ -1204,6 +1228,7 @@ function LessonCard({
   canDragBookings,
   showTeacherName,
   isPointerDragging,
+  colorContext,
   style,
   onBeginDrag,
   onEndDrag,
@@ -1217,6 +1242,7 @@ function LessonCard({
   canDragBookings: boolean;
   showTeacherName: boolean;
   isPointerDragging: boolean;
+  colorContext: CalendarColorContext;
   style: React.CSSProperties;
   onBeginDrag: (lesson: PlacedLesson) => void;
   onEndDrag: () => void;
@@ -1243,6 +1269,7 @@ function LessonCard({
   const isHold = lesson.id.startsWith("hold:");
   const isBooking = isCalendarBooking(lesson);
   const isExternal = isCalendarExternal(lesson);
+  const lessonKindChip = showLessonKindChip(lesson, colorContext);
   // Prenotazioni: basta canDragBookings (calendario sale ha canDrag=false sulle lezioni).
   // Lezioni didattiche: serve canDrag + corso attivo senza presenza.
   const draggable =
@@ -1416,7 +1443,7 @@ function LessonCard({
           open();
         }
       }}
-      className={`absolute z-10 overflow-hidden rounded-sm border px-1 py-px text-left leading-tight select-none ${lessonCardClass(lesson)} ${
+      className={`absolute z-10 overflow-hidden rounded-sm border px-1 py-px text-left leading-tight select-none ${lessonCardClass(lesson, colorContext)} ${
         draggable
           ? "cursor-grab touch-none active:cursor-grabbing"
           : "cursor-pointer"
@@ -1425,7 +1452,7 @@ function LessonCard({
       }`}
       style={{
         ...style,
-        ...calendarColorCss(lesson),
+        ...calendarColorCss(lesson, colorContext),
         WebkitTouchCallout: "none",
         WebkitUserSelect: "none",
         userSelect: "none",
@@ -1449,6 +1476,11 @@ function LessonCard({
           {bookingChipLabel(lesson)}
         </p>
       ) : null}
+      {lessonKindChip ? (
+        <p className="pointer-events-none truncate text-[9px] font-medium text-neutral-600">
+          Lezione
+        </p>
+      ) : null}
       {isExternal ? (
         <p className="pointer-events-none truncate text-[9px] font-medium text-neutral-600">
           Calendario
@@ -1470,6 +1502,7 @@ function MonthGrid({
   highlightDay,
   onSelectDay,
   onOpenLesson,
+  colorContext,
 }: {
   anchorDate: string;
   cells: string[];
@@ -1477,6 +1510,7 @@ function MonthGrid({
   highlightDay?: string | null;
   onSelectDay: (date: string) => void;
   onOpenLesson?: (lessonId: string) => void;
+  colorContext: CalendarColorContext;
 }) {
   const today = useTodayRome();
   const monthPrefix = anchorDate.slice(0, 7);
@@ -1552,8 +1586,8 @@ function MonthGrid({
                         event.stopPropagation();
                         onOpenLesson(lesson.id);
                       }}
-                      className={`block truncate rounded border px-1 py-0.5 text-[10px] font-medium ${lessonCardClass(lesson)}`}
-                      style={calendarColorCss(lesson)}
+                      className={`block truncate rounded border px-1 py-0.5 text-[10px] font-medium ${lessonCardClass(lesson, colorContext)}`}
+                      style={calendarColorCss(lesson, colorContext)}
                     >
                       {lessonTitle(lesson)}
                     </span>
@@ -1796,60 +1830,10 @@ function layoutOverlaps(lessons: PlacedLesson[]): {
   return result;
 }
 
-function isCalendarBooking(lesson: CalendarLesson): boolean {
-  return lesson.source === "booking" || lesson.id.startsWith("booking:");
-}
-
-function isCalendarExternal(lesson: CalendarLesson): boolean {
-  return lesson.source === "external" || lesson.id.startsWith("external:");
-}
-
 function bookingChipLabel(lesson: CalendarLesson): string {
   if (lesson.bookingStatus === "pending_approval") return "Da approvare";
   if (lesson.proviDaSolo) return "Da solo";
   return "Sala";
-}
-
-function calendarColorCss(
-  lesson: CalendarLesson,
-): { backgroundColor: string; borderColor: string } | undefined {
-  const colors = googleEventColorStyle(lesson.calendarColorId);
-  if (!colors) return undefined;
-  return { backgroundColor: colors.bg, borderColor: colors.border };
-}
-
-function lessonCardClass(lesson: CalendarLesson): string {
-  if (isCalendarExternal(lesson)) {
-    return lesson.calendarColorId
-      ? "border"
-      : "bg-neutral-100 border-neutral-400";
-  }
-  if (isCalendarBooking(lesson)) {
-    if (lesson.bookingStatus === "pending_approval") {
-      return lesson.calendarColorId
-        ? "border border-dashed"
-        : "bg-emerald-50 border-dashed border-emerald-400";
-    }
-    return lesson.calendarColorId
-      ? "border"
-      : "bg-emerald-100 border-emerald-300";
-  }
-  const dashed =
-    lesson.courseStatus === "in_attesa" || lesson.placement === "da_piazzare"
-      ? "border-dashed border-amber-400"
-      : "";
-  if (lesson.isTrial) {
-    return `bg-rose-100 ${dashed || "border-rose-300"}`;
-  }
-  switch (lesson.courseKind) {
-    case "gruppo":
-      return `bg-sky-100 ${dashed || "border-sky-300"}`;
-    case "online":
-      return `bg-violet-100 ${dashed || "border-violet-300"}`;
-    case "individuale":
-    default:
-      return `bg-amber-100 ${dashed || "border-amber-300"}`;
-  }
 }
 
 function lessonTitle(lesson: CalendarLesson): string {

@@ -19,6 +19,7 @@ import {
   isIsoDate,
   parseCalendarView,
 } from "@/lib/lezioni/calendar-range";
+import { calendarRoomOptionsFromRooms } from "@/lib/lezioni/calendar-room-options";
 import { createClient } from "@/lib/supabase/server";
 
 interface PageProps {
@@ -51,7 +52,7 @@ export default async function AdminPrenotazioniCalendarioPage({
     listRooms(supabase),
   ]);
 
-  const roomOptions = rooms.map((room) => ({ id: room.id, name: room.name }));
+  const roomOptions = calendarRoomOptionsFromRooms(rooms);
   const roomId =
     params.sala && roomOptions.some((row) => row.id === params.sala)
       ? params.sala

@@ -17,6 +17,7 @@ import {
   parseCalendarScope,
   parseCalendarView,
 } from "@/lib/lezioni/calendar-range";
+import { calendarRoomOptionsFromRooms } from "@/lib/lezioni/calendar-room-options";
 import { createClient } from "@/lib/supabase/server";
 
 export async function StaffUnifiedCalendar({
@@ -75,7 +76,7 @@ export async function StaffUnifiedCalendar({
       : Promise.resolve([]),
   ]);
 
-  const roomOptions = rooms.map((room) => ({ id: room.id, name: room.name }));
+  const roomOptions = calendarRoomOptionsFromRooms(rooms);
   const teacherId =
     lockTeacherId ??
     (searchParams.docente &&
