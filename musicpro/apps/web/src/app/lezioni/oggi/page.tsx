@@ -66,6 +66,7 @@ export default async function LezioniOggiPage() {
           rooms={rooms.map((room) => ({ id: room.id, name: room.name }))}
           courseDetailBaseHref="/lezioni/corsi"
           titularMemberId={member.id}
+          placeLessonHrefBase="/lezioni/piazza"
         />
 
         <TeacherAbsentActions

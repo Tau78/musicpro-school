@@ -1,6 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { syncBookingCalendarBestEffort } from "./bookings";
+import {
+  getRoomAvailability,
+  listRoomsForLessons,
+  syncBookingCalendarBestEffort,
+} from "./bookings";
 import {
   getCurrentSchoolCourseTerm,
   getLessonSchoolSettings,
@@ -1817,6 +1821,192 @@ export async function repairAllCourseLessonCalendarTimes(
   }
 }
 
+function placementActorMayPlaceLesson(
+  actor: LessonScheduleActor,
+  course: Course,
+): string | null {
+  if (course.status !== "attivo") {
+    return "Si possono piazzare lezioni solo su un corso attivo.";
+  }
+  if (actor.isStaff) {
+    return null;
+  }
+  if (course.titularMemberId !== actor.memberId) {
+    return "Solo il docente titolare può piazzare le lezioni.";
+  }
+  if (!actor.canReschedule) {
+    return "Non hai il permesso di piazzare o recuperare lezioni.";
+  }
+  return null;
+}
+
+export type PlaceLessonSuggestionKind =
+  | "same_time_other_room"
+  | "nearby_time_same_room";
+
+export type PlaceLessonSuggestion = {
+  id: string;
+  kind: PlaceLessonSuggestionKind;
+  roomId: string | null;
+  roomName: string;
+  startsAt: string;
+  endsAt: string;
+  label: string;
+};
+
+async function isLessonSlotAvailable(
+  client: CoursesClient,
+  roomId: string,
+  startsAt: string,
+  durationMinutes: number,
+): Promise<boolean> {
+  const date = dateInRome(startsAt);
+  const availability = await getRoomAvailability(
+    client,
+    roomId,
+    date,
+    durationMinutes,
+    { prefetchNeighbors: false },
+  );
+  return availability.slots.some(
+    (slot) => slot.startAt === startsAt && slot.available,
+  );
+}
+
+/** Alternative sala/orario per lezioni da piazzare (slot pianificato occupato). */
+export async function suggestPlaceLessonAlternatives(
+  client: CoursesClient,
+  lessonId: string,
+  options: { limit?: number } = {},
+): Promise<PlaceLessonSuggestion[]> {
+  const limit = options.limit ?? 6;
+  const { data: lessonRow, error: lessonError } = await client
+    .from("lessons")
+    .select(LESSON_COLUMNS)
+    .eq("id", lessonId)
+    .maybeSingle();
+  if (lessonError || !lessonRow) {
+    return [];
+  }
+  const lesson = mapLesson(lessonRow);
+  if (
+    lesson.cancelledAt ||
+    (lesson.placement !== "da_piazzare" &&
+      lesson.placement !== "da_recuperare")
+  ) {
+    return [];
+  }
+
+  const course = await loadCourse(client, lesson.courseId);
+  if (!course || course.courseKind === "online" || course.status !== "attivo") {
+    return [];
+  }
+
+  const startsAt =
+    lesson.startsAt ??
+    (await resolvePlannedSlotStartsAtForLesson(client, course, lesson));
+  if (!startsAt) {
+    return [];
+  }
+
+  const primaryRoomId = lesson.roomId ?? course.roomId;
+  if (!primaryRoomId) {
+    return [];
+  }
+
+  const durationMinutes = course.durationMinutes;
+  const rooms = await listRoomsForLessons(client);
+  const roomNameById = new Map(rooms.map((room) => [room.id, room.name]));
+  const suggestions: PlaceLessonSuggestion[] = [];
+  const seen = new Set<string>();
+
+  function pushSuggestion(
+    kind: PlaceLessonSuggestionKind,
+    roomId: string,
+    slotStart: string,
+    label: string,
+  ) {
+    if (suggestions.length >= limit) return;
+    const key = `${roomId}|${slotStart}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const roomName = roomNameById.get(roomId) ?? "Sala";
+    suggestions.push({
+      id: key,
+      kind,
+      roomId,
+      roomName,
+      startsAt: slotStart,
+      endsAt: addMinutesIso(slotStart, durationMinutes),
+      label,
+    });
+  }
+
+  for (const room of rooms) {
+    if (room.id === primaryRoomId) continue;
+    const free = await isLessonSlotAvailable(
+      client,
+      room.id,
+      startsAt,
+      durationMinutes,
+    );
+    if (free) {
+      pushSuggestion(
+        "same_time_other_room",
+        room.id,
+        startsAt,
+        `${room.name} · stesso orario`,
+      );
+    }
+  }
+
+  const offsets = [15, -15, 30, -30, 45, -45, 60, -60, 90, -90];
+  for (const minutes of offsets) {
+    if (suggestions.length >= limit) break;
+    const candidate = addMinutesIso(startsAt, minutes);
+    if (lesson.placement === "da_recuperare" && dateInRome(candidate) < todayInRome()) {
+      continue;
+    }
+    const free = await isLessonSlotAvailable(
+      client,
+      primaryRoomId,
+      candidate,
+      durationMinutes,
+    );
+    if (!free) continue;
+    const roomName = roomNameById.get(primaryRoomId) ?? "Sala";
+    const timeLabel = new Date(candidate).toLocaleString("it-IT", {
+      timeZone: "Europe/Rome",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    const sign = minutes > 0 ? "+" : "";
+    pushSuggestion(
+      "nearby_time_same_room",
+      primaryRoomId,
+      candidate,
+      `${roomName} · ${timeLabel} (${sign}${minutes} min)`,
+    );
+  }
+
+  return suggestions;
+}
+
+export async function getLessonById(
+  client: CoursesClient,
+  lessonId: string,
+): Promise<Lesson | null> {
+  const { data, error } = await client
+    .from("lessons")
+    .select(LESSON_COLUMNS)
+    .eq("id", lessonId)
+    .maybeSingle();
+  if (error) {
+    throw new Error(error.message || "Impossibile caricare la lezione.");
+  }
+  return data ? mapLesson(data) : null;
+}
+
 async function resolvePlannedSlotStartsAtForLesson(
   client: CoursesClient,
   course: Course,
@@ -1885,15 +2075,9 @@ export async function placeLesson(
   if (!course) {
     return fail("Corso non trovato.");
   }
-  // Solo il titolare con canReschedule — niente bypass staff.
-  if (course.titularMemberId !== input.actor.memberId) {
-    return fail("Solo il docente titolare può piazzare le lezioni.");
-  }
-  if (!input.actor.canReschedule) {
-    return fail("Non hai il permesso di piazzare o recuperare lezioni.");
-  }
-  if (course.status !== "attivo") {
-    return fail("Si possono piazzare lezioni solo su un corso attivo.");
+  const placementDenied = placementActorMayPlaceLesson(input.actor, course);
+  if (placementDenied) {
+    return fail(placementDenied);
   }
 
   const roomId = course.courseKind === "online" ? null : input.roomId;

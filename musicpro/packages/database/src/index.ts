@@ -635,11 +635,13 @@ export {
   extendCourseHold,
   generateCourseLessons,
   getCourse,
+  getLessonById,
   listCourses,
   listPendingCourses,
   listUnplacedLessons,
   placeLesson,
   retryPlaceLessonAtPlannedSlot,
+  suggestPlaceLessonAlternatives,
   rejectCourse,
   repairAllCourseLessonCalendarTimes,
   repairCourseLessonCalendarTimes,
@@ -674,6 +676,8 @@ export type {
   LessonParkedReason,
   LessonPlacement,
   ListCoursesOptions,
+  PlaceLessonSuggestion,
+  PlaceLessonSuggestionKind,
 } from "./courses";
 export {
   listPendingLessonChangeRequests,

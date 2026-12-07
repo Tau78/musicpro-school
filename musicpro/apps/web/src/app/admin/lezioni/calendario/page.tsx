@@ -106,6 +106,7 @@ export default async function AdminLezioniCalendarioPage({
         }}
         rooms={roomOptions}
         courseDetailBaseHref="/admin/lezioni/corsi"
+        placeLessonHrefBase="/admin/lezioni/piazza"
       />
 
       <LessonsCalendarPage

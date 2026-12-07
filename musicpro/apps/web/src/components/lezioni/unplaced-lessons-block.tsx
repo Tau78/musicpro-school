@@ -2,7 +2,6 @@ import Link from "next/link";
 
 import {
   getCourse,
-  getLessonSchoolSettings,
   listUnplacedLessons,
   todayInRome,
   type CourseDetail,
@@ -11,7 +10,6 @@ import {
 } from "@musicpro/database";
 
 import { CollapsibleSection } from "@/components/admin/collapsible-section";
-import { UnplacedLessonActions } from "@/components/lezioni/unplaced-lesson-actions";
 import { createClient } from "@/lib/supabase/server";
 
 function formatDateTimeIt(iso: string): string {
@@ -33,6 +31,7 @@ export async function UnplacedLessonsBlock({
   courseId,
   titularMemberId,
   defaultOpen,
+  placeLessonHrefBase,
 }: {
   actor: LessonScheduleActor;
   rooms: { id: string; name: string }[];
@@ -43,6 +42,8 @@ export async function UnplacedLessonsBlock({
   titularMemberId?: string;
   /** Default: aperta se c’è almeno una lezione. */
   defaultOpen?: boolean;
+  /** Es. `/admin/lezioni/piazza` o `/lezioni/piazza` */
+  placeLessonHrefBase?: string;
 }) {
   const supabase = await createClient();
   const today = todayInRome();
@@ -68,17 +69,14 @@ export async function UnplacedLessonsBlock({
   const showTitular = actor.isStaff && !titularMemberId;
 
   const courseIds = [...new Set(lessons.map((lesson) => lesson.courseId))];
-  const [courseRows, settings] = await Promise.all([
-    Promise.all(courseIds.map((id) => getCourse(supabase, id))),
-    getLessonSchoolSettings(supabase),
-  ]);
+  const courseRows = await Promise.all(
+    courseIds.map((id) => getCourse(supabase, id)),
+  );
 
   const detailsById = new Map<string, CourseDetail>();
   for (const detail of courseRows) {
     if (detail) detailsById.set(detail.id, detail);
   }
-
-  const slotStepMinutes = settings?.slotGranularityMinutes ?? 15;
 
   const title =
     lessons.length === 1
@@ -89,33 +87,35 @@ export async function UnplacedLessonsBlock({
     <CollapsibleSection
       title={title}
       description={
-        actor.isStaff && !titularMemberId
-          ? "Da gestire dal docente titolare; apri il corso o passa alla vista Docente per piazzare le tue."
-          : "Tocca la chip per scegliere data e ora, oppure usa RITENTA sullo slot pianificato."
+        placeLessonHrefBase
+          ? "Tocca una riga per aprire piazzamento, suggerimenti smart e RITENTA."
+          : actor.isStaff && !titularMemberId
+            ? "Apri il corso per i dettagli."
+            : "Apri il corso per piazzare la lezione."
       }
       defaultOpen={sectionOpen}
     >
       <ul className="space-y-2">
         {lessons.map((lesson) => {
           const detail = detailsById.get(lesson.courseId);
-          const online = detail?.courseKind === "online";
           const isRecovery = lesson.placement === "da_recuperare";
           const courseName = detail?.name ?? "Corso";
           const titularName = detail?.titular
             ? `${detail.titular.lastName} ${detail.titular.firstName}`.trim()
             : null;
-          return (
-            <li
-              key={lesson.id}
-              className="space-y-1.5 rounded-lg border border-neutral-100 p-2 sm:space-y-2 sm:p-3"
-            >
+          const canPlaceLesson =
+            detail?.status === "attivo" &&
+            (actor.isStaff ||
+              (actor.canReschedule &&
+                actor.memberId === detail?.titularMemberId));
+          const placeHref =
+            placeLessonHrefBase && canPlaceLesson
+              ? `${placeLessonHrefBase.replace(/\/$/, "")}/${lesson.id}`
+              : null;
+          const rowInner = (
+            <>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-sm">
-                <Link
-                  href={`${courseDetailBaseHref}/${lesson.courseId}`}
-                  className="font-medium text-[var(--brand)] hover:underline"
-                >
-                  {courseName}
-                </Link>
+                <span className="font-medium text-neutral-900">{courseName}</span>
                 <span className="text-neutral-500">#{lesson.sequenceNumber}</span>
                 {showTitular && titularName ? (
                   <span className="text-neutral-500">· {titularName}</span>
@@ -131,24 +131,39 @@ export async function UnplacedLessonsBlock({
                   </span>
                 ) : null}
               </div>
-              <UnplacedLessonActions
-                lessonId={lesson.id}
-                placement={lesson.placement}
-                startsAt={lesson.startsAt}
-                rooms={rooms}
-                requiresRoom={!online}
-                defaultRoomId={lesson.roomId ?? detail?.roomId ?? null}
-                actor={actor}
-                slotStepMinutes={slotStepMinutes}
-                minDate={isRecovery ? today : undefined}
-                placeLabel={isRecovery ? "Nuova data e ora" : undefined}
-                canPlace={
-                  actor.canReschedule &&
-                  actor.memberId === detail?.titularMemberId &&
-                  detail?.status === "attivo"
-                }
-                inline={false}
-              />
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                  {isRecovery ? "Da recuperare" : "Da piazzare"}
+                </span>
+                {placeHref ? (
+                  <span className="text-[11px] font-semibold text-[var(--brand)]">
+                    Piazza →
+                  </span>
+                ) : (
+                  <Link
+                    href={`${courseDetailBaseHref}/${lesson.courseId}`}
+                    className="text-[11px] font-medium text-[var(--brand)] hover:underline"
+                  >
+                    Apri corso
+                  </Link>
+                )}
+              </div>
+            </>
+          );
+          return (
+            <li key={lesson.id}>
+              {placeHref ? (
+                <Link
+                  href={placeHref}
+                  className="block space-y-1 rounded-lg border border-neutral-100 p-2 transition-colors hover:border-[var(--brand)]/30 hover:bg-[var(--brand)]/5 sm:space-y-2 sm:p-3"
+                >
+                  {rowInner}
+                </Link>
+              ) : (
+                <div className="space-y-1.5 rounded-lg border border-neutral-100 p-2 sm:space-y-2 sm:p-3">
+                  {rowInner}
+                </div>
+              )}
             </li>
           );
         })}

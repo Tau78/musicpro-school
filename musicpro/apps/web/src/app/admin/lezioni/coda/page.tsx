@@ -217,6 +217,7 @@ export default async function AdminLezioniCodaPage() {
           }}
           rooms={roomOptions}
           courseDetailBaseHref="/admin/lezioni/corsi"
+          placeLessonHrefBase="/admin/lezioni/piazza"
         />
       </div>
 
