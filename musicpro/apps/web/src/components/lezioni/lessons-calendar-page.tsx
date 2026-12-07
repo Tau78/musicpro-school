@@ -45,7 +45,12 @@ import {
   calendarBounds,
   calendarIncludesNonSchool,
   calendarWeekShowsSunday,
+  parseCalendarView,
 } from "@/lib/lezioni/calendar-range";
+import {
+  readPersistedCalendarView,
+  writePersistedCalendarView,
+} from "@/lib/lezioni/calendar-view-preference";
 import {
   loadBookingCalendarLastMinuteMarkers,
   type BookingCalendarLastMinuteMarker,
@@ -351,6 +356,7 @@ export function LessonsCalendarPage({
     const nextRoom = next.sala === undefined ? roomId : (next.sala ?? "");
 
     setView(nextView);
+    writePersistedCalendarView(nextView);
     setAnchorDate(nextDate);
     setHighlight(nextHl);
     setMode(nextMode);
@@ -396,6 +402,21 @@ export function LessonsCalendarPage({
       scope: nextScope,
     });
   }
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("view")) {
+      const fromUrl = parseCalendarView(params.get("view"));
+      writePersistedCalendarView(fromUrl);
+      return;
+    }
+    const stored = readPersistedCalendarView();
+    if (stored && stored !== view) {
+      pushQuery({ view: stored });
+    }
+    // Ripristino vista salvata solo al primo mount (Casa / calendario senza ?view=).
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount once
+  }, []);
 
   const scopeIncludesBookings =
     bookingsOnly || scope === "prenotazioni" || scope === "tutto";
