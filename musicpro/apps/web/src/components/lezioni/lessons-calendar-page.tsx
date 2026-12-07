@@ -31,7 +31,7 @@ import {
   parseExternalEventId,
   resolveBookingIdFromCalendarEvent,
 } from "@/components/lezioni/calendar-bookings";
-import { LessonAttendancePanel } from "@/components/lezioni/lesson-attendance-panel";
+import { LessonCalendarDetailDialog } from "@/components/lezioni/lesson-calendar-detail-dialog";
 import {
   LessonsCalendar,
   type CalendarLesson,
@@ -161,8 +161,7 @@ export function LessonsCalendarPage({
   const [requestBusy, setRequestBusy] = useState(false);
   const [requestError, setRequestError] = useState<string | null>(null);
   const [actionLesson, setActionLesson] = useState<CalendarLesson | null>(null);
-  const [attendanceLesson, setAttendanceLesson] =
-    useState<CalendarLesson | null>(null);
+  const [detailLesson, setDetailLesson] = useState<CalendarLesson | null>(null);
   const [bookingDialog, setBookingDialog] = useState<
     | { mode: "create"; draft: BookingCalendarDraft }
     | { mode: "edit"; bookingId: string }
@@ -414,7 +413,7 @@ export function LessonsCalendarPage({
     const bookingId = resolveBookingIdFromCalendarEvent(lessonId, lesson);
     if (bookingId) {
       if (canManageBookingEvents) {
-        setAttendanceLesson(null);
+        setDetailLesson(null);
         setActionLesson(null);
         setBookingDialog({ mode: "edit", bookingId });
       } else {
@@ -425,7 +424,7 @@ export function LessonsCalendarPage({
     const externalId = parseExternalEventId(lessonId);
     if (externalId) {
       if (canManageBookingEvents) {
-        setAttendanceLesson(null);
+        setDetailLesson(null);
         setActionLesson(null);
         if (lesson?.startsAt && lesson.endsAt) {
           setBookingDialog({
@@ -445,7 +444,7 @@ export function LessonsCalendarPage({
     const hold = lessonId.startsWith("hold:");
     if (!hold && memberId) {
       setActionLesson(null);
-      setAttendanceLesson((current) =>
+      setDetailLesson((current) =>
         current?.id === lesson.id ? null : lesson,
       );
       return;
@@ -830,33 +829,23 @@ export function LessonsCalendarPage({
         />
       </div>
 
-      {attendanceLesson && memberId ? (
+      {detailLesson && memberId ? (
         <Dialog
-          title="Registro"
+          title="Lezione"
           wide
-          onClose={() => setAttendanceLesson(null)}
+          onClose={() => setDetailLesson(null)}
         >
-          <p className="text-sm text-neutral-600">
-            #{attendanceLesson.sequenceNumber}{" "}
-            {attendanceLesson.courseName.trim() ||
-              attendanceLesson.studentNames[0] ||
-              "Lezione"}
-          </p>
-          {attendanceLesson.hasAttendance && !isStaff ? (
-            <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-              Presenze già segnate: puoi modificarle se il mese è aperto e
-              sei nella finestra di 14 giorni. Per spostare la lezione serve
-              prima lo sblocco in segreteria.
-            </p>
-          ) : null}
-          <div className="mt-4">
-            <LessonAttendancePanel
-              lessonId={attendanceLesson.id}
-              actorMemberId={memberId}
-              isStaff={isStaff}
-              onSaved={() => void reloadLessons()}
-            />
-          </div>
+          <LessonCalendarDetailDialog
+            lesson={detailLesson}
+            memberId={memberId}
+            isStaff={isStaff}
+            canDrag={scopeIncludesLessons && canDrag}
+            rooms={rooms}
+            teachers={teachers}
+            courseDetailBasePath={courseDetailBasePath}
+            onClose={() => setDetailLesson(null)}
+            onSaved={() => reloadLessons()}
+          />
         </Dialog>
       ) : null}
 

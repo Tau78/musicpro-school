@@ -80,6 +80,7 @@ export interface CalendarLesson {
   courseStatus: CourseStatus;
   isTrial?: boolean;
   studentNames: string[];
+  titularMemberId?: string;
   titularFirstName: string | null;
   titularLastName: string | null;
   roomName: string | null;
