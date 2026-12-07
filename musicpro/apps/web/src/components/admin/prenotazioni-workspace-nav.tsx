@@ -7,18 +7,17 @@ import {
   AdminWorkspaceNav,
   type AdminWorkspaceNavGroup,
 } from "@/components/admin/admin-workspace-nav";
+import { SALE_PRENOTAZIONI_HREFS } from "@/lib/admin/stats-nav";
+
 export type PrenotazioniNavGroup = AdminWorkspaceNavGroup;
 
 export const ADMIN_PRENOTAZIONI_NAV: readonly PrenotazioniNavGroup[] = [
   {
-    label: "Calendario",
+    label: "Sale e prenotazioni",
     items: [
-      { href: "/admin/prenotazioni/calendario", label: "Calendario" },
+      { href: SALE_PRENOTAZIONI_HREFS.calendario, label: "Calendario sale" },
+      { href: SALE_PRENOTAZIONI_HREFS.promo, label: "Promo" },
     ],
-  },
-  {
-    label: "Promo",
-    items: [{ href: "/admin/prenotazioni/last-minute", label: "Last minute" }],
   },
 ] as const;
 
@@ -42,15 +41,22 @@ function IconCalendar({ className = "h-3.5 w-3.5" }: { className?: string }) {
 }
 
 const ITEM_ICONS: Record<string, ReactNode> = {
-  Calendario: <IconCalendar />,
+  "Calendario sale": <IconCalendar />,
+  Promo: <IconCalendar />,
 };
 
 function resolvePrenotazioniActiveHref(pathname: string): string | null {
-  if (pathname === "/admin/prenotazioni/calendario") {
-    return "/admin/prenotazioni/calendario";
+  if (
+    pathname === SALE_PRENOTAZIONI_HREFS.calendario ||
+    pathname.startsWith(`${SALE_PRENOTAZIONI_HREFS.calendario}/`)
+  ) {
+    return SALE_PRENOTAZIONI_HREFS.calendario;
   }
-  if (pathname === "/admin/prenotazioni/last-minute") {
-    return "/admin/prenotazioni/last-minute";
+  if (
+    pathname === SALE_PRENOTAZIONI_HREFS.promo ||
+    pathname.startsWith(`${SALE_PRENOTAZIONI_HREFS.promo}/`)
+  ) {
+    return SALE_PRENOTAZIONI_HREFS.promo;
   }
   return null;
 }
@@ -64,10 +70,10 @@ export function PrenotazioniWorkspaceNav() {
 
   return (
     <AdminWorkspaceNav
-      title="Prenotazioni"
+      title="Sale e prenotazioni"
       groups={ADMIN_PRENOTAZIONI_NAV}
       activeHref={activeHref}
-      segmentAriaLabel="Sezioni prenotazioni"
+      segmentAriaLabel="Sezioni sale e prenotazioni"
       itemIcons={ITEM_ICONS}
     />
   );
