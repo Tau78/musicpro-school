@@ -7,7 +7,10 @@ import {
   AdminWorkspaceNav,
   type AdminWorkspaceNavGroup,
 } from "@/components/admin/admin-workspace-nav";
-import { STATS_SUBSECTION_HREFS } from "@/lib/admin/stats-nav";
+import {
+  SALE_PRENOTAZIONI_HREFS,
+  STATS_SUBSECTION_HREFS,
+} from "@/lib/admin/stats-nav";
 
 export type StatsNavGroup = AdminWorkspaceNavGroup;
 
@@ -17,8 +20,12 @@ export const ADMIN_STATS_NAV: readonly StatsNavGroup[] = [
     items: [{ href: STATS_SUBSECTION_HREFS.panoramica, label: "Panoramica" }],
   },
   {
-    label: "Sale",
-    items: [{ href: STATS_SUBSECTION_HREFS.utilizzo, label: "Utilizzo" }],
+    label: "Sale e prenotazioni",
+    items: [
+      { href: STATS_SUBSECTION_HREFS.utilizzo, label: "Utilizzo" },
+      { href: SALE_PRENOTAZIONI_HREFS.promo, label: "Promo" },
+      { href: SALE_PRENOTAZIONI_HREFS.calendario, label: "Calendario sale" },
+    ],
   },
 ] as const;
 
@@ -74,9 +81,30 @@ function IconCalendar({ className = "h-3.5 w-3.5" }: { className?: string }) {
   );
 }
 
+function IconPromo({ className = "h-3.5 w-3.5" }: { className?: string }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden
+    >
+      <path d="M12 2 4 7v10l8 5 8-5V7l-8-5Z" />
+      <path d="M12 22V12M4 7l8 5 8-5" />
+    </svg>
+  );
+}
+
 const ITEM_ICONS: Record<string, ReactNode> = {
   Panoramica: <IconChart />,
   Utilizzo: <IconCalendar />,
+  Promo: <IconPromo />,
+  "Calendario sale": <IconCalendar />,
 };
 
 export function StatsWorkspaceNav() {

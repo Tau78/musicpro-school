@@ -10,7 +10,14 @@
  * Chrome admin: navy --brand, accent oro --brand-accent, card rounded-xl
  */
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 import {
   formatEuro,
@@ -139,6 +146,10 @@ export interface LessonsCalendarProps {
   highlightDay?: string | null;
   /** Indicatori last minute su slot liberi (admin prenotazioni). */
   lastMinuteMarkers?: BookingCalendarLastMinuteMarker[];
+  filterAccordion?: {
+    content: ReactNode;
+    trailing: ReactNode;
+  };
 }
 
 const ROME = "Europe/Rome";
@@ -223,6 +234,7 @@ export function LessonsCalendar({
   highlightDay,
   lastMinuteMarkers,
   colorByRoom = false,
+  filterAccordion,
 }: LessonsCalendarProps) {
   const colorContext = useMemo(
     () => buildCalendarColorContext(colorByRoom, rooms),
@@ -541,6 +553,7 @@ export function LessonsCalendar({
         onNext={goNext}
         onToday={goToday}
         onViewChange={onViewChange}
+        filterAccordion={filterAccordion}
       />
 
       <div
@@ -1473,12 +1486,12 @@ function LessonCard({
         </p>
       ) : null}
       {isBooking ? (
-        <p className="pointer-events-none truncate text-[9px] font-medium text-neutral-600">
-          {bookingChipLabel(lesson)}
+        <p className="pointer-events-none truncate text-[9px] font-semibold text-[var(--brand)]">
+          {bookingEventChip(lesson)}
         </p>
       ) : null}
-      {lessonKindChip ? (
-        <p className="pointer-events-none truncate text-[9px] font-medium text-neutral-600">
+      {lessonKindChip || (!isBooking && !isExternal && colorContext.colorByRoom) ? (
+        <p className="pointer-events-none truncate text-[9px] font-semibold text-amber-900/80">
           Lezione
         </p>
       ) : null}
@@ -1835,6 +1848,11 @@ function bookingChipLabel(lesson: CalendarLesson): string {
   if (lesson.bookingStatus === "pending_approval") return "Da approvare";
   if (lesson.proviDaSolo) return "Da solo";
   return "Sala";
+}
+
+function bookingEventChip(lesson: CalendarLesson): string {
+  const detail = bookingChipLabel(lesson);
+  return detail === "Sala" ? "Prova" : `Prova · ${detail}`;
 }
 
 function lessonTitle(lesson: CalendarLesson): string {

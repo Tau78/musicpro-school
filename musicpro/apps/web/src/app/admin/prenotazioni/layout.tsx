@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 
-import { PrenotazioniWorkspaceNav } from "@/components/admin/prenotazioni-workspace-nav";
+import { PrenotazioniLayoutNav } from "@/components/admin/prenotazioni-layout-nav";
 
 export default function AdminPrenotazioniLayout({
   children,
@@ -10,7 +10,7 @@ export default function AdminPrenotazioniLayout({
   return (
     <div className="space-y-3 sm:space-y-4">
       <Suspense fallback={null}>
-        <PrenotazioniWorkspaceNav />
+        <PrenotazioniLayoutNav />
       </Suspense>
       <div className="min-w-0">{children}</div>
     </div>

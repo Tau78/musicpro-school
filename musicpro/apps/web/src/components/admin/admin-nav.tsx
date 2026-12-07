@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMemo, useOptimistic, useTransition, type ReactNode } from "react";
 
+import { isSalePrenotazioniAdminPath, isStatsPath } from "@/lib/admin/stats-nav";
 import {
   NavIconCalendar,
   NavIconCredits,
@@ -315,11 +316,12 @@ function isNavItemActive(
     );
   }
   if (key === "market") return pathname.startsWith("/admin/market");
-  if (key === "stats") return pathname.startsWith("/admin/stats");
+  if (key === "stats") return isStatsPath(pathname);
   if (key === "prenotazioni") {
     return (
       pathname.startsWith("/admin/prenotazioni") &&
-      !pathname.startsWith("/admin/prenotazioni/lista")
+      !pathname.startsWith("/admin/prenotazioni/lista") &&
+      !isSalePrenotazioniAdminPath(pathname)
     );
   }
   if (key === "prove") {
