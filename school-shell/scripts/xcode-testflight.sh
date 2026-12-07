@@ -60,10 +60,9 @@ BUILD_NUM="${BUILD_NUM:-1}"
 
 if [[ "$BUMP" == "1" ]]; then
   echo "→ Incremento build number"
-  (cd "$ROOT" && xcrun agvtool next-version -all >/dev/null) || true
-  BUILD_NUM="$(xcodebuild -project "$PROJECT" -scheme "$SCHEME" -showBuildSettings 2>/dev/null | awk '/CURRENT_PROJECT_VERSION / {print $3; exit}')"
+  BUILD_NUM="$(xcodebuild -project "$PROJECT" -scheme "$SCHEME" -showBuildSettings 2>/dev/null | awk '/CURRENT_PROJECT_VERSION / {print $3; exit}' | tr -d '\r')"
   BUILD_NUM="${BUILD_NUM:-1}"
-  # agvtool spesso non muove il pbxproj: forza N+1 se è numerico, altrimenti timestamp.
+  # Solo +1 sul valore in pbxproj (niente agvtool: può desincronizzare e riusare build già su ASC).
   if [[ "$BUILD_NUM" =~ ^[0-9]+$ ]]; then
     BUILD_NUM="$((BUILD_NUM + 1))"
   else
@@ -163,7 +162,10 @@ if [[ ! -e "$KEY_DEST" ]] || ! cmp -s "$ASC_KEY_PATH" "$KEY_DEST" 2>/dev/null; t
 fi
 
 echo "→ Upload to App Store Connect (API key $ASC_KEY_ID)"
-xcrun altool --upload-app --type ios --file "$IPA" --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+if ! xcrun altool --upload-app --type ios --file "$IPA" --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"; then
+  echo "ERRORE: upload TestFlight fallito (cfBundleVersion $BUILD_NUM già su ASC?)." >&2
+  exit 1
+fi
 
 echo "→ Assegno build $BUILD_NUM al gruppo Test (tester andreoni.mauro@gmail.com)"
 if [[ -f "$REPO_ROOT/scripts/asc-assign-testflight.mjs" ]]; then
