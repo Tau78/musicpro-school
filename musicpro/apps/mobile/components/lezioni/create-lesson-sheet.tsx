@@ -38,7 +38,9 @@ import {
   type CreateLessonFormData,
   type CreateLessonTerm,
 } from "@/components/lezioni/load-create-lesson-data";
+import { useAuth } from "@/contexts/AuthContext";
 import { createClient } from "@/lib/supabase";
+import { getWebBaseUrl } from "@/lib/web-url";
 
 export type CreateLessonType = "singola" | "corso" | "collettivo";
 
@@ -188,6 +190,7 @@ export function CreateLessonSheet({
 }: CreateLessonSheetProps) {
   const insets = useSafeAreaInsets();
   const supabase = useMemo(() => createClient(), []);
+  const { session } = useAuth();
   const staffHint = isLessonStaff(roles);
 
   const [step, setStep] = useState<"tipo" | "form">("tipo");
@@ -217,6 +220,7 @@ export function CreateLessonSheet({
   const [titularMemberId, setTitularMemberId] = useState(actorMemberId);
   const [studentIds, setStudentIds] = useState<string[]>([]);
   const [studentQuery, setStudentQuery] = useState("");
+  const [invitedMembers, setInvitedMembers] = useState<MemberSummary[]>([]);
 
   // Trial fields
   const [firstName, setFirstName] = useState("");
@@ -260,6 +264,7 @@ export function CreateLessonSheet({
     setOnline(false);
     setStudentIds([]);
     setStudentQuery("");
+    setInvitedMembers([]);
     setPriceEur("");
     setOpeningPrepaid("");
     setFirstName("");
@@ -387,11 +392,19 @@ export function CreateLessonSheet({
     setStudentIds((prev) => prev.filter((row) => row !== id));
   }
 
-  const studentMatches = useMemo(() => {
+  const rosterMembers = useMemo(() => {
     if (!data) return [];
+    const byId = new Map(data.members.map((row) => [row.id, row]));
+    for (const invited of invitedMembers) {
+      if (!byId.has(invited.id)) byId.set(invited.id, invited);
+    }
+    return [...byId.values()];
+  }, [data, invitedMembers]);
+
+  const studentMatches = useMemo(() => {
     const term = studentQuery.trim().toLowerCase();
     const selected = new Set(studentIds);
-    return data.members
+    return rosterMembers
       .filter((row) => row.isActive && !selected.has(row.id))
       .filter((row) => {
         if (!term) return true;
@@ -400,7 +413,32 @@ export function CreateLessonSheet({
         return hay.includes(term);
       })
       .slice(0, 8);
-  }, [data, studentIds, studentQuery]);
+  }, [rosterMembers, studentIds, studentQuery]);
+
+  const handleAssociateInvited = useCallback(
+    (row: { id: string; firstName: string; lastName: string; email: string | null }) => {
+      const summary: MemberSummary = {
+        id: row.id,
+        firstName: row.firstName,
+        lastName: row.lastName,
+        email: row.email,
+        memberNumber: null,
+        phone: null,
+        telegramChatId: null,
+        isActive: true,
+        isEnrollmentDraft: true,
+        draftExpiresAt: null,
+      };
+      setInvitedMembers((prev) => {
+        if (prev.some((item) => item.id === summary.id)) return prev;
+        return [...prev, summary];
+      });
+      addStudent(summary.id);
+    },
+    // addStudent is stable enough via closure when studentIds change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [lessonType, maxStudents],
+  );
 
   async function handleSubmitCourse() {
     if (!data || !lessonType || lessonType === "singola") return;
@@ -832,6 +870,9 @@ export function CreateLessonSheet({
                   studentMatches={studentMatches}
                   addStudent={addStudent}
                   removeStudent={removeStudent}
+                  accessToken={session?.accessToken ?? null}
+                  webBaseUrl={getWebBaseUrl()}
+                  onAssociateInvited={handleAssociateInvited}
                 />
               )}
 
@@ -1179,6 +1220,9 @@ function CourseFields({
   studentMatches,
   addStudent,
   removeStudent,
+  accessToken,
+  webBaseUrl,
+  onAssociateInvited,
 }: {
   data: CreateLessonFormData;
   lessonType: CreateLessonType;
@@ -1212,7 +1256,86 @@ function CourseFields({
   studentMatches: MemberSummary[];
   addStudent: (id: string) => void;
   removeStudent: (id: string) => void;
+  accessToken: string | null;
+  webBaseUrl: string;
+  onAssociateInvited: (row: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string | null;
+  }) => void;
 }) {
+  const [inviteNome, setInviteNome] = useState("");
+  const [inviteCognome, setInviteCognome] = useState("");
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteBusy, setInviteBusy] = useState(false);
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const [inviteOk, setInviteOk] = useState<string | null>(null);
+
+  async function handleInviteSend() {
+    setInviteBusy(true);
+    setInviteError(null);
+    setInviteOk(null);
+    if (!inviteNome.trim() || !inviteCognome.trim() || !inviteEmail.trim()) {
+      setInviteBusy(false);
+      setInviteError("Nome, cognome e email sono obbligatori.");
+      return;
+    }
+    if (!accessToken) {
+      setInviteBusy(false);
+      setInviteError("Sessione scaduta: esci e rientra.");
+      return;
+    }
+    try {
+      const res = await fetch(
+        `${webBaseUrl}/api/lezioni/associate-enrollment-invite`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({
+            nome: inviteNome,
+            cognome: inviteCognome,
+            email: inviteEmail,
+          }),
+        },
+      );
+      const payload = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        message?: string;
+        memberId?: string;
+        firstName?: string;
+        lastName?: string;
+        emailSent?: boolean;
+        warning?: string | null;
+      };
+      if (!res.ok || !payload.success || !payload.memberId) {
+        setInviteError(payload.message ?? "Invio non riuscito.");
+        return;
+      }
+      onAssociateInvited({
+        id: payload.memberId,
+        firstName: payload.firstName || inviteNome.trim(),
+        lastName: payload.lastName || inviteCognome.trim(),
+        email: inviteEmail.trim(),
+      });
+      setInviteOk(
+        payload.emailSent
+          ? "Link inviato. Allievo selezionato in bozza."
+          : "Bozza creata; invia il link dalla segreteria se serve.",
+      );
+      setInviteNome("");
+      setInviteCognome("");
+      setInviteEmail("");
+    } catch {
+      setInviteError("Errore di rete.");
+    } finally {
+      setInviteBusy(false);
+    }
+  }
+
   const membersById = useMemo(
     () => new Map(data.members.map((row) => [row.id, row])),
     [data.members],
@@ -1404,6 +1527,53 @@ function CourseFields({
             <Text style={styles.matchText}>{memberLabel(row)}</Text>
           </Pressable>
         ))}
+      </View>
+
+      <View style={styles.inviteBox}>
+        <Text style={styles.inviteTitle}>Allievo non in rubrica?</Text>
+        <Text style={styles.mutedSmall}>
+          Link iscrizione + quota (24 ore), modulo precompilato.
+        </Text>
+        <Field label="Nome">
+          <TextInput
+            style={styles.input}
+            value={inviteNome}
+            onChangeText={setInviteNome}
+            autoCapitalize="words"
+          />
+        </Field>
+        <Field label="Cognome">
+          <TextInput
+            style={styles.input}
+            value={inviteCognome}
+            onChangeText={setInviteCognome}
+            autoCapitalize="words"
+          />
+        </Field>
+        <Field label="Email">
+          <TextInput
+            style={styles.input}
+            value={inviteEmail}
+            onChangeText={setInviteEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+          />
+        </Field>
+        <Pressable
+          style={[styles.inviteButton, inviteBusy && styles.buttonDisabled]}
+          onPress={() => void handleInviteSend()}
+          disabled={inviteBusy}
+        >
+          {inviteBusy ? (
+            <ActivityIndicator color="#fff" />
+          ) : (
+            <Text style={styles.inviteButtonText}>INVIA</Text>
+          )}
+        </Pressable>
+        {inviteError ? (
+          <Text style={styles.errorText}>{inviteError}</Text>
+        ) : null}
+        {inviteOk ? <Text style={styles.successText}>{inviteOk}</Text> : null}
       </View>
     </View>
   );
@@ -1619,6 +1789,44 @@ const styles = StyleSheet.create({
   matchText: {
     fontSize: 14,
     color: "#222",
+  },
+  inviteBox: {
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#d4d4d4",
+    borderStyle: "dashed",
+    backgroundColor: "#fafafa",
+    gap: 4,
+  },
+  inviteTitle: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: NAVY,
+  },
+  inviteButton: {
+    marginTop: 8,
+    backgroundColor: NAVY,
+    borderRadius: 10,
+    paddingVertical: 12,
+    alignItems: "center",
+  },
+  inviteButtonText: {
+    color: "#fff",
+    fontSize: 14,
+    fontWeight: "700",
+    letterSpacing: 0.5,
+  },
+  errorText: {
+    marginTop: 6,
+    fontSize: 13,
+    color: "#b91c1c",
+  },
+  successText: {
+    marginTop: 6,
+    fontSize: 13,
+    color: "#047857",
   },
   submitButton: {
     marginTop: 16,

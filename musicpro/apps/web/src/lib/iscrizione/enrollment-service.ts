@@ -1680,6 +1680,81 @@ export async function creaIscrizioneContantiEInvia(input: {
   };
 }
 
+/** Lezioni / docente: bozza anagrafica + magic link 24h (quota online sul form). */
+export async function invitaNuovoAssociatoIscrizione(input: {
+  nome: string;
+  cognome: string;
+  email: string;
+}): Promise<{
+  success: boolean;
+  link?: string;
+  emailSent?: boolean;
+  emailError?: string;
+  memberId?: string;
+  message?: string;
+  warning?: string;
+  memberName?: string;
+  firstName?: string;
+  lastName?: string;
+}> {
+  const nome = formText(input.nome);
+  const cognome = formText(input.cognome);
+  const email = formText(input.email).toLowerCase();
+
+  if (!nome || !cognome) {
+    return { success: false, message: "Nome e cognome obbligatori." };
+  }
+  if (!email || !EMAIL_RE.test(email)) {
+    return { success: false, message: "Email non valida." };
+  }
+
+  const db = createServiceRoleClient();
+  const created = await findOrCreateCashEnrollmentMember(
+    db,
+    nome,
+    cognome,
+    email,
+  );
+  const member = created.member;
+
+  const existingCf = String(member.tax_code || "").trim();
+  if (existingCf && !member.is_enrollment_draft) {
+    return {
+      success: false,
+      message:
+        "Questo associato è già in anagrafica: cercalo nella rubrica oppure chiedi alla segreteria.",
+    };
+  }
+
+  const token = await storeMagicToken(db, email, { memberId: member.id });
+  const link = iscrizioneLinkFromToken(token);
+  const greeting =
+    String(member.first_name || "").trim() || nome || "Associato";
+  const mail = await sendMagicLinkEmail(email, link, greeting, "default");
+
+  const newName = `${nome} ${cognome}`.trim();
+  let warning: string | undefined;
+  if (
+    created.reusedEmail &&
+    created.previousName &&
+    created.previousName.toLowerCase() !== newName.toLowerCase()
+  ) {
+    warning = `Questa email era già collegata a «${created.previousName}»: anagrafica aggiornata a «${newName}».`;
+  }
+
+  return {
+    success: true,
+    link,
+    emailSent: mail.sent,
+    emailError: mail.error,
+    memberId: member.id,
+    memberName: greeting,
+    firstName: nome,
+    lastName: cognome,
+    warning,
+  };
+}
+
 async function valutaDuplicatoIscrizione(
   db: Db,
   data: EnrollmentFormData,

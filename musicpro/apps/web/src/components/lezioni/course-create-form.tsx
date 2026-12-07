@@ -16,6 +16,10 @@ import {
 /** Allineato al wallet (rette pack): un pagamento = N lezioni a credito. */
 export const COURSE_PACK_LESSON_COUNT = 4;
 
+import {
+  AssociateEnrollmentInviteForm,
+  type InvitedAssociateSummary,
+} from "@/components/lezioni/associate-enrollment-invite-form";
 import { WEEKDAY_LABELS } from "@/components/lezioni/course-labels";
 import { createClient } from "@/lib/supabase/client";
 
@@ -198,6 +202,7 @@ export function CourseCreateForm({
   const [warnings, setWarnings] = useState<string[]>([]);
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [draftReady, setDraftReady] = useState(false);
+  const [invitedMembers, setInvitedMembers] = useState<MemberSummary[]>([]);
 
   useEffect(() => {
     const draft = readDraft();
@@ -275,9 +280,16 @@ export function CourseCreateForm({
   ]);
 
   const maxSelectable = kind === "gruppo" ? maxStudents : 1;
+  const rosterMembers = useMemo(() => {
+    const byId = new Map(members.map((row) => [row.id, row]));
+    for (const invited of invitedMembers) {
+      if (!byId.has(invited.id)) byId.set(invited.id, invited);
+    }
+    return [...byId.values()];
+  }, [members, invitedMembers]);
   const membersById = useMemo(
-    () => new Map(members.map((row) => [row.id, row])),
-    [members],
+    () => new Map(rosterMembers.map((row) => [row.id, row])),
+    [rosterMembers],
   );
   const selectedStudents = studentIds
     .map((id) => membersById.get(id))
@@ -301,7 +313,7 @@ export function CourseCreateForm({
   const studentMatches = useMemo(() => {
     const term = studentQuery.trim().toLowerCase();
     const selected = new Set(studentIds);
-    return members
+    return rosterMembers
       .filter((row) => row.isActive && !selected.has(row.id))
       .filter((row) => {
         if (!term) return true;
@@ -309,7 +321,27 @@ export function CourseCreateForm({
         return hay.includes(term);
       })
       .slice(0, 8);
-  }, [members, studentIds, studentQuery]);
+  }, [rosterMembers, studentIds, studentQuery]);
+
+  function handleAssociateInvited(row: InvitedAssociateSummary) {
+    const summary: MemberSummary = {
+      id: row.id,
+      firstName: row.firstName,
+      lastName: row.lastName,
+      email: row.email,
+      memberNumber: null,
+      phone: null,
+      telegramChatId: null,
+      isActive: true,
+      isEnrollmentDraft: true,
+      draftExpiresAt: null,
+    };
+    setInvitedMembers((prev) => {
+      if (prev.some((item) => item.id === summary.id)) return prev;
+      return [...prev, summary];
+    });
+    addStudent(summary.id);
+  }
 
   function addStudent(id: string) {
     setStudentIds((prev) => {
@@ -531,6 +563,7 @@ export function CourseCreateForm({
                   )}
                 </ul>
               ) : null}
+              <AssociateEnrollmentInviteForm onInvited={handleAssociateInvited} />
             </div>
           ) : null}
         </div>
