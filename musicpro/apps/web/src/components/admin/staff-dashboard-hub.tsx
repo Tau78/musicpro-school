@@ -2,9 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import {
-  type AdminBookingListItem,
   type CalendarLesson,
-  formatBookingDateTime,
   getRomeMinutesFromMidnight,
   minutesToTimeLabel,
   type Room,
@@ -16,8 +14,6 @@ import {
   lessonCourseId,
   oggiLessonTitle,
 } from "@/lib/lezioni/oggi-lesson";
-import { roomVisualFromName } from "@/lib/ui/associate-theme";
-
 export interface StaffDashboardHubProps {
   showBookings: boolean;
   showStaffLessons: boolean;
@@ -27,7 +23,6 @@ export interface StaffDashboardHubProps {
   /** Dove porta il numerino Lezioni: coda operativa o richieste corso. */
   lessonsAlertHref?: string;
   arrearsCount: number;
-  upcomingBookings: AdminBookingListItem[];
   bookingRooms?: Room[];
   todayLessons: CalendarLesson[];
   today?: string;
@@ -157,7 +152,6 @@ export function StaffDashboardHub({
   codaCount,
   lessonsAlertHref = "/admin/lezioni/corsi#da-fare",
   arrearsCount,
-  upcomingBookings,
   bookingRooms = [],
   todayLessons,
   today = "",
@@ -173,7 +167,6 @@ export function StaffDashboardHub({
     ? "/admin/lezioni/corsi"
     : "/lezioni/corsi";
 
-  const moreBookings = upcomingBookings.slice(0, 4);
   const moreLessons = todayLessons.slice(0, 4);
 
   const todoItems: { href: string; label: string }[] = [];
@@ -260,74 +253,30 @@ export function StaffDashboardHub({
         </div>
       ) : null}
 
-      {moreBookings.length > 0 || moreLessons.length > 0 ? (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {moreBookings.length > 0 ? (
-            <section className="glass-card p-3 sm:p-4">
-              <div className="mb-1 flex items-center justify-between gap-2">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
-                  Prenotazioni
-                </h2>
-                <Link
-                  href="/admin/prove"
-                  className="text-xs font-medium text-[var(--brand)] hover:underline"
-                >
-                  Prove
-                </Link>
-              </div>
-              <div className="divide-y divide-neutral-200/80">
-                {moreBookings.map((booking) => {
-                  const memberName = booking.member
-                    ? `${booking.member.first_name} ${booking.member.last_name}`.trim()
-                    : "Associato";
-                  const roomVisual = roomVisualFromName(
-                    booking.room?.name ?? "",
-                  );
-                  return (
-                    <CompactRow
-                      key={booking.id}
-                      href={`/admin/prenotazioni/${booking.id}`}
-                      title={booking.room?.name ?? "Sala"}
-                      meta={`${formatBookingDateTime(booking.start_at, booking.end_at)} · ${memberName}`}
-                      trailing={
-                        <span
-                          className="h-2 w-2 shrink-0 rounded-full"
-                          style={{ backgroundColor: roomVisual.color }}
-                        />
-                      }
-                    />
-                  );
-                })}
-              </div>
-            </section>
-          ) : null}
-
-          {moreLessons.length > 0 ? (
-            <section className="glass-card p-3 sm:p-4">
-              <div className="mb-1 flex items-center justify-between gap-2">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
-                  Lezioni oggi
-                </h2>
-                <Link
-                  href={lessonsTodayHref}
-                  className="text-xs font-medium text-[var(--brand)] hover:underline"
-                >
-                  Registro
-                </Link>
-              </div>
-              <div className="divide-y divide-neutral-200/80">
-                {moreLessons.map((lesson) => (
-                  <CompactRow
-                    key={lesson.id}
-                    href={`${courseDetailBasePath}/${lessonCourseId(lesson)}`}
-                    title={oggiLessonTitle(lesson)}
-                    meta={`${lessonTimeLabel(lesson)}${lesson.roomName ? ` · ${lesson.roomName}` : ""}`}
-                  />
-                ))}
-              </div>
-            </section>
-          ) : null}
-        </div>
+      {moreLessons.length > 0 ? (
+        <section className="glass-card p-3 sm:p-4">
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+              Lezioni oggi
+            </h2>
+            <Link
+              href={lessonsTodayHref}
+              className="text-xs font-medium text-[var(--brand)] hover:underline"
+            >
+              Registro
+            </Link>
+          </div>
+          <div className="divide-y divide-neutral-200/80">
+            {moreLessons.map((lesson) => (
+              <CompactRow
+                key={lesson.id}
+                href={`${courseDetailBasePath}/${lessonCourseId(lesson)}`}
+                title={oggiLessonTitle(lesson)}
+                meta={`${lessonTimeLabel(lesson)}${lesson.roomName ? ` · ${lesson.roomName}` : ""}`}
+              />
+            ))}
+          </div>
+        </section>
       ) : null}
     </div>
   );
