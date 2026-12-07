@@ -40,6 +40,7 @@ import {
   type MoveScope,
 } from "@/components/lezioni/lessons-calendar";
 import { lessonCourseId } from "@/lib/lezioni/oggi-lesson";
+import type { CalendarRoomOption } from "@/lib/lezioni/calendar-room-options";
 import {
   calendarBounds,
   calendarIncludesNonSchool,
@@ -63,7 +64,7 @@ export interface LessonsCalendarPageProps {
     gridCloseMinute: number;
     slotGranularityMinutes?: number;
   };
-  rooms: { id: string; name: string }[];
+  rooms: CalendarRoomOption[];
   /** Sale complete per modifica/creazione prenotazioni (solo bookingsOnly). */
   bookingRooms?: Room[];
   teachers?: { id: string; label: string }[];
@@ -141,6 +142,7 @@ export function LessonsCalendarPage({
     bookingsOnly ? "prenotazioni" : initialScope,
   );
   const unified = filterLayout === "unified" && !bookingsOnly;
+  const colorByRoom = bookingsOnly || mode === "sala" || unified;
   const scopeOptions = useMemo(
     () =>
       availableScopes.filter((entry) =>
@@ -746,24 +748,38 @@ export function LessonsCalendarPage({
             )}
           </div>
 
-          <span className="mt-1 flex items-center gap-2.5 text-[10px] text-neutral-500 sm:mt-0 sm:gap-3 sm:text-[11px]">
+          <span className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] text-neutral-500 sm:mt-0 sm:gap-x-3 sm:text-[11px]">
             {scopeIncludesLessons ? (
-              <span className="inline-flex items-center gap-1">
-                <span className="h-1.5 w-1.5 rounded-sm bg-amber-300" />
-                Lezioni
-              </span>
+              colorByRoom ? (
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-2.5 w-3 rounded-sm border border-dashed border-neutral-500 bg-emerald-100" />
+                  Lezione
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-1.5 w-1.5 rounded-sm bg-amber-300" />
+                  Lezioni
+                </span>
+              )
             ) : null}
             {scopeIncludesBookings ? (
               <>
                 <span className="inline-flex items-center gap-1">
-                  <span className="h-1.5 w-1.5 rounded-sm bg-emerald-400" />
-                  Prenotazioni
+                  <span
+                    className={`h-2.5 w-3 rounded-sm border bg-emerald-100 ${
+                      colorByRoom ? "border-emerald-500" : "border-transparent"
+                    }`}
+                  />
+                  Prenotazione
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <span className="h-1.5 w-1.5 rounded-sm bg-neutral-300" />
                   Esterno
                 </span>
               </>
+            ) : null}
+            {colorByRoom && scopeIncludesLessons ? (
+              <span className="text-neutral-400">Colore = sala</span>
             ) : null}
           </span>
         </div>
@@ -790,6 +806,7 @@ export function LessonsCalendarPage({
           moveSingleScope={bookingsOnly || scope === "prenotazioni"}
           showTeacherName={isStaff}
           rooms={rooms}
+          colorByRoom={colorByRoom}
           highlightDay={highlight}
           onMove={handleMove}
           onOpenLesson={handleOpenLesson}

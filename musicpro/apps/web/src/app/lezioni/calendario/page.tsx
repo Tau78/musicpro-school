@@ -19,6 +19,7 @@ import {
   isIsoDate,
   parseCalendarView,
 } from "@/lib/lezioni/calendar-range";
+import { calendarRoomOptionsFromRooms } from "@/lib/lezioni/calendar-room-options";
 import { createClient } from "@/lib/supabase/server";
 
 interface PageProps {
@@ -87,7 +88,7 @@ export default async function LezioniCalendarioPage({
           gridCloseMinute: settings?.gridCloseMinute ?? 1380,
           slotGranularityMinutes: settings?.slotGranularityMinutes ?? 15,
         }}
-        rooms={rooms.map((room) => ({ id: room.id, name: room.name }))}
+        rooms={calendarRoomOptionsFromRooms(rooms)}
         initialView={view}
         initialDate={anchorDate}
         isStaff={false}
