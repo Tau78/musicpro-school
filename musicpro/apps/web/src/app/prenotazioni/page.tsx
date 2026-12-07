@@ -28,7 +28,6 @@ import {
   isSlotInProviSchedule,
   listMyBands,
   listProviSchedule,
-  resolveDefaultBookingBandId,
   listRooms,
   peekRoomAvailabilityCache,
   requestBookingCreditsPayment,
@@ -50,10 +49,6 @@ import { AuthSignInPanel } from "@/components/auth/auth-sign-in-panel";
 import { AssociateHeaderNav } from "@/components/dashboard/associate-header-nav";
 import { SiteHeader } from "@/components/layout/site-header";
 import { BandSelectStep } from "@/components/prenotazioni/band-select-step";
-import {
-  SessionTypeStep,
-  type SessionType,
-} from "@/components/prenotazioni/session-type-step";
 import { RoomPickerGrid } from "@/components/prenotazioni/room-picker-grid";
 import { BookingPaymentReturnNotice } from "@/components/prenotazioni/booking-payment-return";
 import { PrenotazioniWelcomeHero } from "@/components/prenotazioni/welcome-hero";
@@ -90,11 +85,13 @@ function PrenotazioniPageInner() {
   const searchParams = useSearchParams();
   const loadRequestId = useRef(0);
   const dopoPagamentoQuota = searchParams.get("dopoPagamento") === "1";
+  const musicaInsiemeEntry =
+    searchParams.get("musica_insieme") === "1" ||
+    searchParams.get("musica_insieme") === "true";
 
   const [stepIndex, setStepIndex] = useState(0);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [myBands, setMyBands] = useState<MyBandSummary[]>([]);
-  const [sessionType, setSessionType] = useState<SessionType>("band");
   const [selectedBandId, setSelectedBandId] = useState("");
   const [selectedRoomId, setSelectedRoomId] = useState<string>("");
   const [durationMinutes, setDurationMinutes] = useState<number>(120);
@@ -149,17 +146,13 @@ function PrenotazioniPageInner() {
     [myBands],
   );
 
-  const defaultBookingBandId = useMemo(
-    () => resolveDefaultBookingBandId(myBands),
-    [myBands],
-  );
-
-  const showSessionStep = bandRequired || canMusicaInsieme;
+  /** Flusso band / tipo sessione: solo piano prodotto — non nel wizard standard. */
+  const musicaInsiemeMode = musicaInsiemeEntry && canMusicaInsieme;
 
   const musicaInsiemeNeedsBandStep =
-    bandRequired || bookableBands.length > 0;
+    musicaInsiemeMode && (bandRequired || bookableBands.length > 0);
 
-  const isMusicaInsiemeSession = sessionType === "musica_insieme";
+  const isMusicaInsiemeSession = musicaInsiemeMode;
 
   const previewPrice = useMemo(() => {
     if (isMusicaInsiemeSession) return 0;
@@ -170,8 +163,7 @@ function PrenotazioniPageInner() {
       calculateBookingPrice(selectedRoom, durationMinutes);
     let total = base;
     if (
-      (proviDaSolo ||
-        (showSessionStep && sessionType === "provi_da_solo")) &&
+      proviDaSolo &&
       selectedRoom.provi_da_solo_enabled &&
       selectedRoom.provi_da_solo_discount_eur > 0
     ) {
@@ -188,9 +180,7 @@ function PrenotazioniPageInner() {
     proviDaSolo,
     selectedRoom,
     selectedSlot,
-    sessionType,
     isMusicaInsiemeSession,
-    showSessionStep,
   ]);
 
   const slotAllowsProviDaSolo = useMemo(() => {
@@ -226,20 +216,15 @@ function PrenotazioniPageInner() {
 
   const wizardSteps = useMemo(() => {
     const steps: { key: WizardStepKey; label: string }[] = [];
-    if (showSessionStep) {
-      steps.push({ key: "session", label: "Tipo sessione" });
-      if (sessionType === "band") {
-        steps.push({ key: "band", label: "Band" });
-      } else if (sessionType === "musica_insieme" && musicaInsiemeNeedsBandStep) {
-        steps.push({ key: "band", label: "Band" });
-      }
+    if (musicaInsiemeNeedsBandStep) {
+      steps.push({ key: "band", label: "Band" });
     }
     steps.push({ key: "room", label: "Sala" });
     steps.push({ key: "duration", label: "Durata" });
     steps.push({ key: "slot", label: "Data e orario" });
     steps.push({ key: "confirm", label: "Conferma" });
     return steps;
-  }, [musicaInsiemeNeedsBandStep, sessionType, showSessionStep]);
+  }, [musicaInsiemeNeedsBandStep]);
 
   const currentStepKey = wizardSteps[stepIndex]?.key ?? "room";
 
@@ -366,7 +351,9 @@ function PrenotazioniPageInner() {
         const [roomList, member, bands, bookingSettings] = await Promise.all([
           user ? listRooms(supabase) : Promise.resolve([] as Room[]),
           user ? getCurrentMemberWithRoles(supabase) : Promise.resolve(null),
-          user ? listMyBands(supabase).catch(() => [] as MyBandSummary[]) : Promise.resolve([] as MyBandSummary[]),
+          user && musicaInsiemeEntry
+            ? listMyBands(supabase).catch(() => [] as MyBandSummary[])
+            : Promise.resolve([] as MyBandSummary[]),
           user
             ? getBookingSettings(supabase)
             : Promise.resolve({
@@ -443,7 +430,7 @@ function PrenotazioniPageInner() {
     return () => {
       cancelled = true;
     };
-  }, [supabase]);
+  }, [musicaInsiemeEntry, supabase]);
 
   useEffect(() => {
     if (selectedRoom) {
@@ -507,7 +494,7 @@ function PrenotazioniPageInner() {
     if (
       currentStepKey !== "confirm" ||
       !memberId ||
-      sessionType === "musica_insieme"
+      isMusicaInsiemeSession
     ) {
       setCreditBalance(null);
       return;
@@ -526,7 +513,7 @@ function PrenotazioniPageInner() {
     return () => {
       cancelled = true;
     };
-  }, [memberId, currentStepKey, sessionType, supabase]);
+  }, [memberId, currentStepKey, isMusicaInsiemeSession, supabase]);
 
   function goToStepIndex(next: number) {
     setError(null);
@@ -542,18 +529,6 @@ function PrenotazioniPageInner() {
       setSelectedSlot(null);
     }
     goToStepIndex(targetIndex);
-  }
-
-  function handleSessionContinue() {
-    const skipBand =
-      sessionType === "provi_da_solo" ||
-      (sessionType === "musica_insieme" && !musicaInsiemeNeedsBandStep);
-    if (skipBand) {
-      const roomIndex = wizardSteps.findIndex((step) => step.key === "room");
-      goToStepIndex(roomIndex >= 0 ? roomIndex : stepIndex + 1);
-      return;
-    }
-    goToStepIndex(stepIndex + 1);
   }
 
   async function finalizeBooking(
@@ -622,7 +597,6 @@ function PrenotazioniPageInner() {
     setCompanionInviteIds([]);
     setCompanionQuotaOkCount(0);
     setMusicaInsiemeGuests([]);
-    setSessionType("band");
     if (bookableBands.length > 0) {
       setSelectedBandId(bookableBands[0].id);
     }
@@ -630,9 +604,7 @@ function PrenotazioniPageInner() {
     await loadAvailability();
 
     if (result.bookingId) {
-      const isProvi =
-        (showSessionStep && sessionType === "provi_da_solo") ||
-        (proviDaSolo && slotAllowsProviDaSolo);
+      const isProvi = proviDaSolo && slotAllowsProviDaSolo;
       if (!isProvi) {
         const savedDeclaration: CompanionDeclaration =
           companionDeclaration === "need_quota" &&
@@ -683,16 +655,13 @@ function PrenotazioniPageInner() {
 
     if (submitting || payingWithCredits) return;
 
-    const isProviBookingEarly =
-      showSessionStep && sessionType === "provi_da_solo"
-        ? true
-        : proviDaSolo && slotAllowsProviDaSolo;
+    const isProviBookingEarly = proviDaSolo && slotAllowsProviDaSolo;
     const extrasBlocked = bookingExtrasBlockedReason({
       microphoneCount,
       skipMicrophoneZeroNudge: isProviBookingEarly,
       micZeroAcknowledged,
     });
-    if (extrasBlocked && sessionType !== "musica_insieme") {
+    if (extrasBlocked && !isMusicaInsiemeSession) {
       setError(extrasBlocked);
       return;
     }
@@ -711,7 +680,7 @@ function PrenotazioniPageInner() {
       return;
     }
 
-    if (sessionType === "musica_insieme") {
+    if (isMusicaInsiemeSession) {
       const participants: MusicaInsiemeParticipantInput[] =
         musicaInsiemeGuests
           .map((row) => ({
@@ -777,10 +746,7 @@ function PrenotazioniPageInner() {
     setError(null);
     setMessage(null);
 
-    const isProviBooking =
-      showSessionStep && sessionType === "provi_da_solo"
-        ? true
-        : proviDaSolo && slotAllowsProviDaSolo;
+    const isProviBooking = proviDaSolo && slotAllowsProviDaSolo;
 
     let outcome: "redirect" | "done" = "done";
 
@@ -793,13 +759,12 @@ function PrenotazioniPageInner() {
         proviDaSolo: isProviBooking,
         microphoneCount,
         notes: bookingNotes.trim() || null,
-        bandId: (() => {
-          if (isProviBooking) return undefined;
-          if (showSessionStep && sessionType === "band" && selectedBandId) {
-            return selectedBandId;
-          }
-          return defaultBookingBandId ?? undefined;
-        })(),
+        bandId:
+          isMusicaInsiemeSession &&
+          musicaInsiemeNeedsBandStep &&
+          selectedBandId
+            ? selectedBandId
+            : undefined,
       });
 
       if (!result.success) {
@@ -1145,20 +1110,7 @@ function PrenotazioniPageInner() {
           </div>
         )}
 
-        {currentStepKey === "session" && (
-          <div className="mt-3 sm:mt-4">
-            <SessionTypeStep
-              value={sessionType}
-              onChange={setSessionType}
-              proviDaSoloAvailable={bandRequired}
-              musicaInsiemeAvailable={canMusicaInsieme}
-              onContinue={handleSessionContinue}
-            />
-          </div>
-        )}
-
-        {currentStepKey === "band" &&
-          (sessionType === "band" || sessionType === "musica_insieme") && (
+        {currentStepKey === "band" && musicaInsiemeMode && (
           <div className="mt-3 space-y-3 sm:mt-4">
             {myBands.length === 0 ? (
               <section className="space-y-6 rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm">
@@ -1167,8 +1119,8 @@ function PrenotazioniPageInner() {
                     Crea una band
                   </h2>
                   <p className="mt-2 text-sm text-neutral-600">
-                    Per prenotare con la band devi prima crearne una e invitare i
-                    membri dalla dashboard.
+                    Per una sessione Musica di Insieme con band collegata,
+                    creane una dalla dashboard e invita i membri.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-3">
@@ -1225,7 +1177,7 @@ function PrenotazioniPageInner() {
               >
                 Continua
               </button>
-              {showSessionStep ? (
+              {stepIndex > 0 ? (
                 <button
                   type="button"
                   onClick={() => goToStepIndex(stepIndex - 1)}
@@ -1395,20 +1347,19 @@ function PrenotazioniPageInner() {
                     {formatDurationLabel(durationMinutes)}
                   </dd>
                 </div>
-                {selectedBand &&
-                  (sessionType === "band" || sessionType === "musica_insieme") && (
+                {selectedBand && isMusicaInsiemeSession && (
                   <div className="flex justify-between gap-4">
                     <dt className="text-neutral-500">Band</dt>
                     <dd className="font-medium">{selectedBand.name}</dd>
                   </div>
                 )}
-                {sessionType === "musica_insieme" && (
+                {isMusicaInsiemeSession && (
                   <div className="flex justify-between gap-4">
                     <dt className="text-neutral-500">Musica di Insieme</dt>
                     <dd className="font-medium">Docente host</dd>
                   </div>
                 )}
-                {(showSessionStep && sessionType === "provi_da_solo") && (
+                {proviDaSolo && slotAllowsProviDaSolo && (
                   <div className="flex justify-between gap-4">
                     <dt className="text-neutral-500">PROVI DA SOLO</dt>
                     <dd className="font-medium">Sì</dd>
@@ -1435,7 +1386,7 @@ function PrenotazioniPageInner() {
                     Sconto collaboratore −{collaboratorDiscountPercent}%
                   </p>
                 ) : null}
-                {slotAllowsProviDaSolo && !showSessionStep && (
+                {slotAllowsProviDaSolo && !isMusicaInsiemeSession && (
                   <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-3">
                     <label className="flex cursor-pointer items-start gap-3 text-sm">
                       <input
@@ -1489,19 +1440,13 @@ function PrenotazioniPageInner() {
                   }}
                   notes={bookingNotes}
                   onNotesChange={setBookingNotes}
-                  skipMicrophoneZeroNudge={
-                    (showSessionStep && sessionType === "provi_da_solo") ||
-                    (proviDaSolo && slotAllowsProviDaSolo)
-                  }
+                  skipMicrophoneZeroNudge={proviDaSolo && slotAllowsProviDaSolo}
                   micZeroAcknowledged={micZeroAcknowledged}
                   onMicZeroAcknowledge={() => setMicZeroAcknowledged(true)}
                 />
               ) : null}
               <BookingCompanionInvite
-                hidden={
-                  (showSessionStep && sessionType === "provi_da_solo") ||
-                  (proviDaSolo && slotAllowsProviDaSolo)
-                }
+                hidden={proviDaSolo && slotAllowsProviDaSolo}
                 declaration={companionDeclaration}
                 onDeclarationChange={setCompanionDeclaration}
                 inviteIds={companionInviteIds}
