@@ -651,7 +651,7 @@ export function TeacherAvailabilityPanel({
                       {daySlots.map((slot) => (
                         <li
                           key={slot.key}
-                          className="flex min-w-0 max-w-full flex-wrap items-end gap-2"
+                          className="grid w-full grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2"
                         >
                           <Field label="Dalle">
                             <input
@@ -668,7 +668,7 @@ export function TeacherAvailabilityPanel({
                                   ),
                                 })
                               }
-                              className={`${inputClass} min-w-0 max-w-full`}
+                              className={`${inputClass} w-full min-w-0`}
                             />
                           </Field>
                           <Field label="Alle">
@@ -684,7 +684,7 @@ export function TeacherAvailabilityPanel({
                                   endMinute: timeLabelToMinutes(e.target.value),
                                 })
                               }
-                              className={`${inputClass} min-w-0 max-w-full`}
+                              className={`${inputClass} w-full min-w-0`}
                             />
                           </Field>
                           {readOnly ? null : (
@@ -692,7 +692,7 @@ export function TeacherAvailabilityPanel({
                               type="button"
                               onClick={() => removeSlot(slot.key)}
                               aria-label={`Elimina fascia di ${DAY_LABELS[day]}`}
-                              className="mb-0.5 rounded-lg border border-red-200 p-2 text-red-700 hover:bg-red-50"
+                              className="mb-0.5 shrink-0 justify-self-end rounded-lg border border-red-200 p-2 text-red-700 hover:bg-red-50"
                             >
                               <TrashIcon />
                             </button>
@@ -905,7 +905,7 @@ function Field({
   className?: string;
 }) {
   return (
-    <label className={`block min-w-[8rem] ${className}`}>
+    <label className={`block min-w-0 w-full ${className}`}>
       <FieldLabel>{label}</FieldLabel>
       {children}
     </label>
