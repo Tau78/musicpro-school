@@ -14,6 +14,8 @@ import {
   calculateBookingPrice,
   createBooking,
   createMusicaInsiemeBooking,
+  memberTeachesSubjectSlug,
+  MUSICA_INSIEME_SUBJECT_SLUG,
   creditsForBookingPrice,
   debitBookingCredits,
   describeBookingPaymentForAdmin,
@@ -47,6 +49,9 @@ export type BookingCalendarDraft = {
 };
 
 export type AdminBookingCreateKind = "standard" | "musica_insieme";
+
+const MUSICA_HOST_SETUP_HINT =
+  "Il docente host deve avere la materia «Musica di Insieme» in rubrica: apri l’anagrafica → Didattica → Materie, spunta Musica di Insieme e salva.";
 
 type ExternalPreview = {
   title: string;
@@ -283,6 +288,15 @@ export function BookingCalendarDialog({
             setError("Seleziona il docente host Musica di Insieme.");
             return;
           }
+          const hostTeachesMusica = await memberTeachesSubjectSlug(
+            supabase,
+            memberId,
+            MUSICA_INSIEME_SUBJECT_SLUG,
+          );
+          if (!hostTeachesMusica) {
+            setError(MUSICA_HOST_SETUP_HINT);
+            return;
+          }
           const participants = musicaGuests
             .map((row) => ({
               firstName: row.firstName.trim(),
@@ -304,8 +318,10 @@ export function BookingCalendarDialog({
           });
           if (!result.success || !result.bookingId) {
             setError(
-              result.errorMessage ??
-                "Creazione Musica di Insieme non riuscita.",
+              result.errorCode === "NOT_MUSICA_DOCENTE"
+                ? MUSICA_HOST_SETUP_HINT
+                : (result.errorMessage ??
+                    "Creazione Musica di Insieme non riuscita."),
             );
             return;
           }
@@ -680,11 +696,25 @@ export function BookingCalendarDialog({
                   </>
                 )}
                 {isMusicaInsiemeCreate ? (
-                  <p className="mt-2 rounded-lg border border-[var(--brand)]/15 bg-[var(--brand)]/5 px-3 py-2 text-xs text-neutral-700">
-                    Il docente titolare non paga la sala. Ogni partecipante
-                    invitato riceve un link personale per la propria quota
-                    (pagamento Nexi per persona).
-                  </p>
+                  <div className="mt-2 space-y-2">
+                    <p className="rounded-lg border border-[var(--brand)]/15 bg-[var(--brand)]/5 px-3 py-2 text-xs text-neutral-700">
+                      Il docente host non paga la sala. I partecipanti invitati
+                      (se li aggiungi) ricevono un link per la quota (Nexi).
+                    </p>
+                    <p className="text-xs text-neutral-600">
+                      Chi può essere host: docente con materia{" "}
+                      <strong>Musica di Insieme</strong> in{" "}
+                      <Link
+                        href="/admin/associati"
+                        className="font-medium text-[var(--brand)] hover:underline"
+                      >
+                        Rubrica
+                      </Link>
+                      {" → "}
+                      anagrafica completa → <strong>Didattica</strong> →
+                      Materie (non è un «corso» separato).
+                    </p>
+                  </div>
                 ) : null}
               </div>
             ) : null}
