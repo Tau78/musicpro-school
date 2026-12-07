@@ -76,7 +76,7 @@ export function PlaceLessonWorkspace({
     }
     setSuccess("Lezione piazzata in calendario.");
     router.refresh();
-    router.push(courseHref);
+    router.replace(backHref);
   }
 
   async function handleRetry() {
@@ -98,7 +98,7 @@ export function PlaceLessonWorkspace({
     }
     setSuccess("Lezione piazzata sullo slot pianificato.");
     router.refresh();
-    router.push(courseHref);
+    router.replace(backHref);
   }
 
   function handleSuggestion(suggestion: PlaceLessonSuggestion) {

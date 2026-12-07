@@ -1860,7 +1860,13 @@ async function isLessonSlotAvailable(
   startsAt: string,
   durationMinutes: number,
 ): Promise<boolean> {
-  const date = dateInRome(startsAt);
+  const aligned = await alignLessonSlotToRoomGrid(
+    client,
+    roomId,
+    startsAt,
+    durationMinutes,
+  );
+  const date = dateInRome(aligned);
   const availability = await getRoomAvailability(
     client,
     roomId,
@@ -1869,7 +1875,7 @@ async function isLessonSlotAvailable(
     { prefetchNeighbors: false },
   );
   return availability.slots.some(
-    (slot) => slot.startAt === startsAt && slot.available,
+    (slot) => slot.startAt === aligned && slot.available,
   );
 }
 
@@ -2037,6 +2043,97 @@ async function resolvePlannedSlotStartsAtForLesson(
   return plan.entries[lesson.sequenceNumber - 1]?.startsAt ?? null;
 }
 
+async function alignLessonSlotToRoomGrid(
+  client: CoursesClient,
+  roomId: string,
+  startsAt: string,
+  durationMinutes: number,
+): Promise<string> {
+  const date = dateInRome(startsAt);
+  const availability = await getRoomAvailability(client, roomId, date, durationMinutes, {
+    prefetchNeighbors: false,
+  });
+  const targetMs = Date.parse(startsAt);
+  const exact = availability.slots.find((slot) => slot.startAt === startsAt);
+  if (exact) {
+    return startsAt;
+  }
+  let best: { startAt: string; diff: number } | null = null;
+  for (const slot of availability.slots) {
+    const diff = Math.abs(Date.parse(slot.startAt) - targetMs);
+    if (diff > 2 * 60_000) continue;
+    if (!best || diff < best.diff) {
+      best = { startAt: slot.startAt, diff };
+    }
+  }
+  return best?.startAt ?? startsAt;
+}
+
+/** Booking lezione già creato ma non collegato a una riga `lessons` (ritenti falliti). */
+async function findAdoptableLessonBooking(
+  client: CoursesClient,
+  params: {
+    roomId: string;
+    titularMemberId: string;
+    startsAt: string;
+    endsAt: string;
+  },
+): Promise<string | null> {
+  const { data: bookings, error } = await client
+    .from("bookings")
+    .select("id")
+    .eq("room_id", params.roomId)
+    .eq("member_id", params.titularMemberId)
+    .eq("source", "lesson")
+    .eq("start_at", params.startsAt)
+    .eq("end_at", params.endsAt)
+    .neq("status", "cancelled");
+
+  if (!error && bookings?.length) {
+    for (const booking of bookings) {
+      const { data: lessonRow, error: lessonError } = await client
+        .from("lessons")
+        .select("id")
+        .eq("booking_id", booking.id)
+        .is("cancelled_at", null)
+        .maybeSingle();
+      if (lessonError) continue;
+      if (!lessonRow) {
+        return booking.id;
+      }
+    }
+  }
+
+  const { data: overlapping, error: overlapError } = await client
+    .from("bookings")
+    .select("id, start_at, end_at")
+    .eq("room_id", params.roomId)
+    .eq("member_id", params.titularMemberId)
+    .eq("source", "lesson")
+    .neq("status", "cancelled")
+    .lt("start_at", params.endsAt)
+    .gt("end_at", params.startsAt);
+
+  if (overlapError || !overlapping?.length) {
+    return null;
+  }
+
+  for (const booking of overlapping) {
+    const { data: lessonRow, error: lessonError } = await client
+      .from("lessons")
+      .select("id")
+      .eq("booking_id", booking.id)
+      .is("cancelled_at", null)
+      .maybeSingle();
+    if (lessonError) continue;
+    if (!lessonRow) {
+      return booking.id;
+    }
+  }
+
+  return null;
+}
+
 export async function placeLesson(
   client: CoursesClient,
   lessonId: string,
@@ -2085,32 +2182,64 @@ export async function placeLesson(
     return fail("La sala è obbligatoria per i corsi in presenza.");
   }
 
-  const startsAt = new Date(startsMs).toISOString();
+  let startsAt = new Date(startsMs).toISOString();
   if (lesson.placement === "da_recuperare" && dateInRome(startsAt) < todayInRome()) {
     return fail("Non si piazza un recupero nel passato.");
   }
-  const endsAt = addMinutesIso(startsAt, course.durationMinutes);
-  let bookingId: string | null = null;
 
   if (roomId) {
-    const booked = await createLessonBooking(client, {
+    startsAt = await alignLessonSlotToRoomGrid(
+      client,
       roomId,
-      memberId: course.titularMemberId,
-      startAt: startsAt,
-      endAt: endsAt,
-      title: await resolveLessonCalendarTitle(client, course.id),
-    });
-    if (!booked.bookingId) {
-      return fail(
-        booked.errorCode === "SLOT_TAKEN"
-          ? "Lo slot è già occupato."
-          : booked.errorMessage || "Impossibile occupare la sala.",
-      );
-    }
-    bookingId = booked.bookingId;
+      startsAt,
+      course.durationMinutes,
+    );
   }
 
-  const { error } = await client
+  const endsAt = addMinutesIso(startsAt, course.durationMinutes);
+  let bookingId: string | null = null;
+  let createdNewBooking = false;
+
+  if (roomId) {
+    bookingId = await findAdoptableLessonBooking(client, {
+      roomId,
+      titularMemberId: course.titularMemberId,
+      startsAt,
+      endsAt,
+    });
+
+    if (!bookingId) {
+      const booked = await createLessonBooking(client, {
+        roomId,
+        memberId: course.titularMemberId,
+        startAt: startsAt,
+        endAt: endsAt,
+        title: await resolveLessonCalendarTitle(client, course.id),
+      });
+      if (!booked.bookingId) {
+        if (booked.errorCode === "SLOT_TAKEN") {
+          bookingId = await findAdoptableLessonBooking(client, {
+            roomId,
+            titularMemberId: course.titularMemberId,
+            startsAt,
+            endsAt,
+          });
+        }
+        if (!bookingId) {
+          return fail(
+            booked.errorCode === "SLOT_TAKEN"
+              ? "Lo slot risulta occupato. Se hai già provato RITENTA, usa un suggerimento smart o un altro orario."
+              : booked.errorMessage || "Impossibile occupare la sala.",
+          );
+        }
+      } else {
+        bookingId = booked.bookingId;
+        createdNewBooking = true;
+      }
+    }
+  }
+
+  const { data: updated, error } = await client
     .from("lessons")
     .update({
       starts_at: startsAt,
@@ -2119,13 +2248,18 @@ export async function placeLesson(
       booking_id: bookingId,
       placement: "scheduled",
     })
-    .eq("id", lessonId);
+    .eq("id", lessonId)
+    .select("id, placement")
+    .maybeSingle();
 
-  if (error) {
-    if (bookingId) {
+  if (error || !updated || updated.placement !== "scheduled") {
+    if (bookingId && createdNewBooking) {
       await cancelHoldBooking(client, bookingId);
     }
-    return fail(error.message || "Impossibile piazzare la lezione.");
+    return fail(
+      error?.message ||
+        "Impossibile aggiornare la lezione. Se la sala era stata prenotata, riprova RITENTA.",
+    );
   }
   return ok(lessonId);
 }
