@@ -14,6 +14,7 @@ import {
   lessonCourseId,
   oggiLessonTitle,
 } from "@/lib/lezioni/oggi-lesson";
+
 export interface StaffDashboardHubProps {
   showBookings: boolean;
   showStaffLessons: boolean;
@@ -40,76 +41,6 @@ function TodoPill({ href, label }: { href: string; label: string }) {
   );
 }
 
-function ActionChip({
-  href,
-  emoji,
-  emojiBg,
-  title,
-  description,
-  badge,
-  countBadge,
-  countAria = "da approvare",
-}: {
-  href: string;
-  emoji: string;
-  emojiBg: string;
-  title: string;
-  description: string;
-  badge?: string;
-  /** Numerino bianco su fondo rosso. */
-  countBadge?: number;
-  countAria?: string;
-}) {
-  const countLabel =
-    countBadge != null && countBadge > 0
-      ? countBadge > 99
-        ? "99+"
-        : String(countBadge)
-      : null;
-
-  return (
-    <Link
-      href={href}
-      className="glass-card group relative flex min-h-[4.5rem] items-start gap-2.5 p-3 transition hover:border-[var(--brand)]/20"
-    >
-      {countLabel ? (
-        <span
-          className="absolute right-2 top-2 inline-flex min-h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-semibold leading-none text-white"
-          aria-label={`${countLabel} ${countAria}`}
-        >
-          {countLabel}
-        </span>
-      ) : null}
-      {badge ? (
-        <span
-          className={`absolute top-2 max-w-[46%] truncate rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900 ${
-            countLabel ? "right-9" : "right-2"
-          }`}
-        >
-          {badge}
-        </span>
-      ) : null}
-      <span
-        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-base ${emojiBg}`}
-      >
-        {emoji}
-      </span>
-      <div
-        className={`min-w-0 ${
-          countLabel && badge ? "pr-20" : countLabel ? "pr-8" : badge ? "pr-14" : ""
-        }`}
-      >
-        <p className="text-sm font-semibold text-[var(--brand)] group-hover:underline">
-          {title}
-        </p>
-        <p className="mt-0.5 text-xs leading-snug text-neutral-600">
-          {description}
-        </p>
-      </div>
-    </Link>
-  );
-}
-
 function lessonTimeLabel(lesson: CalendarLesson): string {
   if (!lesson.startsAt) return "—";
   const start = minutesToTimeLabel(getRomeMinutesFromMidnight(lesson.startsAt));
@@ -123,12 +54,10 @@ function CompactRow({
   href,
   title,
   meta,
-  trailing,
 }: {
   href: string;
   title: string;
   meta: string;
-  trailing?: ReactNode;
 }) {
   return (
     <Link
@@ -139,7 +68,6 @@ function CompactRow({
         <p className="truncate text-sm font-medium text-neutral-900">{title}</p>
         <p className="truncate text-xs text-neutral-600">{meta}</p>
       </div>
-      {trailing}
     </Link>
   );
 }
@@ -189,53 +117,20 @@ export function StaffDashboardHub({
     });
   }
 
-  const bookingListChip = showBookings ? (
-    <ActionChip
-      href="/admin/prove"
-      emoji="📋"
-      emojiBg="bg-[var(--brand-accent)]/15"
-      title="Prove"
-      description="Approva, modifica, cerca sale"
-      countBadge={pendingApprovalCount}
-    />
-  ) : null;
-
-  /** Chip Lezioni solo per docente senza desk staff (in barra c’è già Lezioni). */
-  const lessonsChip =
-    showTeacherLessons && !showStaffLessons ? (
-      <ActionChip
-        href="/lezioni/oggi"
-        emoji="🎓"
-        emojiBg="bg-sky-100"
-        title="Lezioni oggi"
-        description={
-          todayLessons.length > 0
-            ? `${todayLessons.length} in programma`
-            : "Registro e presenze"
-        }
-      />
-    ) : null;
-
-  const showActionGrid = showBookings || lessonsChip;
-
   return (
     <div className="space-y-4">
       {embeddedCalendar ? (
-        <div className="min-w-0">{embeddedCalendar}</div>
-      ) : null}
-
-      {showActionGrid ? (
-        <div className="grid grid-cols-2 gap-2.5">
-          {showBookings ? (
-            <>
-              {bookingListChip}
-              {today ? (
-                <StaffQuickBookingAction rooms={bookingRooms} today={today} />
-              ) : null}
-            </>
-          ) : (
-            lessonsChip
-          )}
+        <div className="min-w-0">
+          {embeddedCalendar}
+          {showBookings && today ? (
+            <div className="mt-2 flex min-w-0 max-w-full justify-end">
+              <StaffQuickBookingAction
+                rooms={bookingRooms}
+                today={today}
+                variant="toolbar"
+              />
+            </div>
+          ) : null}
         </div>
       ) : null}
 
