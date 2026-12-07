@@ -27,6 +27,7 @@ function resolveActiveHref(
 }
 
 function buildDocumentiGroups(flags: {
+  showRimborsi: boolean;
   showAssociati: boolean;
   showRicevute: boolean;
   showVerbali: boolean;
@@ -34,6 +35,12 @@ function buildDocumentiGroups(flags: {
   showPermessi: boolean;
 }): DocumentiNavGroup[] {
   const registriItems: DocumentiNavGroup["items"][number][] = [];
+  if (flags.showRimborsi) {
+    registriItems.push({
+      href: DOCUMENTI_SUBSECTION_HREFS.rimborsi,
+      label: "Rimborsi",
+    });
+  }
   if (flags.showAssociati) {
     registriItems.push({
       href: DOCUMENTI_SUBSECTION_HREFS.associati,
@@ -135,6 +142,7 @@ function IconLock({ className = "h-3.5 w-3.5" }: { className?: string }) {
 }
 
 const ITEM_ICONS: Record<string, ReactNode> = {
+  Rimborsi: <IconFile />,
   "Libro Associati": <IconBook />,
   Ricevute: <IconFile />,
   Verbali: <IconFile />,
@@ -143,12 +151,14 @@ const ITEM_ICONS: Record<string, ReactNode> = {
 };
 
 export function DocumentiWorkspaceNav({
+  showRimborsi,
   showAssociati,
   showRicevute,
   showVerbali,
   showCespiti,
   showPermessi,
 }: {
+  showRimborsi: boolean;
   showAssociati: boolean;
   showRicevute: boolean;
   showVerbali: boolean;
@@ -159,13 +169,21 @@ export function DocumentiWorkspaceNav({
   const groups = useMemo(
     () =>
       buildDocumentiGroups({
+        showRimborsi,
         showAssociati,
         showRicevute,
         showVerbali,
         showCespiti,
         showPermessi,
       }),
-    [showAssociati, showRicevute, showVerbali, showCespiti, showPermessi],
+    [
+      showRimborsi,
+      showAssociati,
+      showRicevute,
+      showVerbali,
+      showCespiti,
+      showPermessi,
+    ],
   );
   const activeHref = useMemo(
     () => resolveActiveHref(pathname, groups),

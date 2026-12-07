@@ -3,6 +3,7 @@
 export const DOCUMENTI_PATH_PREFIX = "/admin/documenti";
 
 export const DOCUMENTI_SUBSECTION_HREFS = {
+  rimborsi: "/admin/documenti/rimborsi",
   associati: "/admin/documenti/associati",
   ricevute: "/admin/documenti/ricevute",
   verbali: "/admin/documenti/verbali",

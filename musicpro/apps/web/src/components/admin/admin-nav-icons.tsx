@@ -19,6 +19,27 @@ export function NavIconMarket({ className = "h-5 w-5" }: IconProps) {
   );
 }
 
+/** Biglietto crediti sala (tab mobile Crediti). */
+export function NavIconCredits({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden
+    >
+      <path d="M4 8a2 2 0 0 1 2-2h14v12H6a2 2 0 0 0-2 2v1a2 2 0 0 0 2 2h14" />
+      <path d="M8 10h4" />
+      <path d="M8 14h6" />
+    </svg>
+  );
+}
+
 export function NavIconHome({ className = "h-5 w-5" }: IconProps) {
   return (
     <svg
@@ -71,6 +92,25 @@ export function NavIconNotes({ className = "h-5 w-5" }: IconProps) {
     >
       <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9l-6-4Z" />
       <path d="M13 5v4h4M9 13h6M9 17h4" />
+    </svg>
+  );
+}
+
+/** Prenotazioni sale (tab Prove). */
+export function NavIconProve({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden
+    >
+      <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
     </svg>
   );
 }

@@ -2,7 +2,6 @@ import {
   countPendingApprovalBookings,
   getCreditsCirculationSummary,
   getMemberCreditBalance,
-  listAdminBookings,
   listIntentsForStaff,
   listLessonsInRange,
   listLessonsOnDate,
@@ -44,7 +43,6 @@ export async function loadStaffDashboardHub(
 
   const [
     pendingApprovalCount,
-    upcomingBookingsRaw,
     bookingRooms,
     pendingCourses,
     changeRequests,
@@ -59,9 +57,6 @@ export async function loadStaffDashboardHub(
     showBookingsCalendar
       ? countPendingApprovalBookings(supabase)
       : Promise.resolve(0),
-    showBookingsCalendar
-      ? listAdminBookings(supabase, "upcoming")
-      : Promise.resolve([]),
     showBookingsCalendar
       ? listRooms(supabase)
       : Promise.resolve([] as Room[]),
@@ -132,7 +127,6 @@ export async function loadStaffDashboardHub(
     codaCount,
     lessonsAlertHref,
     arrearsCount,
-    upcomingBookings: upcomingBookingsRaw.slice(0, 4),
     bookingRooms,
     todayLessons,
     creditAvailable: creditBalance?.available ?? 0,

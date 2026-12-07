@@ -22,14 +22,50 @@ function buildCreateDraft(rooms: Room[], today: string): BookingCalendarDraft {
 export function StaffQuickBookingAction({
   rooms,
   today,
+  variant = "card",
 }: {
   rooms: Room[];
   today: string;
+  /** `toolbar`: CTA compatto sotto il calendario Casa. */
+  variant?: "card" | "toolbar";
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const draft = useMemo(() => buildCreateDraft(rooms, today), [rooms, today]);
   const disabled = rooms.length === 0;
+
+  const dialog =
+    open && !disabled ? (
+        <BookingCalendarDialog
+          mode="create"
+          draft={draft}
+          rooms={rooms}
+          onClose={() => setOpen(false)}
+          onSaved={() => {
+            setOpen(false);
+            router.refresh();
+          }}
+        />
+      ) : null;
+
+  if (variant === "toolbar") {
+    return (
+      <>
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => setOpen(true)}
+          className="btn-brand inline-flex max-w-full min-w-0 items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[var(--brand)]/90 disabled:cursor-not-allowed disabled:opacity-55"
+        >
+          <span className="text-base leading-none" aria-hidden>
+            +
+          </span>
+          <span className="truncate">Aggiungi prenotazione</span>
+        </button>
+        {dialog}
+      </>
+    );
+  }
 
   return (
     <>
@@ -53,19 +89,7 @@ export function StaffQuickBookingAction({
           </p>
         </div>
       </button>
-
-      {open && !disabled ? (
-        <BookingCalendarDialog
-          mode="create"
-          draft={draft}
-          rooms={rooms}
-          onClose={() => setOpen(false)}
-          onSaved={() => {
-            setOpen(false);
-            router.refresh();
-          }}
-        />
-      ) : null}
+      {dialog}
     </>
   );
 }
