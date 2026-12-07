@@ -34,13 +34,21 @@ function buildDocumentiGroups(flags: {
   showCespiti: boolean;
   showPermessi: boolean;
 }): DocumentiNavGroup[] {
-  const registriItems: DocumentiNavGroup["items"][number][] = [];
+  const groups: DocumentiNavGroup[] = [];
+
   if (flags.showRimborsi) {
-    registriItems.push({
-      href: DOCUMENTI_SUBSECTION_HREFS.rimborsi,
+    groups.push({
       label: "Rimborsi",
+      items: [
+        {
+          href: DOCUMENTI_SUBSECTION_HREFS.rimborsi,
+          label: "Rimborsi",
+        },
+      ],
     });
   }
+
+  const registriItems: DocumentiNavGroup["items"][number][] = [];
   if (flags.showAssociati) {
     registriItems.push({
       href: DOCUMENTI_SUBSECTION_HREFS.associati,
@@ -66,7 +74,6 @@ function buildDocumentiGroups(flags: {
     });
   }
 
-  const groups: DocumentiNavGroup[] = [];
   if (registriItems.length > 0) {
     groups.push({ label: "Registri", items: registriItems });
   }
