@@ -7,6 +7,7 @@ import {
   listAdminCreditPurchases,
   type AdminCreditPurchase,
 } from "@musicpro/database";
+import { matchesMemberSearch } from "@musicpro/shared";
 
 import { ManualCreditLoadForm } from "@/components/admin/manual-credit-load-form";
 import { createClient } from "@/lib/supabase/client";
@@ -113,7 +114,7 @@ export function CreditPurchasesPanel() {
     );
   }, [rows]);
 
-  const term = search.trim().toLowerCase();
+  const term = search.trim();
   const filtered = rows.filter((row) => {
     if (memberFilter && row.memberId !== memberFilter) return false;
     if (!term) return true;
@@ -124,9 +125,8 @@ export function CreditPurchasesPanel() {
       row.member?.lastName,
     ]
       .filter(Boolean)
-      .join(" ")
-      .toLowerCase();
-    return hay.includes(term);
+      .join(" ");
+    return matchesMemberSearch(hay, term);
   });
 
   return (

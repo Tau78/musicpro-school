@@ -1,3 +1,4 @@
+import { escapeIlikePattern, memberSearchTokens } from "@musicpro/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { grantMemberRole } from "./member-roles";
@@ -218,9 +219,14 @@ export async function listMembers(
 
   const term = search?.trim();
   if (term) {
-    query = query.or(
-      `first_name.ilike.%${term}%,last_name.ilike.%${term}%`,
-    );
+    const tokens = memberSearchTokens(term);
+    const useTokens = tokens.length > 0 ? tokens : [term.toLowerCase()];
+    for (const token of useTokens) {
+      const escaped = escapeIlikePattern(token);
+      query = query.or(
+        `first_name.ilike.%${escaped}%,last_name.ilike.%${escaped}%,email.ilike.%${escaped}%`,
+      );
+    }
   }
 
   const { data, error } = await query;

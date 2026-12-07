@@ -10,6 +10,7 @@ import {
   type CreditPackage,
   type MemberSummary,
 } from "@musicpro/database";
+import { memberFieldsMatchSearch } from "@musicpro/shared";
 
 import { createClient } from "@/lib/supabase/client";
 
@@ -141,13 +142,9 @@ export function ManualCreditLoadForm({
   }
 
   const visibleMembers = useMemo(() => {
-    const term = memberQuery.trim().toLowerCase();
+    const term = memberQuery.trim();
     const matched = term
-      ? members.filter((member) => {
-          const hay =
-            `${member.lastName} ${member.firstName} ${member.email ?? ""} ${member.memberNumber ?? ""}`.toLowerCase();
-          return hay.includes(term);
-        })
+      ? members.filter((member) => memberFieldsMatchSearch(member, term))
       : members;
     if (memberId && !matched.some((member) => member.id === memberId)) {
       const selected = members.find((member) => member.id === memberId);

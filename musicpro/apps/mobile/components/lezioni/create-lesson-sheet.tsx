@@ -31,7 +31,7 @@ import {
   type IsoWeekday,
   type MemberSummary,
 } from "@musicpro/database";
-import type { MemberRoleValue } from "@musicpro/shared";
+import { memberFieldsMatchSearch, type MemberRoleValue } from "@musicpro/shared";
 
 import {
   isLessonStaff,
@@ -405,16 +405,11 @@ export function CreateLessonSheet({
   }, [data, invitedMembers]);
 
   const studentMatches = useMemo(() => {
-    const term = studentQuery.trim().toLowerCase();
+    const term = studentQuery.trim();
     const selected = new Set(studentIds);
     return rosterMembers
       .filter((row) => row.isActive && !selected.has(row.id))
-      .filter((row) => {
-        if (!term) return true;
-        const hay =
-          `${row.lastName} ${row.firstName} ${row.email ?? ""} ${row.memberNumber ?? ""}`.toLowerCase();
-        return hay.includes(term);
-      })
+      .filter((row) => memberFieldsMatchSearch(row, term))
       .slice(0, 8);
   }, [rosterMembers, studentIds, studentQuery]);
 

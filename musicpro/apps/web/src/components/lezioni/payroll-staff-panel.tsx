@@ -20,6 +20,7 @@ import {
   type LessonPayrollStatus,
   type MemberSummary,
 } from "@musicpro/database";
+import { memberFieldsMatchSearch } from "@musicpro/shared";
 import { MemberRole } from "@musicpro/shared";
 
 import { SettingsPageHeader } from "@/components/admin/settings-page-chrome";
@@ -209,14 +210,10 @@ export function PayrollStaffPanel({ actorMemberId }: { actorMemberId: string }) 
   }, [members, teacherIds]);
 
   const teacherMatches = useMemo(() => {
-    const term = teacherQuery.trim().toLowerCase();
+    const term = teacherQuery.trim();
     if (!term) return [];
     return teachers
-      .filter((row) => {
-        const hay =
-          `${row.lastName} ${row.firstName} ${row.email ?? ""} ${row.memberNumber ?? ""}`.toLowerCase();
-        return hay.includes(term);
-      })
+      .filter((row) => memberFieldsMatchSearch(row, term))
       .slice(0, 8);
   }, [teacherQuery, teachers]);
 

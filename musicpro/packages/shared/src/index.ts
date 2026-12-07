@@ -41,3 +41,12 @@ export {
   wrapSchoolCampaignEmail,
 } from "./school-email-layout";
 export type { SchoolEmailCta, WrapSchoolEmailInput } from "./school-email-layout";
+export {
+  escapeIlikePattern,
+  memberFieldsMatchSearch,
+  memberSearchHaystack,
+  memberSearchTokens,
+  matchesMemberSearch,
+  normalizeMemberSearchText,
+} from "./member-search";
+export type { MemberSearchFields } from "./member-search";

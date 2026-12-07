@@ -17,6 +17,7 @@ import {
   type MemberLessonPaymentHistory,
   type MemberSummary,
 } from "@musicpro/database";
+import { memberFieldsMatchSearch, matchesMemberSearch } from "@musicpro/shared";
 
 import { issueAndEmailReceiptCopy } from "@/lib/lezioni/issue-receipt-copy";
 import { SettingsPageHeader } from "@/components/admin/settings-page-chrome";
@@ -199,37 +200,29 @@ export function LessonFeesPanel({
   }, [historyMemberId, loadHistory]);
 
   const visibleFees = useMemo(() => {
-    const term = nameQuery.trim().toLowerCase();
+    const term = nameQuery.trim();
     if (!term) return fees;
     return fees.filter((row) => {
-      const hay = `${row.studentLabel} ${row.tutorLabel}`.toLowerCase();
-      return hay.includes(term);
+      const hay = `${row.studentLabel} ${row.tutorLabel}`;
+      return matchesMemberSearch(hay, term);
     });
   }, [fees, nameQuery]);
 
   const collectMatches = useMemo(() => {
-    const term = collectQuery.trim().toLowerCase();
+    const term = collectQuery.trim();
     if (!term) return [];
     return members
       .filter((row) => row.isActive)
-      .filter((row) => {
-        const hay =
-          `${row.lastName} ${row.firstName} ${row.email ?? ""} ${row.memberNumber ?? ""}`.toLowerCase();
-        return hay.includes(term);
-      })
+      .filter((row) => memberFieldsMatchSearch(row, term))
       .slice(0, 8);
   }, [collectQuery, members]);
 
   const historyMatches = useMemo(() => {
-    const term = historyQuery.trim().toLowerCase();
+    const term = historyQuery.trim();
     if (!term) return [];
     return members
       .filter((row) => row.isActive)
-      .filter((row) => {
-        const hay =
-          `${row.lastName} ${row.firstName} ${row.email ?? ""} ${row.memberNumber ?? ""}`.toLowerCase();
-        return hay.includes(term);
-      })
+      .filter((row) => memberFieldsMatchSearch(row, term))
       .slice(0, 8);
   }, [historyQuery, members]);
 

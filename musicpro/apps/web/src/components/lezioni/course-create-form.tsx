@@ -12,6 +12,7 @@ import {
   type IsoWeekday,
   type MemberSummary,
 } from "@musicpro/database";
+import { memberFieldsMatchSearch } from "@musicpro/shared";
 
 /** Allineato al wallet (rette pack): un pagamento = N lezioni a credito. */
 export const COURSE_PACK_LESSON_COUNT = 4;
@@ -317,15 +318,11 @@ export function CourseCreateForm({
   }, [isStaff, priceManual, listinoPackEur]);
 
   const studentMatches = useMemo(() => {
-    const term = studentQuery.trim().toLowerCase();
+    const term = studentQuery.trim();
     const selected = new Set(studentIds);
     return rosterMembers
       .filter((row) => row.isActive && !selected.has(row.id))
-      .filter((row) => {
-        if (!term) return true;
-        const hay = `${row.lastName} ${row.firstName} ${row.email ?? ""} ${row.memberNumber ?? ""}`.toLowerCase();
-        return hay.includes(term);
-      })
+      .filter((row) => memberFieldsMatchSearch(row, term))
       .slice(0, 8);
   }, [rosterMembers, studentIds, studentQuery]);
 
