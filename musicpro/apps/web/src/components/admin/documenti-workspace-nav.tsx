@@ -48,17 +48,23 @@ function buildDocumentiGroups(flags: {
     });
   }
 
+  if (flags.showRicevute) {
+    groups.push({
+      label: "Ricevute",
+      items: [
+        {
+          href: DOCUMENTI_SUBSECTION_HREFS.ricevute,
+          label: "Ricevute",
+        },
+      ],
+    });
+  }
+
   const registriItems: DocumentiNavGroup["items"][number][] = [];
   if (flags.showAssociati) {
     registriItems.push({
       href: DOCUMENTI_SUBSECTION_HREFS.associati,
       label: "Libro Associati",
-    });
-  }
-  if (flags.showRicevute) {
-    registriItems.push({
-      href: DOCUMENTI_SUBSECTION_HREFS.ricevute,
-      label: "Ricevute",
     });
   }
   if (flags.showVerbali) {
