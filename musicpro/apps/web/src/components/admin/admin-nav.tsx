@@ -91,11 +91,12 @@ const NAV_DEFS: NavDef[] = [
     mobileIcon: <NavIconProve />,
   },
   {
-    key: "stats",
-    label: "Stats",
-    mobileLabel: "Stats",
-    href: "/admin/stats",
-    mobileIcon: <NavIconStats />,
+    key: "lezioni",
+    label: "Scuola",
+    mobileLabel: "Scuola",
+    href: "/admin/lezioni/oggi",
+    mobileHref: "/admin/lezioni/oggi",
+    mobileIcon: <NavIconLezioni />,
   },
   {
     key: "rubrica",
@@ -105,14 +106,6 @@ const NAV_DEFS: NavDef[] = [
     mobileIcon: <NavIconRubrica />,
   },
   {
-    key: "lezioni",
-    label: "Scuola",
-    mobileLabel: "Scuola",
-    href: "/admin/lezioni/oggi",
-    mobileHref: "/admin/lezioni/oggi",
-    mobileIcon: <NavIconLezioni />,
-  },
-  {
     key: "documenti",
     label: "Documenti",
     mobileLabel: "Documenti",
@@ -120,11 +113,19 @@ const NAV_DEFS: NavDef[] = [
     mobileIcon: <NavIconDocumenti />,
   },
   {
+    key: "stats",
+    label: "Stats",
+    mobileLabel: "Stats",
+    href: "/admin/stats",
+    mobileIcon: <NavIconStats />,
+  },
+  {
     key: "market",
     label: "Market scuola",
     mobileLabel: "Market",
     href: "/admin/market",
     mobileIcon: <NavIconMarket />,
+    hideOnMobile: true,
   },
   {
     key: "rimborsi",
@@ -133,6 +134,17 @@ const NAV_DEFS: NavDef[] = [
     href: "/admin/rimborsi",
     mobileIcon: <NavIconRimborsi />,
   },
+];
+
+/** Tab bar iPhone: Casa · Prove · Crediti · Scuola · Rubrica · Documenti · Stats */
+const MOBILE_BAR_ORDER: NavKey[] = [
+  "home",
+  "prove",
+  "shop",
+  "lezioni",
+  "rubrica",
+  "documenti",
+  "stats",
 ];
 
 export function AdminNav({
@@ -179,15 +191,19 @@ export function AdminNav({
   ]);
 
   const mobileItems = useMemo(() => {
-    const items: NavDef[] = [];
+    const byKey = new Map<NavKey, NavDef>();
     for (const item of visibleItems) {
-      if (item.hideOnMobile) {
-        if (item.key === "prenotazioni" && showShop) {
-          items.push(SHOP_MOBILE_NAV);
-        }
-        continue;
+      if (!item.hideOnMobile) {
+        byKey.set(item.key, item);
       }
-      items.push(item);
+    }
+    if (showShop) {
+      byKey.set("shop", SHOP_MOBILE_NAV);
+    }
+    const items: NavDef[] = [];
+    for (const key of MOBILE_BAR_ORDER) {
+      const item = byKey.get(key);
+      if (item) items.push(item);
     }
     return items;
   }, [visibleItems, showShop]);
