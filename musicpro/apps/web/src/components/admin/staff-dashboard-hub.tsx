@@ -265,6 +265,10 @@ export function StaffDashboardHub({
 
   return (
     <div className="space-y-4">
+      {embeddedCalendar ? (
+        <div className="min-w-0">{embeddedCalendar}</div>
+      ) : null}
+
       <div className="grid grid-cols-2 gap-2.5">
         <ActionChip
           href={creditsHref}
@@ -305,10 +309,6 @@ export function StaffDashboardHub({
             />
           ) : null}
         </div>
-      ) : null}
-
-      {embeddedCalendar ? (
-        <div className="min-w-0">{embeddedCalendar}</div>
       ) : null}
 
       {moreBookings.length > 0 || moreLessons.length > 0 ? (
