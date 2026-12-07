@@ -9,6 +9,8 @@ import {
   listPendingLessonChangeRequests,
   listRoomsForLessons,
   listTeacherCashAdvances,
+  listUnplacedLessons,
+  getTeacherProfile,
   minutesToTimeLabel,
   type CourseDetail,
   type IsoWeekday,
@@ -23,6 +25,7 @@ import {
   LessonsCodaPlanciaHeader,
   LessonsCodaSection,
 } from "@/components/lezioni/lessons-coda-plancia";
+import { UnplacedLessonsBlock } from "@/components/lezioni/unplaced-lessons-block";
 import { getAdminMember } from "@/lib/admin/current-member";
 import { canManageMembers } from "@/lib/admin/roles";
 import { createClient } from "@/lib/supabase/server";
@@ -112,6 +115,8 @@ export default async function AdminLezioniCodaPage() {
   let closeRequests: Awaited<
     ReturnType<typeof listPendingCourseCloseRequests>
   > = [];
+  let unplacedLessons: Awaited<ReturnType<typeof listUnplacedLessons>> = [];
+  let teacherCanReschedule = false;
   const detailsById = new Map<string, CourseDetail>();
 
   try {
@@ -122,21 +127,28 @@ export default async function AdminLezioniCodaPage() {
       schoolSettings,
       advanceRows,
       closeRequestRows,
-    ] =
-      await Promise.all([
-        listPendingCourses(supabase),
-        listPendingLessonChangeRequests(supabase),
-        listRoomsForLessons(supabase),
-        getLessonSchoolSettings(supabase),
-        listTeacherCashAdvances(supabase, { status: "pending" }),
-        listPendingCourseCloseRequests(supabase),
-      ]);
+      unplacedRows,
+      teacherProfile,
+    ] = await Promise.all([
+      listPendingCourses(supabase),
+      listPendingLessonChangeRequests(supabase),
+      listRoomsForLessons(supabase),
+      getLessonSchoolSettings(supabase),
+      listTeacherCashAdvances(supabase, { status: "pending" }),
+      listPendingCourseCloseRequests(supabase),
+      listUnplacedLessons(supabase),
+      member.roles.includes(MemberRole.Docente)
+        ? getTeacherProfile(supabase, member.id)
+        : Promise.resolve(null),
+    ]);
     pending = pendingRows;
     changeRequests = requestRows;
     rooms = roomRows;
     settings = schoolSettings;
     cashAdvances = advanceRows;
     closeRequests = closeRequestRows;
+    unplacedLessons = unplacedRows;
+    teacherCanReschedule = teacherProfile?.canReschedule ?? false;
 
     const courseIds = [
       ...new Set([
@@ -168,6 +180,12 @@ export default async function AdminLezioniCodaPage() {
         changeCount={changeRequests.length}
         advanceCount={cashAdvances.length}
         closeCount={closeRequests.length}
+        unplacedCount={unplacedLessons.length}
+        teacherCalendarHref={
+          member.roles.includes(MemberRole.Docente)
+            ? "/lezioni/calendario"
+            : null
+        }
       />
 
       {!expireResult.success ? (
@@ -188,6 +206,19 @@ export default async function AdminLezioniCodaPage() {
           {loadError}
         </p>
       ) : null}
+
+      <div id="coda-da-piazzare">
+        <UnplacedLessonsBlock
+          lessons={unplacedLessons}
+          actor={{
+            memberId: member.id,
+            isStaff: true,
+            canReschedule: teacherCanReschedule,
+          }}
+          rooms={roomOptions}
+          courseDetailBaseHref="/admin/lezioni/corsi"
+        />
+      </div>
 
       <LessonsCodaSection
         id="coda-anticipi"

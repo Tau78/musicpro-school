@@ -45,13 +45,19 @@ export function LessonsCodaPlanciaHeader({
   changeCount,
   advanceCount,
   closeCount,
+  unplacedCount = 0,
+  teacherCalendarHref,
 }: {
   pendingCount: number;
   changeCount: number;
   advanceCount: number;
   closeCount: number;
+  unplacedCount?: number;
+  /** Link vista docente per piazzare le proprie lezioni (se anche docente). */
+  teacherCalendarHref?: string | null;
 }) {
-  const openTotal = pendingCount + changeCount + advanceCount + closeCount;
+  const openTotal =
+    pendingCount + changeCount + advanceCount + closeCount + unplacedCount;
 
   return (
     <div className="space-y-4">
@@ -60,19 +66,40 @@ export function LessonsCodaPlanciaHeader({
           Da fare
         </h1>
         <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-          Plancia operativa: approva corsi, gestisci richieste e anticipi. Le
-          lezioni da piazzare restano nell&apos;area docente.{" "}
-          {openTotal > 0 ? (
+          Plancia operativa: approva corsi, richieste e anticipi.{" "}
+          {unplacedCount > 0 ? (
             <span className="font-medium text-amber-800">
-              {openTotal} {openTotal === 1 ? "voce aperta" : "voci aperte"}.
+              {unplacedCount}{" "}
+              {unplacedCount === 1
+                ? "lezione da piazzare"
+                : "lezioni da piazzare"}
+            </span>
+          ) : null}
+          {openTotal > 0 ? (
+            <span className={unplacedCount > 0 ? " text-neutral-600" : ""}>
+              {unplacedCount > 0 ? " · " : ""}
+              {openTotal}{" "}
+              {openTotal === 1 ? "voce aperta in totale" : "voci aperte in totale"}.
             </span>
           ) : (
             <span className="text-neutral-500">Nessuna voce urgente.</span>
           )}
+          {teacherCalendarHref ? (
+            <>
+              {" "}
+              <Link
+                href={teacherCalendarHref}
+                className="font-medium text-[var(--brand)] hover:underline"
+              >
+                Calendario docente
+              </Link>{" "}
+              per piazzare le tue.
+            </>
+          ) : null}
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:gap-3">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 lg:gap-3">
         <StatTile
           label="Anticipi"
           count={advanceCount}
@@ -96,6 +123,12 @@ export function LessonsCodaPlanciaHeader({
           count={changeCount}
           href="#coda-spostamenti"
           tone={changeCount > 0 ? "amber" : "neutral"}
+        />
+        <StatTile
+          label="Da piazzare"
+          count={unplacedCount}
+          href="#coda-da-piazzare"
+          tone={unplacedCount > 0 ? "amber" : "neutral"}
         />
       </div>
     </div>

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import {
   getLessonSchoolSettings,
+  getTeacherProfile,
   listMemberLabelsWithRole,
   listRoomsForLessons,
   repairAllCourseLessonCalendarTimes,
@@ -10,6 +11,7 @@ import {
 import { MemberRole } from "@musicpro/shared";
 
 import { LessonsCalendarPage } from "@/components/lezioni/lessons-calendar-page";
+import { UnplacedLessonsBlock } from "@/components/lezioni/unplaced-lessons-block";
 import { loadUnifiedCalendarEvents } from "@/lib/dashboard/load-unified-calendar";
 import { getAdminMember } from "@/lib/admin/current-member";
 import { canManageMembers } from "@/lib/admin/roles";
@@ -54,10 +56,13 @@ export default async function AdminLezioniCalendarioPage({
   const anchorDate = isIsoDate(params.date) ? params.date : today;
   const highlightDay = isIsoDate(params.hl) ? params.hl : null;
 
-  const [settings, rooms, teachers] = await Promise.all([
+  const [settings, rooms, teachers, teacherProfile] = await Promise.all([
     getLessonSchoolSettings(supabase),
     listRoomsForLessons(supabase),
     listMemberLabelsWithRole(supabase, MemberRole.Docente),
+    member.roles.includes(MemberRole.Docente)
+      ? getTeacherProfile(supabase, member.id)
+      : Promise.resolve(null),
   ]);
 
   const roomOptions = rooms.map((room) => ({ id: room.id, name: room.name }));
@@ -92,7 +97,17 @@ export default async function AdminLezioniCalendarioPage({
   });
 
   return (
-    <div>
+    <div className="space-y-3">
+      <UnplacedLessonsBlock
+        actor={{
+          memberId: member.id,
+          isStaff: true,
+          canReschedule: teacherProfile?.canReschedule ?? false,
+        }}
+        rooms={roomOptions}
+        courseDetailBaseHref="/admin/lezioni/corsi"
+      />
+
       <LessonsCalendarPage
         initialLessons={initialLessons}
         settings={{

@@ -65,20 +65,18 @@ export default async function LezioniCalendarioPage({
 
   return (
     <div className="space-y-3">
-      {profile?.canReschedule ? (
-        <Suspense fallback={null}>
-          <UnplacedLessonsBlock
-            actor={{
-              memberId: member.id,
-              isStaff: false,
-              canReschedule: true,
-            }}
-            rooms={rooms.map((room) => ({ id: room.id, name: room.name }))}
-            courseDetailBaseHref="/lezioni/corsi"
-            titularMemberId={member.id}
-          />
-        </Suspense>
-      ) : null}
+      <Suspense fallback={null}>
+        <UnplacedLessonsBlock
+          actor={{
+            memberId: member.id,
+            isStaff: false,
+            canReschedule: profile?.canReschedule ?? false,
+          }}
+          rooms={rooms.map((room) => ({ id: room.id, name: room.name }))}
+          courseDetailBaseHref="/lezioni/corsi"
+          titularMemberId={member.id}
+        />
+      </Suspense>
 
       <LessonsCalendarPage
         initialLessons={lessons}

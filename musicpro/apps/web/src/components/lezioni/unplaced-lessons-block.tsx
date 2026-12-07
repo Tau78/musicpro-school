@@ -32,15 +32,16 @@ export async function UnplacedLessonsBlock({
   lessons: lessonsProp,
   courseId,
   titularMemberId,
-  defaultOpen = false,
+  defaultOpen,
 }: {
   actor: LessonScheduleActor;
   rooms: { id: string; name: string }[];
   courseDetailBaseHref: string;
   lessons?: Lesson[];
   courseId?: string;
+  /** Se omesso, elenco scuola (area admin). */
   titularMemberId?: string;
-  /** Se false (default), la sezione parte collassata. */
+  /** Default: aperta se c’è almeno una lezione. */
   defaultOpen?: boolean;
 }) {
   const supabase = await createClient();
@@ -63,6 +64,9 @@ export async function UnplacedLessonsBlock({
 
   if (lessons.length === 0) return null;
 
+  const sectionOpen = defaultOpen ?? true;
+  const showTitular = actor.isStaff && !titularMemberId;
+
   const courseIds = [...new Set(lessons.map((lesson) => lesson.courseId))];
   const [courseRows, settings] = await Promise.all([
     Promise.all(courseIds.map((id) => getCourse(supabase, id))),
@@ -78,17 +82,28 @@ export async function UnplacedLessonsBlock({
 
   const title =
     lessons.length === 1
-      ? "Da mettere in calendario (1)"
-      : `Da mettere in calendario (${lessons.length})`;
+      ? "Lezioni da piazzare (1)"
+      : `Lezioni da piazzare (${lessons.length})`;
 
   return (
-    <CollapsibleSection title={title} defaultOpen={defaultOpen}>
+    <CollapsibleSection
+      title={title}
+      description={
+        actor.isStaff && !titularMemberId
+          ? "Da gestire dal docente titolare; apri il corso o passa alla vista Docente per piazzare le tue."
+          : "Tocca la chip per scegliere data e ora, oppure usa RITENTA sullo slot pianificato."
+      }
+      defaultOpen={sectionOpen}
+    >
       <ul className="space-y-2">
         {lessons.map((lesson) => {
           const detail = detailsById.get(lesson.courseId);
           const online = detail?.courseKind === "online";
           const isRecovery = lesson.placement === "da_recuperare";
           const courseName = detail?.name ?? "Corso";
+          const titularName = detail?.titular
+            ? `${detail.titular.lastName} ${detail.titular.firstName}`.trim()
+            : null;
           return (
             <li
               key={lesson.id}
@@ -102,6 +117,14 @@ export async function UnplacedLessonsBlock({
                   {courseName}
                 </Link>
                 <span className="text-neutral-500">#{lesson.sequenceNumber}</span>
+                {showTitular && titularName ? (
+                  <span className="text-neutral-500">· {titularName}</span>
+                ) : null}
+                {lesson.startsAt ? (
+                  <span className="w-full text-[11px] text-neutral-600 sm:w-auto sm:text-xs">
+                    Slot: {formatDateTimeIt(lesson.startsAt)}
+                  </span>
+                ) : null}
                 {lesson.originalStartsAt ? (
                   <span className="w-full text-[11px] text-neutral-500 sm:w-auto sm:text-xs">
                     Originale: {formatDateTimeIt(lesson.originalStartsAt)}

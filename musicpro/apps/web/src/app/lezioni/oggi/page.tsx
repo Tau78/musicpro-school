@@ -57,18 +57,16 @@ export default async function LezioniOggiPage() {
           isStaff={false}
         />
 
-        {canReschedule ? (
-          <UnplacedLessonsBlock
-            actor={{
-              memberId: member.id,
-              isStaff: false,
-              canReschedule: true,
-            }}
-            rooms={rooms.map((room) => ({ id: room.id, name: room.name }))}
-            courseDetailBaseHref="/lezioni/corsi"
-            titularMemberId={member.id}
-          />
-        ) : null}
+        <UnplacedLessonsBlock
+          actor={{
+            memberId: member.id,
+            isStaff: false,
+            canReschedule,
+          }}
+          rooms={rooms.map((room) => ({ id: room.id, name: room.name }))}
+          courseDetailBaseHref="/lezioni/corsi"
+          titularMemberId={member.id}
+        />
 
         <TeacherAbsentActions
           actorMemberId={member.id}

@@ -1,15 +1,18 @@
 import { redirect } from "next/navigation";
 
 import {
+  getTeacherProfile,
   listLessonsInRange,
   listLessonsOnDate,
   listMemberLabelsWithRole,
+  listRoomsForLessons,
   todayInRome,
 } from "@musicpro/database";
 import { MemberRole } from "@musicpro/shared";
 
 import { LessonsOggi } from "@/components/lezioni/lessons-oggi";
 import { TeacherAbsentActions } from "@/components/lezioni/teacher-absent-actions";
+import { UnplacedLessonsBlock } from "@/components/lezioni/unplaced-lessons-block";
 import { getAdminMember } from "@/lib/admin/current-member";
 import { canManageMembers } from "@/lib/admin/roles";
 import { createClient } from "@/lib/supabase/server";
@@ -27,16 +30,21 @@ export default async function AdminLezioniOggiPage() {
   }
 
   const today = todayInRome();
-  const [lessons, arrearsRange, teachers] = await Promise.all([
-    listLessonsOnDate(supabase, today, {
-      includePendingHold: true,
-    }),
-    listLessonsInRange(supabase, {
-      from: addRomeDays(today, -14),
-      to: today,
-    }),
-    listMemberLabelsWithRole(supabase, MemberRole.Docente),
-  ]);
+  const [lessons, arrearsRange, teachers, rooms, teacherProfile] =
+    await Promise.all([
+      listLessonsOnDate(supabase, today, {
+        includePendingHold: true,
+      }),
+      listLessonsInRange(supabase, {
+        from: addRomeDays(today, -14),
+        to: today,
+      }),
+      listMemberLabelsWithRole(supabase, MemberRole.Docente),
+      listRoomsForLessons(supabase),
+      member.roles.includes(MemberRole.Docente)
+        ? getTeacherProfile(supabase, member.id)
+        : Promise.resolve(null),
+    ]);
   const arrears = arrearsRange.filter(
     (lesson) =>
       !lesson.hasAttendance &&
@@ -52,6 +60,16 @@ export default async function AdminLezioniOggiPage() {
         courseDetailBasePath="/admin/lezioni/corsi"
         actorMemberId={member.id}
         isStaff
+      />
+
+      <UnplacedLessonsBlock
+        actor={{
+          memberId: member.id,
+          isStaff: true,
+          canReschedule: teacherProfile?.canReschedule ?? false,
+        }}
+        rooms={rooms.map((room) => ({ id: room.id, name: room.name }))}
+        courseDetailBaseHref="/admin/lezioni/corsi"
       />
 
       <TeacherAbsentActions
