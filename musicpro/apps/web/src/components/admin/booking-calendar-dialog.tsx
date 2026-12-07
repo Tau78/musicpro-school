@@ -295,13 +295,6 @@ export function BookingCalendarDialog({
                 row.lastName.length > 0 &&
                 row.email.length > 0,
             );
-          if (participants.length < 1) {
-            setError(
-              "Aggiungi almeno un partecipante con nome, cognome e email.",
-            );
-            return;
-          }
-
           const result = await createMusicaInsiemeBooking(supabase, {
             roomId,
             startAt,
@@ -318,7 +311,7 @@ export function BookingCalendarDialog({
           }
 
           await requestBookingCalendarSync(result.bookingId);
-          if (sendConfirmEmail) {
+          if (sendConfirmEmail && participants.length > 0) {
             void requestParticipantInviteEmails(result.bookingId);
           }
           onSaved();
@@ -699,7 +692,10 @@ export function BookingCalendarDialog({
             {mode === "create" && isMusicaInsiemeCreate ? (
               <div className="space-y-2 rounded-lg border border-neutral-200 bg-neutral-50/80 p-3">
                 <p className="text-xs font-medium text-neutral-700">
-                  Partecipanti (quota sala)
+                  Partecipanti (quota sala){" "}
+                  <span className="font-normal text-neutral-500">
+                    — facoltativo in creazione
+                  </span>
                 </p>
                 {musicaGuests.map((row, index) => (
                   <div

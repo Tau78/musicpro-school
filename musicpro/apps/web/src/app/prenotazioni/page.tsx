@@ -725,13 +725,6 @@ function PrenotazioniPageInner() {
               row.lastName.length > 0 &&
               row.email.length > 0,
           );
-      if (participants.length < 1) {
-        setError(
-          "Compila almeno un invitato (nome, cognome, email) per ripartire la quota sala.",
-        );
-        return;
-      }
-
       setSubmitting(true);
       setError(null);
       setMessage(null);

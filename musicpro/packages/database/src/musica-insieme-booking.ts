@@ -32,7 +32,7 @@ export type CreateMusicaInsiemeBookingParams = {
   bandId?: string | null;
   /** Solo staff: docente host (admin calendario). */
   hostMemberId?: string | null;
-  /** Almeno un invitato pagante (RPC richiede nome, cognome, email). */
+  /** Invitati paganti (nome, cognome, email). Array vuoto = solo host, inviti dopo. */
   participants: MusicaInsiemeParticipantInput[];
 };
 
@@ -192,15 +192,6 @@ export async function createMusicaInsiemeBooking(
         row.last_name.length > 0 &&
         row.email.length > 0,
     );
-
-  if (participants.length < 1) {
-    return {
-      success: false,
-      errorCode: "INVALID_PARTICIPANTS",
-      errorMessage:
-        "Aggiungi almeno un invitato con nome, cognome e email per la ripartizione della quota sala.",
-    };
-  }
 
   const hostMemberId = params.hostMemberId?.trim() || null;
   const { data, error } = await client.rpc("create_musica_insieme_booking", {
