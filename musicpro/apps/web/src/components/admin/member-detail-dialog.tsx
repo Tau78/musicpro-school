@@ -26,6 +26,8 @@ import { MemberCreditsPanel } from "@/components/admin/member-credits-panel";
 import { MemberForm } from "@/components/admin/member-form";
 import { MemberQuickEdit } from "@/components/admin/member-quick-edit";
 import { MemberRolesPanel } from "@/components/admin/member-roles-panel";
+import { TeacherDidacticPanel } from "@/components/admin/teacher-didactic-panel";
+import { loadMemberDidacticData } from "@/lib/admin/load-member-didactic";
 import { createClient } from "@/lib/supabase/client";
 
 interface MemberDetailDialogProps {
@@ -44,6 +46,7 @@ type DialogData = {
   roles: MemberRoleValue[];
   creditBalance: MemberCreditBalance;
   creditTransactions: CreditTransaction[];
+  didactic: Awaited<ReturnType<typeof loadMemberDidacticData>> | null;
 };
 
 export function MemberDetailDialog({
@@ -110,6 +113,10 @@ export function MemberDetailDialog({
           return;
         }
 
+        const didactic = roles.includes(MemberRole.Docente)
+          ? await loadMemberDidacticData(supabase, memberId)
+          : null;
+
         setData({
           member,
           quotas,
@@ -117,6 +124,7 @@ export function MemberDetailDialog({
           roles,
           creditBalance: credits[0],
           creditTransactions: credits[1],
+          didactic,
         });
       } catch (e) {
         if (!cancelled) {
@@ -280,6 +288,21 @@ export function MemberDetailDialog({
                 currentStaffRoles={currentStaffRoles}
               />
 
+              {data.roles.includes(MemberRole.Docente) && data.didactic ? (
+                <TeacherDidacticPanel
+                  layout="accordion"
+                  memberId={data.member.id}
+                  initialProfile={data.didactic.initialProfile}
+                  initialSubjectIds={data.didactic.initialSubjectIds}
+                  initialRates={data.didactic.initialRates}
+                  subjects={data.didactic.subjects}
+                  payRateTypes={data.didactic.payRateTypes}
+                  tutorChoices={data.didactic.tutorChoices}
+                  initialTutorId={data.didactic.initialTutorId}
+                  currentStaffMemberId={currentStaffMemberId}
+                />
+              ) : null}
+
               <MemberForm
                 key={data.member.id}
                 member={data.member}
@@ -297,12 +320,12 @@ export function MemberDetailDialog({
                 initialTransactions={data.creditTransactions}
               />
 
-              <p className="mt-8 text-center text-sm">
+              <p className="mt-4 text-center text-sm">
                 <Link
                   href={`/admin/associati/${memberId}`}
                   className="font-medium text-[var(--brand)] hover:underline"
                 >
-                  Apri pagina (didattica e disponibilità)
+                  Apri pagina (disponibilità e tutto a schermo intero)
                 </Link>
               </p>
             </>

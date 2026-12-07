@@ -6,18 +6,11 @@ import {
   getMemberById,
   getMemberCreditBalance,
   getMemberRoles,
-  getTeacherDefaultTutorId,
-  getTeacherProfile,
   listAnnualQuotaSettings,
-  listLessonSubjects,
   listMemberAnnualQuotas,
   listMemberCreditTransactions,
-  listPayRateTypes,
   listTeacherAvailability,
-  listTeacherPayRates,
-  listTeacherSubjects,
   listTeacherTimeOff,
-  listTeacherTutorChoices,
 } from "@musicpro/database";
 import { MemberRole } from "@musicpro/shared";
 
@@ -34,6 +27,7 @@ import {
   canDeleteMembers,
   canManageMembers,
 } from "@/lib/admin/roles";
+import { loadMemberDidacticData } from "@/lib/admin/load-member-didactic";
 import { createClient } from "@/lib/supabase/server";
 
 interface PageProps {
@@ -69,27 +63,17 @@ export default async function AssociatoDetailPage({ params }: PageProps) {
   const hasDocenteRole =
     fullMemberAdmin && roles.includes(MemberRole.Docente);
 
-  const [teacherProfile, teacherSubjects, teacherRates, subjects, payRateTypes] =
-    hasDocenteRole
-      ? await Promise.all([
-          getTeacherProfile(supabase, id),
-          listTeacherSubjects(supabase, id),
-          listTeacherPayRates(supabase, id),
-          listLessonSubjects(supabase),
-          listPayRateTypes(supabase),
-        ])
-      : [null, [], [], [], []];
+  const didactic = hasDocenteRole
+    ? await loadMemberDidacticData(supabase, id)
+    : null;
 
-  const [availabilitySlots, timeOff, lessonSettings, tutorChoices, initialTutorId] =
-    hasDocenteRole
-      ? await Promise.all([
-          listTeacherAvailability(supabase, id),
-          listTeacherTimeOff(supabase, id),
-          getLessonSchoolSettings(supabase),
-          listTeacherTutorChoices(supabase),
-          getTeacherDefaultTutorId(supabase, id),
-        ])
-      : [[], [], null, [], null];
+  const [availabilitySlots, timeOff, lessonSettings] = hasDocenteRole
+    ? await Promise.all([
+        listTeacherAvailability(supabase, id),
+        listTeacherTimeOff(supabase, id),
+        getLessonSchoolSettings(supabase),
+      ])
+    : [[], [], null];
 
   return (
     <div className="pb-2">
@@ -128,6 +112,22 @@ export default async function AssociatoDetailPage({ params }: PageProps) {
             currentStaffRoles={currentMember.roles}
           />
 
+          {hasDocenteRole && didactic ? (
+            <TeacherDidacticPanel
+              layout="accordion"
+              memberId={member.id}
+              initialProfile={didactic.initialProfile}
+              initialSubjectIds={didactic.initialSubjectIds}
+              initialRates={didactic.initialRates}
+              subjects={didactic.subjects}
+              payRateTypes={didactic.payRateTypes}
+              tutorChoices={didactic.tutorChoices}
+              initialTutorId={didactic.initialTutorId}
+              hasDocenteRole={hasDocenteRole}
+              currentStaffMemberId={currentMember.id}
+            />
+          ) : null}
+
           <MemberForm
             member={member}
             canDelete={canDeleteMembers(currentMember.roles)}
@@ -145,21 +145,6 @@ export default async function AssociatoDetailPage({ params }: PageProps) {
           enrolledAt={member.enrolledAt}
         />
       )}
-
-      {hasDocenteRole ? (
-        <TeacherDidacticPanel
-          memberId={member.id}
-          initialProfile={teacherProfile}
-          initialSubjectIds={teacherSubjects.map((row) => row.subjectId)}
-          initialRates={teacherRates}
-          subjects={subjects}
-          payRateTypes={payRateTypes}
-          tutorChoices={tutorChoices}
-          initialTutorId={initialTutorId}
-          hasDocenteRole={hasDocenteRole}
-          currentStaffMemberId={currentMember.id}
-        />
-      ) : null}
 
       {hasDocenteRole ? (
         <CollapsibleSection

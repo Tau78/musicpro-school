@@ -37,6 +37,8 @@ export interface TeacherDidacticPanelProps {
   /** Kept for the current parent page; unused — parent will gate render. */
   hasDocenteRole?: boolean;
   currentStaffMemberId?: string;
+  /** `accordion`: un riquadro in anagrafica subito dopo i ruoli. */
+  layout?: "page" | "accordion";
 }
 
 const PAYMENT_VISIBILITY_LABELS: Record<PaymentVisibility, string> = {
@@ -77,6 +79,7 @@ export function TeacherDidacticPanel({
   payRateTypes,
   tutorChoices,
   initialTutorId,
+  layout = "page",
 }: TeacherDidacticPanelProps) {
   const router = useRouter();
   const supabase = createClient();
@@ -253,8 +256,8 @@ export function TeacherDidacticPanel({
     router.refresh();
   }
 
-  return (
-    <section className="mt-6 space-y-3 sm:mt-8">
+  const alerts = (
+    <>
       {error ? (
         <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
@@ -265,7 +268,10 @@ export function TeacherDidacticPanel({
           {success}
         </p>
       ) : null}
+    </>
+  );
 
+  const formBody = (
       <form onSubmit={(e) => void handleSave(e)} className="space-y-3">
         <CollapsibleSection
           title="Materie"
@@ -473,6 +479,27 @@ export function TeacherDidacticPanel({
           {saving ? "Salvataggio…" : "Salva didattica"}
         </button>
       </form>
+  );
+
+  if (layout === "accordion") {
+    return (
+      <CollapsibleSection
+        title="Didattica"
+        description="Materie, retribuzione, permessi e visibilità pagamenti"
+        defaultOpen={false}
+      >
+        <div className="space-y-3">
+          {alerts}
+          {formBody}
+        </div>
+      </CollapsibleSection>
+    );
+  }
+
+  return (
+    <section className="mt-6 space-y-3 sm:mt-8">
+      {alerts}
+      {formBody}
     </section>
   );
 }
