@@ -16,14 +16,7 @@ export const ADMIN_LEZIONI_NAV: readonly LessonsNavGroup[] = [
   },
   {
     label: "Corsi",
-    items: [
-      { href: "/admin/lezioni/corsi", label: "Corsi" },
-      { href: "/admin/lezioni/coda", label: "Da fare" },
-      {
-        href: "/admin/lezioni/richieste-iscrizione",
-        label: "Richieste iscrizione",
-      },
-    ],
+    items: [{ href: "/admin/lezioni/corsi", label: "Corsi" }],
   },
   {
     label: "Soldi",

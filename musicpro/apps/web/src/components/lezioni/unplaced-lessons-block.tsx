@@ -32,6 +32,7 @@ export async function UnplacedLessonsBlock({
   titularMemberId,
   defaultOpen,
   placeLessonHrefBase,
+  layout = "collapsible",
 }: {
   actor: LessonScheduleActor;
   rooms: { id: string; name: string }[];
@@ -44,6 +45,8 @@ export async function UnplacedLessonsBlock({
   defaultOpen?: boolean;
   /** Es. `/admin/lezioni/piazza` o `/lezioni/piazza` */
   placeLessonHrefBase?: string;
+  /** `embedded`: lista senza sezione collassabile (es. hub Corsi). */
+  layout?: "collapsible" | "embedded";
 }) {
   const supabase = await createClient();
   const today = todayInRome();
@@ -78,23 +81,7 @@ export async function UnplacedLessonsBlock({
     if (detail) detailsById.set(detail.id, detail);
   }
 
-  const title =
-    lessons.length === 1
-      ? "Lezioni da piazzare (1)"
-      : `Lezioni da piazzare (${lessons.length})`;
-
-  return (
-    <CollapsibleSection
-      title={title}
-      description={
-        placeLessonHrefBase
-          ? "Tocca una riga per aprire piazzamento, suggerimenti smart e RITENTA."
-          : actor.isStaff && !titularMemberId
-            ? "Apri il corso per i dettagli."
-            : "Apri il corso per piazzare la lezione."
-      }
-      defaultOpen={sectionOpen}
-    >
+  const list = (
       <ul className="space-y-2">
         {lessons.map((lesson) => {
           const detail = detailsById.get(lesson.courseId);
@@ -168,6 +155,37 @@ export async function UnplacedLessonsBlock({
           );
         })}
       </ul>
+  );
+
+  if (layout === "embedded") {
+    return (
+      <div className="space-y-2">
+        <p className="text-xs font-medium uppercase tracking-wide text-neutral-500">
+          Lezioni da piazzare ({lessons.length})
+        </p>
+        {list}
+      </div>
+    );
+  }
+
+  const title =
+    lessons.length === 1
+      ? "Lezioni da piazzare (1)"
+      : `Lezioni da piazzare (${lessons.length})`;
+
+  return (
+    <CollapsibleSection
+      title={title}
+      description={
+        placeLessonHrefBase
+          ? "Tocca una riga per aprire piazzamento, suggerimenti smart e RITENTA."
+          : actor.isStaff && !titularMemberId
+            ? "Apri il corso per i dettagli."
+            : "Apri il corso per piazzare la lezione."
+      }
+      defaultOpen={sectionOpen}
+    >
+      {list}
     </CollapsibleSection>
   );
 }
