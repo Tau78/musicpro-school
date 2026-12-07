@@ -19,8 +19,8 @@ test.describe("Admin prenotazioni", () => {
     await expect(page.getByRole("heading").first()).toBeVisible();
   });
 
-  test("lista prenotazioni admin", async ({ page }) => {
-    await page.goto("/admin/prenotazioni/lista");
+  test("prove sale admin", async ({ page }) => {
+    await page.goto("/admin/prove");
     await expect(page.getByRole("heading").first()).toBeVisible();
   });
 

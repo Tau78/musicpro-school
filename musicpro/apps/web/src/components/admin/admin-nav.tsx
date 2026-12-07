@@ -10,6 +10,7 @@ import {
   NavIconDocumenti,
   NavIconHome,
   NavIconLezioni,
+  NavIconProve,
   NavIconMarket,
   NavIconRimborsi,
   NavIconRubrica,
@@ -37,6 +38,7 @@ type NavKey =
   | "lezioni"
   | "stats"
   | "prenotazioni"
+  | "prove"
   | "shop"
   | "documenti"
   | "market"
@@ -80,6 +82,13 @@ const NAV_DEFS: NavDef[] = [
     mobileHref: "/admin/prenotazioni/calendario",
     mobileIcon: <NavIconCalendar />,
     hideOnMobile: true,
+  },
+  {
+    key: "prove",
+    label: "Prove",
+    mobileLabel: "Prove",
+    href: "/admin/prove",
+    mobileIcon: <NavIconProve />,
   },
   {
     key: "stats",
@@ -149,6 +158,7 @@ export function AdminNav({
       // Stats al posto di Note: serve gestione prenotazioni (sale / incassi).
       if (item.key === "stats") return showPrenotazioni;
       if (item.key === "prenotazioni") return showPrenotazioni;
+      if (item.key === "prove") return showPrenotazioni;
       if (item.key === "documenti") return showDocumenti;
       if (item.key === "market") return showSchoolMarket;
       if (item.key === "rimborsi") return false;
@@ -290,7 +300,18 @@ function isNavItemActive(
   }
   if (key === "market") return pathname.startsWith("/admin/market");
   if (key === "stats") return pathname.startsWith("/admin/stats");
-  if (key === "prenotazioni") return pathname.startsWith("/admin/prenotazioni");
+  if (key === "prenotazioni") {
+    return (
+      pathname.startsWith("/admin/prenotazioni") &&
+      !pathname.startsWith("/admin/prenotazioni/lista")
+    );
+  }
+  if (key === "prove") {
+    return (
+      pathname.startsWith("/admin/prove") ||
+      pathname.startsWith("/admin/prenotazioni/lista")
+    );
+  }
   if (key === "shop") return pathname.startsWith("/admin/shop");
   if (key === "lezioni") return pathname.startsWith("/admin/lezioni");
   return pathname.startsWith(href);

@@ -96,6 +96,25 @@ export function NavIconNotes({ className = "h-5 w-5" }: IconProps) {
   );
 }
 
+/** Prenotazioni sale (tab Prove). */
+export function NavIconProve({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden
+    >
+      <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+    </svg>
+  );
+}
+
 export function NavIconStats({ className = "h-5 w-5" }: IconProps) {
   return (
     <svg

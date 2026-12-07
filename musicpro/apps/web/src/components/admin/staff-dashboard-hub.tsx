@@ -179,7 +179,7 @@ export function StaffDashboardHub({
   const todoItems: { href: string; label: string }[] = [];
   if (showBookings && pendingApprovalCount > 0) {
     todoItems.push({
-      href: "/admin/prenotazioni/lista",
+      href: "/admin/prove",
       label: `${pendingApprovalCount} da approvare`,
     });
   }
@@ -198,11 +198,11 @@ export function StaffDashboardHub({
 
   const bookingListChip = showBookings ? (
     <ActionChip
-      href="/admin/prenotazioni/lista"
+      href="/admin/prove"
       emoji="📋"
       emojiBg="bg-[var(--brand-accent)]/15"
-      title="Lista prenotazioni"
-      description="Approva, modifica, cerca"
+      title="Prove"
+      description="Approva, modifica, cerca sale"
       countBadge={pendingApprovalCount}
     />
   ) : null;
@@ -269,10 +269,10 @@ export function StaffDashboardHub({
                   Prenotazioni
                 </h2>
                 <Link
-                  href="/admin/prenotazioni/lista"
+                  href="/admin/prove"
                   className="text-xs font-medium text-[var(--brand)] hover:underline"
                 >
-                  Tutte
+                  Prove
                 </Link>
               </div>
               <div className="divide-y divide-neutral-200/80">
