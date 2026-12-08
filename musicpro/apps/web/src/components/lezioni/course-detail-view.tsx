@@ -20,6 +20,7 @@ import {
   courseTrialBadgeClass,
   courseTrialLabel,
 } from "@/components/lezioni/course-labels";
+import { CollapsibleSection } from "@/components/admin/collapsible-section";
 import { CashCollectionForm } from "@/components/lezioni/cash-collection-form";
 import { CourseDeleteButton } from "@/components/lezioni/course-delete-button";
 import { CourseEditSection } from "@/components/lezioni/course-edit-section";
@@ -164,6 +165,25 @@ export function CourseDetailView({
   const lessonRowClass =
     "-mx-1.5 flex w-[calc(100%+0.75rem)] flex-wrap items-center gap-2 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-[var(--brand)]/5";
 
+  const showTransferTitular =
+    isStaff &&
+    !readOnly &&
+    !course.isTrial &&
+    Boolean(actorMemberId) &&
+    (course.status === "attivo" || course.status === "in_pausa");
+  const showCourseDelete =
+    isStaff && canMutate && Boolean(actorMemberId) && !course.isTrial;
+  const lifecycleLikely =
+    canMutate &&
+    (isStaff ||
+      canCloseCourses ||
+      course.status === "attivo" ||
+      course.status === "in_pausa");
+  const showLifecycleAccordion =
+    !course.isTrial &&
+    Boolean(actorMemberId) &&
+    (showCourseDelete || showTransferTitular || lifecycleLikely);
+
   return (
     <div className="space-y-4 pb-2">
       <div>
@@ -305,23 +325,6 @@ export function CourseDetailView({
         </section>
       )}
 
-      {canMutate && actorMemberId && !course.isTrial ? (
-        <CourseLifecycleActions
-          course={course}
-          actorMemberId={actorMemberId}
-          isStaff={isStaff}
-          canCloseCourses={isStaff || canCloseCourses}
-        />
-      ) : null}
-
-      {isStaff && canMutate && actorMemberId && !course.isTrial ? (
-        <CourseDeleteButton
-          course={course}
-          actorMemberId={actorMemberId}
-          backHref={backHref}
-        />
-      ) : null}
-
       {readOnly ? (
         <p className="rounded-lg bg-violet-50 px-3 py-2 text-sm text-violet-900 shadow-sm ring-1 ring-violet-100">
           Vista coordinatore: puoi consultare il corso, non modificare nulla.
@@ -338,25 +341,6 @@ export function CourseDetailView({
           canCreateCourses={canCreateCourses}
           slotStepMinutes={slotStepMinutes}
         />
-      ) : null}
-
-      {isStaff &&
-      !readOnly &&
-      !course.isTrial &&
-      actorMemberId &&
-      (course.status === "attivo" || course.status === "in_pausa") ? (
-        <section className="rounded-xl bg-white px-3.5 py-3 shadow-sm ring-1 ring-black/5">
-          <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-[var(--brand)]">
-            Cambio titolare
-          </h3>
-          <TransferTitularForm
-            key={course.titularMemberId}
-            courseId={course.id}
-            currentTitularId={course.titularMemberId}
-            actorMemberId={actorMemberId}
-            teachers={teachers}
-          />
-        </section>
       ) : null}
 
       <section className="rounded-xl bg-white px-3.5 py-3 shadow-sm ring-1 ring-black/5">
@@ -404,10 +388,13 @@ export function CourseDetailView({
         )}
       </section>
 
-      <section className="rounded-xl bg-white px-3.5 py-3 shadow-sm ring-1 ring-black/5">
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--brand)]">
-          Lezioni
-        </h3>
+      <CollapsibleSection
+        title="Lezioni"
+        description="Dettaglio, presenze e spostamenti."
+        defaultOpen={false}
+        badge={lessons.length}
+        id="corso-lezioni"
+      >
         {lessons.length === 0 ? (
           <p className="text-sm text-neutral-500">Nessuna lezione.</p>
         ) : (
@@ -493,7 +480,52 @@ export function CourseDetailView({
             })}
           </ul>
         )}
-      </section>
+      </CollapsibleSection>
+
+      {showLifecycleAccordion ? (
+        <CollapsibleSection
+          title="Ciclo vita"
+          description="Pausa, chiusura, titolare, eliminazione."
+          defaultOpen={false}
+          id="corso-ciclo-vita"
+        >
+          {canMutate ? (
+            <CourseLifecycleActions
+              course={course}
+              actorMemberId={actorMemberId!}
+              isStaff={isStaff}
+              canCloseCourses={isStaff || canCloseCourses}
+              embedded
+            />
+          ) : null}
+          {showTransferTitular ? (
+            <div
+              className={
+                canMutate ? "border-t border-neutral-100 pt-3" : undefined
+              }
+            >
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                Cambio titolare
+              </p>
+              <TransferTitularForm
+                key={course.titularMemberId}
+                courseId={course.id}
+                currentTitularId={course.titularMemberId}
+                actorMemberId={actorMemberId!}
+                teachers={teachers}
+              />
+            </div>
+          ) : null}
+          {showCourseDelete ? (
+            <CourseDeleteButton
+              course={course}
+              actorMemberId={actorMemberId!}
+              backHref={backHref}
+              embedded
+            />
+          ) : null}
+        </CollapsibleSection>
+      ) : null}
         </>
       ) : null}
 

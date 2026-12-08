@@ -61,8 +61,11 @@ export function CourseLifecycleActions(props: {
   actorMemberId: string;
   isStaff: boolean;
   canCloseCourses: boolean;
+  /** Dentro accordion: senza card e titolo duplicato. */
+  embedded?: boolean;
 }): JSX.Element | null {
-  const { course, actorMemberId, isStaff, canCloseCourses } = props;
+  const { course, actorMemberId, isStaff, canCloseCourses, embedded = false } =
+    props;
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const actor = useMemo(
@@ -262,12 +265,8 @@ export function CourseLifecycleActions(props: {
     applyResult(result, "Impossibile annullare l’azione.");
   }
 
-  return (
-    <section className="rounded-xl bg-white px-3.5 py-3 shadow-sm ring-1 ring-black/5">
-      <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-[var(--brand)]">
-        Ciclo vita
-      </h3>
-
+  const body = (
+    <>
       {error ? (
         <p className="mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
           {error}
@@ -441,6 +440,19 @@ export function CourseLifecycleActions(props: {
           </form>
         ) : null}
       </div>
+    </>
+  );
+
+  if (embedded) {
+    return <div className="min-w-0">{body}</div>;
+  }
+
+  return (
+    <section className="rounded-xl bg-white px-3.5 py-3 shadow-sm ring-1 ring-black/5">
+      <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-[var(--brand)]">
+        Ciclo vita
+      </h3>
+      {body}
     </section>
   );
 }
