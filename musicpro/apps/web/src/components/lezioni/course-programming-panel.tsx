@@ -95,11 +95,13 @@ export function CourseProgrammingPanel({
   hintsByLessonId,
   courseKind,
   roomsById,
+  onLessonClick,
 }: {
   lessons: Lesson[];
   hintsByLessonId: Record<string, CourseLessonProgrammingHint>;
   courseKind: "individuale" | "gruppo" | "online";
   roomsById: Record<string, string>;
+  onLessonClick?: (lessonId: string) => void;
 }) {
   const nowMs = Date.now();
   const sorted = sortLessonsForProgramming(lessons);
@@ -148,11 +150,8 @@ export function CourseProgrammingPanel({
             Date.parse(lesson.startsAt) <= nowMs &&
             lesson.placement === "scheduled";
 
-          return (
-            <li
-              key={lesson.id}
-              className="flex min-h-9 items-center gap-2 py-1.5 text-sm"
-            >
+          const rowBody = (
+            <>
               <span
                 className={`size-2.5 shrink-0 rounded-full ${TONE_DOT[tone]}`}
                 title={TONE_LABEL[tone]}
@@ -162,7 +161,7 @@ export function CourseProgrammingPanel({
                 #{lesson.sequenceNumber}
               </span>
               <span
-                className={`min-w-0 flex-1 truncate ${isPast ? "text-neutral-700" : "text-neutral-900"}`}
+                className={`min-w-0 flex-1 truncate text-left ${isPast ? "text-neutral-700" : "text-neutral-900"}`}
               >
                 {lessonWhenLabel(lesson)}
               </span>
@@ -179,6 +178,24 @@ export function CourseProgrammingPanel({
                   Oggi
                 </span>
               ) : null}
+            </>
+          );
+
+          return (
+            <li key={lesson.id} className="text-sm">
+              {onLessonClick ? (
+                <button
+                  type="button"
+                  onClick={() => onLessonClick(lesson.id)}
+                  className="flex min-h-9 w-full items-center gap-2 rounded-lg py-1.5 text-left transition-colors hover:bg-[var(--brand)]/5"
+                >
+                  {rowBody}
+                </button>
+              ) : (
+                <div className="flex min-h-9 items-center gap-2 py-1.5">
+                  {rowBody}
+                </div>
+              )}
             </li>
           );
         })}

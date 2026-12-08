@@ -56,6 +56,7 @@ export const loadDocenteTeacherOptionsCached = cache(async () => {
 /** Consumi wallet per riga tab Programmazione. */
 export type CourseLessonProgrammingHint = {
   hasCreditConsumption: boolean;
+  hasAttendance: boolean;
 };
 
 export async function loadCourseLessons(
@@ -104,22 +105,48 @@ export async function loadCourseProgrammingHints(
     return {};
   }
 
-  const { data, error } = await client
-    .from("lesson_credit_ledger")
-    .select("lesson_id")
-    .in("lesson_id", lessonIds)
-    .eq("kind", "consumo");
+  const [ledgerRes, attendanceRes] = await Promise.all([
+    client
+      .from("lesson_credit_ledger")
+      .select("lesson_id")
+      .in("lesson_id", lessonIds)
+      .eq("kind", "consumo"),
+    client
+      .from("lesson_attendances")
+      .select("lesson_id")
+      .in("lesson_id", lessonIds),
+  ]);
 
-  if (error) {
+  if (ledgerRes.error) {
     throw new Error(
-      `Impossibile caricare la programmazione: ${error.message}`,
+      `Impossibile caricare la programmazione: ${ledgerRes.error.message}`,
+    );
+  }
+  if (attendanceRes.error) {
+    throw new Error(
+      `Impossibile caricare le presenze: ${attendanceRes.error.message}`,
     );
   }
 
   const hints: Record<string, CourseLessonProgrammingHint> = {};
-  for (const row of data ?? []) {
+  for (const id of lessonIds) {
+    hints[id] = { hasCreditConsumption: false, hasAttendance: false };
+  }
+  for (const row of ledgerRes.data ?? []) {
     if (!row.lesson_id) continue;
-    hints[row.lesson_id] = { hasCreditConsumption: true };
+    const current = hints[row.lesson_id] ?? {
+      hasCreditConsumption: false,
+      hasAttendance: false,
+    };
+    hints[row.lesson_id] = { ...current, hasCreditConsumption: true };
+  }
+  for (const row of attendanceRes.data ?? []) {
+    if (!row.lesson_id) continue;
+    const current = hints[row.lesson_id] ?? {
+      hasCreditConsumption: false,
+      hasAttendance: false,
+    };
+    hints[row.lesson_id] = { ...current, hasAttendance: true };
   }
   return hints;
 }

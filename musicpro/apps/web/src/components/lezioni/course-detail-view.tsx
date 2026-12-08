@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
 
 import {
   formatBookingDateTime,
@@ -23,7 +24,9 @@ import { CashCollectionForm } from "@/components/lezioni/cash-collection-form";
 import { CourseDeleteButton } from "@/components/lezioni/course-delete-button";
 import { CourseEditSection } from "@/components/lezioni/course-edit-section";
 import { CourseLifecycleActions } from "@/components/lezioni/course-lifecycle-actions";
-import { LessonAttendancePanel } from "@/components/lezioni/lesson-attendance-panel";
+import { buildCalendarLessonFromCourse } from "@/components/lezioni/build-calendar-lesson-from-course";
+import { LessonCalendarDetailDialog } from "@/components/lezioni/lesson-calendar-detail-dialog";
+import { LessonModalDialog } from "@/components/lezioni/lesson-modal-dialog";
 import { TransferTitularForm } from "@/components/lezioni/transfer-titular-form";
 import { TrialActions } from "@/components/lezioni/trial-actions";
 import { CourseProgrammingPanel } from "@/components/lezioni/course-programming-panel";
@@ -117,9 +120,49 @@ export function CourseDetailView({
     course.status === "attivo" &&
     (isStaff ||
       (canReschedule && actorMemberId === course.titularMemberId));
-  const [expandedLessonId, setExpandedLessonId] = useState<string | null>(null);
+  const router = useRouter();
+  const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
   const [detailTab, setDetailTab] = useState<CourseDetailTab>("panoramica");
   const showProgrammingTab = !course.isTrial;
+
+  const courseDetailBasePath = isStaff
+    ? "/admin/lezioni/corsi"
+    : "/lezioni/corsi";
+  const calendarRooms = useMemo(
+    () =>
+      rooms.map((room) => ({
+        id: room.id,
+        name: room.name,
+        googleCalendarColorId: null,
+      })),
+    [rooms],
+  );
+  const canDragLesson =
+    canMutate &&
+    (isStaff ||
+      (canReschedule && actorMemberId === course.titularMemberId));
+  const selectedLesson = selectedLessonId
+    ? (lessons.find((row) => row.id === selectedLessonId) ?? null)
+    : null;
+  const selectedCalendarLesson =
+    selectedLesson && actorMemberId
+      ? buildCalendarLessonFromCourse(
+          selectedLesson,
+          course,
+          roomsById,
+          programmingHintsByLessonId[selectedLesson.id],
+        )
+      : null;
+  const selectedPlaceHref =
+    selectedLesson &&
+    canPlaceLesson &&
+    (selectedLesson.placement === "da_piazzare" ||
+      selectedLesson.placement === "da_recuperare")
+      ? `${resolvedPlaceLessonHrefBase.replace(/\/$/, "")}/${selectedLesson.id}`
+      : null;
+
+  const lessonRowClass =
+    "-mx-1.5 flex w-[calc(100%+0.75rem)] flex-wrap items-center gap-2 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-[var(--brand)]/5";
 
   return (
     <div className="space-y-4 pb-2">
@@ -196,6 +239,9 @@ export function CourseDetailView({
             hintsByLessonId={programmingHintsByLessonId}
             courseKind={course.courseKind}
             roomsById={roomsById}
+            onLessonClick={
+              actorMemberId ? (lessonId) => setSelectedLessonId(lessonId) : undefined
+            }
           />
         </section>
       ) : null}
@@ -381,15 +427,7 @@ export function CourseDetailView({
                 lesson.placement === "da_piazzare" ||
                 lesson.placement === "da_recuperare";
               const isRecovery = lesson.placement === "da_recuperare";
-              const canOpenAttendance =
-                canMutate &&
-                lesson.placement === "scheduled" &&
-                Boolean(lesson.startsAt);
-              const expanded = expandedLessonId === lesson.id;
-              const placeHref =
-                unplaced && canPlaceLesson
-                  ? `${resolvedPlaceLessonHrefBase.replace(/\/$/, "")}/${lesson.id}`
-                  : null;
+              const canOpenDetail = Boolean(actorMemberId);
               const unplacedBadge = unplaced ? (
                 <span
                   className={[
@@ -412,11 +450,6 @@ export function CourseDetailView({
                   </span>
                   <span className="text-neutral-500">{sala}</span>
                   {unplacedBadge}
-                  {placeHref ? (
-                    <span className="text-[11px] font-semibold text-[var(--brand)]">
-                      Piazza →
-                    </span>
-                  ) : null}
                   {lesson.cancelledAt ? (
                     <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-neutral-600">
                       Annullata
@@ -441,41 +474,20 @@ export function CourseDetailView({
                 </>
               );
               return (
-                <li key={lesson.id} className="space-y-2 py-2 text-sm">
-                  {canOpenAttendance ? (
+                <li key={lesson.id} className="py-2 text-sm">
+                  {canOpenDetail ? (
                     <button
                       type="button"
-                      aria-expanded={expanded}
-                      onClick={() =>
-                        setExpandedLessonId((current) =>
-                          current === lesson.id ? null : lesson.id,
-                        )
-                      }
-                      className="-mx-1.5 flex w-[calc(100%+0.75rem)] flex-wrap items-center gap-2 rounded-lg px-1.5 py-1 text-left hover:bg-neutral-50"
+                      onClick={() => setSelectedLessonId(lesson.id)}
+                      className={lessonRowClass}
                     >
                       {rowInner}
                     </button>
-                  ) : placeHref ? (
-                    <Link
-                      href={placeHref}
-                      className="-mx-1.5 flex w-[calc(100%+0.75rem)] flex-wrap items-center gap-2 rounded-lg px-1.5 py-1 transition-colors hover:bg-[var(--brand)]/5"
-                    >
-                      {rowInner}
-                    </Link>
                   ) : (
                     <div className="flex flex-wrap items-center gap-2">
                       {rowInner}
                     </div>
                   )}
-                  {canOpenAttendance && expanded && actorMemberId ? (
-                    <div className="rounded-lg bg-neutral-50 px-3 py-2.5 ring-1 ring-black/5">
-                      <LessonAttendancePanel
-                        lessonId={lesson.id}
-                        actorMemberId={actorMemberId}
-                        isStaff={isStaff}
-                      />
-                    </div>
-                  ) : null}
                 </li>
               );
             })}
@@ -483,6 +495,30 @@ export function CourseDetailView({
         )}
       </section>
         </>
+      ) : null}
+
+      {selectedCalendarLesson && actorMemberId ? (
+        <LessonModalDialog
+          title="Lezione"
+          wide
+          onClose={() => setSelectedLessonId(null)}
+        >
+          <LessonCalendarDetailDialog
+            lesson={selectedCalendarLesson}
+            memberId={actorMemberId}
+            isStaff={isStaff}
+            canDrag={canDragLesson}
+            rooms={calendarRooms}
+            teachers={teachers}
+            courseDetailBasePath={courseDetailBasePath}
+            placeLessonHref={selectedPlaceHref}
+            hideCourseLink
+            onClose={() => setSelectedLessonId(null)}
+            onSaved={() => {
+              router.refresh();
+            }}
+          />
+        </LessonModalDialog>
       ) : null}
     </div>
   );

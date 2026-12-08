@@ -32,6 +32,7 @@ import {
   resolveBookingIdFromCalendarEvent,
 } from "@/components/lezioni/calendar-bookings";
 import { LessonCalendarDetailDialog } from "@/components/lezioni/lesson-calendar-detail-dialog";
+import { LessonModalDialog } from "@/components/lezioni/lesson-modal-dialog";
 import {
   LessonsCalendar,
   type CalendarLesson,
@@ -788,7 +789,7 @@ export function LessonsCalendarPage({
       </div>
 
       {detailLesson && memberId ? (
-        <Dialog
+        <LessonModalDialog
           title="Lezione"
           wide
           onClose={() => setDetailLesson(null)}
@@ -804,7 +805,7 @@ export function LessonsCalendarPage({
             onClose={() => setDetailLesson(null)}
             onSaved={() => reloadLessons()}
           />
-        </Dialog>
+        </LessonModalDialog>
       ) : null}
 
       {bookingDialog && canManageBookingEvents ? (
@@ -828,7 +829,7 @@ export function LessonsCalendarPage({
       ) : null}
 
       {actionLesson ? (
-        <Dialog
+        <LessonModalDialog
           title="Lezione"
           onClose={() => setActionLesson(null)}
         >
@@ -861,11 +862,11 @@ export function LessonsCalendarPage({
               Apri corso
             </button>
           </div>
-        </Dialog>
+        </LessonModalDialog>
       ) : null}
 
       {requestForm ? (
-        <Dialog
+        <LessonModalDialog
           title="Richiedi spostamento"
           onClose={() => {
             if (!requestBusy) {
@@ -992,7 +993,7 @@ export function LessonsCalendarPage({
               </button>
             )}
           </div>
-        </Dialog>
+        </LessonModalDialog>
       ) : null}
     </div>
   );
@@ -1158,46 +1159,6 @@ function ModePill({
     >
       {children}
     </button>
-  );
-}
-
-function Dialog({
-  title,
-  onClose,
-  children,
-  wide = false,
-}: {
-  title: string;
-  onClose: () => void;
-  children: React.ReactNode;
-  wide?: boolean;
-}) {
-  return (
-    <div className="fixed inset-0 z-50 box-border flex h-[100dvh] max-h-[100dvh] w-full max-w-full items-end justify-center overflow-hidden bg-black/40 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:items-center sm:p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="calendar-dialog-title"
-        className={`w-full min-w-0 ${wide ? "max-w-lg" : "max-w-md"} overflow-x-clip overflow-y-auto rounded-xl bg-white p-4 shadow-lg sm:p-6`}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <h3
-            id="calendar-dialog-title"
-            className="text-lg font-semibold text-[var(--brand)]"
-          >
-            {title}
-          </h3>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-sm text-neutral-500 hover:text-neutral-800"
-          >
-            Chiudi
-          </button>
-        </div>
-        <div className="mt-2">{children}</div>
-      </div>
-    </div>
   );
 }
 

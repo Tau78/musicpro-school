@@ -27,6 +27,8 @@ export function LessonCalendarDetailDialog({
   rooms,
   teachers,
   courseDetailBasePath,
+  placeLessonHref,
+  hideCourseLink = false,
   onClose,
   onSaved,
 }: {
@@ -37,6 +39,8 @@ export function LessonCalendarDetailDialog({
   rooms: CalendarRoomOption[];
   teachers: { id: string; label: string }[];
   courseDetailBasePath: string;
+  placeLessonHref?: string | null;
+  hideCourseLink?: boolean;
   onClose: () => void;
   onSaved: () => void | Promise<void>;
 }) {
@@ -58,8 +62,15 @@ export function LessonCalendarDetailDialog({
 
   const showRoom = lesson.courseKind !== "online" && rooms.length > 0;
   const showTeacher = isStaff && teachers.length > 0;
-  const canEditSchedule = canDrag && !lesson.hasAttendance;
-  const canRequestMove = !canDrag && !lesson.hasAttendance;
+  const unplaced =
+    lesson.placement === "da_piazzare" ||
+    lesson.placement === "da_recuperare";
+  const canEditSchedule =
+    canDrag && !lesson.hasAttendance && lesson.placement === "scheduled";
+  const canRequestMove =
+    !canDrag && !lesson.hasAttendance && lesson.placement === "scheduled";
+  const showAttendance =
+    lesson.placement === "scheduled" && Boolean(lesson.startsAt);
 
   const titleLabel =
     lesson.courseName.trim() ||
@@ -179,6 +190,24 @@ export function LessonCalendarDetailDialog({
       <p className="text-sm text-neutral-600">
         #{lesson.sequenceNumber} {titleLabel}
       </p>
+
+      {unplaced ? (
+        <div className="mt-2 space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <p>
+            {lesson.placement === "da_recuperare"
+              ? "Lezione da recuperare: scegli data e sala."
+              : "Lezione da piazzare: conferma data e sala in calendario."}
+          </p>
+          {placeLessonHref ? (
+            <Link
+              href={placeLessonHref}
+              className="inline-flex rounded-lg border border-[var(--brand)] bg-white px-3 py-1.5 text-sm font-medium text-[var(--brand)] hover:bg-[var(--brand)]/5"
+            >
+              Piazza lezione
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
 
       {lesson.hasAttendance && !isStaff ? (
         <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
@@ -328,29 +357,33 @@ export function LessonCalendarDetailDialog({
                     : "Salva"}
               </button>
             )}
-            <Link
-              href={`${courseDetailBasePath}/${lesson.courseId}`}
-              className="rounded-lg border border-neutral-300 px-3 py-1.5 text-sm font-medium text-neutral-700 hover:bg-white"
-            >
-              Apri corso
-            </Link>
+            {!hideCourseLink ? (
+              <Link
+                href={`${courseDetailBasePath}/${lesson.courseId}`}
+                className="rounded-lg border border-neutral-300 px-3 py-1.5 text-sm font-medium text-neutral-700 hover:bg-white"
+              >
+                Apri corso
+              </Link>
+            ) : null}
           </div>
         </div>
       ) : null}
 
-      <div className="mt-4 border-t border-neutral-200 pt-3">
-        <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
-          Registro
-        </p>
-        <div className="mt-2">
-          <LessonAttendancePanel
-            lessonId={lesson.id}
-            actorMemberId={memberId}
-            isStaff={isStaff}
-            onSaved={() => void onSaved()}
-          />
+      {showAttendance ? (
+        <div className="mt-4 border-t border-neutral-200 pt-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+            Registro
+          </p>
+          <div className="mt-2">
+            <LessonAttendancePanel
+              lessonId={lesson.id}
+              actorMemberId={memberId}
+              isStaff={isStaff}
+              onSaved={() => void onSaved()}
+            />
+          </div>
         </div>
-      </div>
+      ) : null}
     </>
   );
 }
