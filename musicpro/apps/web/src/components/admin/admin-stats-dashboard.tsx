@@ -16,6 +16,7 @@ import {
   deltaPercent,
   eachDayInclusive,
   formatDayShort,
+  formatRangeHuman,
   previousRange,
   rangeForPreset,
   type DateRange,
@@ -104,6 +105,11 @@ function chipClass(active: boolean): string {
 }
 
 function DeltaBadge({ current, previous }: { current: number; previous: number }) {
+  if (previous === 0 && current > 0) {
+    return (
+      <span className="text-[11px] font-semibold text-emerald-700">▲ nuovo</span>
+    );
+  }
   const delta = deltaPercent(current, previous);
   if (delta == null) {
     return (
@@ -154,47 +160,107 @@ function KpiCard({
   );
 }
 
-function MiniBars({
+function DuoDayChart({
   days,
-  values,
-  max,
+  currentValues,
+  previousValues,
 }: {
   days: string[];
-  values: number[];
-  max: number;
+  currentValues: number[];
+  previousValues: number[];
 }) {
-  const ceiling = Math.max(1, max);
+  const ceiling = Math.max(1, ...currentValues, ...previousValues);
   return (
     <div className="rounded-xl bg-white px-3 py-3 shadow-sm ring-1 ring-black/5">
-      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--brand)]">
+      <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-[var(--brand)]">
         Prenotazioni / giorno
       </p>
-      <div className="flex h-28 items-end gap-1">
+      <p className="mb-2 text-[10px] text-neutral-500">
+        Barre accoppiate: periodo attuale e precedente (stesso indice giorno)
+      </p>
+      <div className="flex min-h-28 items-end gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {days.map((day, index) => {
-          const value = values[index] ?? 0;
-          const height = Math.round((value / ceiling) * 100);
+          const current = currentValues[index] ?? 0;
+          const previous = previousValues[index] ?? 0;
+          const curH = Math.round((current / ceiling) * 100);
+          const prevH = Math.round((previous / ceiling) * 100);
           return (
             <div
               key={day}
-              className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1"
+              className="flex min-w-[2.25rem] flex-1 flex-col items-center justify-end gap-1"
             >
-              <span className="text-[10px] tabular-nums text-neutral-500">
-                {value || ""}
-              </span>
-              <div
-                className="w-full max-w-[1.75rem] rounded-t-md bg-[var(--brand)]/85"
-                style={{ height: `${Math.max(value > 0 ? 8 : 2, height)}%` }}
-                title={`${formatDayShort(day)}: ${value}`}
-              />
-              <span className="truncate text-[9px] text-neutral-400">
+              <div className="flex h-24 w-full items-end justify-center gap-px">
+                <div
+                  className="w-[44%] rounded-t-sm bg-neutral-300"
+                  style={{
+                    height: `${Math.max(previous > 0 ? 6 : 2, prevH)}%`,
+                  }}
+                  title={`Precedente: ${previous}`}
+                />
+                <div
+                  className="w-[44%] rounded-t-sm bg-[var(--brand)]"
+                  style={{
+                    height: `${Math.max(current > 0 ? 6 : 2, curH)}%`,
+                  }}
+                  title={`Attuale: ${current}`}
+                />
+              </div>
+              <span className="truncate text-[9px] text-neutral-500">
                 {formatDayShort(day).split(" ")[0]}
               </span>
             </div>
           );
         })}
       </div>
+      <div className="mt-2 flex flex-wrap gap-3 text-[10px] text-neutral-500">
+        <span className="inline-flex items-center gap-1">
+          <span className="inline-block h-2 w-3 rounded-sm bg-[var(--brand)]" />
+          Periodo
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="inline-block h-2 w-3 rounded-sm bg-neutral-300" />
+          Precedente
+        </span>
+      </div>
     </div>
   );
+}
+
+function buildColumnStats(
+  bookings: AdminBookingListItem[],
+  enrollments: EnrollmentRow[],
+): ColumnStat[] {
+  const roomStats = ROOM_COLUMNS.map((col) => {
+    let count = 0;
+    let eur = 0;
+    for (const booking of bookings) {
+      const name = booking.room?.name ?? "";
+      if (!col.match(name)) continue;
+      count += 1;
+      eur += bookingRevenueEur(booking);
+    }
+    return {
+      key: col.key,
+      label: col.label,
+      color: col.color,
+      count,
+      eur,
+    };
+  });
+  const iscrizioniEur = enrollments.reduce(
+    (sum, row) => sum + enrollmentEur(row),
+    0,
+  );
+  return [
+    ...roomStats,
+    {
+      key: "iscrizioni" as const,
+      label: "Iscrizioni",
+      color: "#1e3a5f",
+      count: enrollments.length,
+      eur: iscrizioniEur,
+    },
+  ];
 }
 
 function CompareBars({
@@ -277,6 +343,7 @@ export function AdminStatsDashboard() {
   const [bookings, setBookings] = useState<AdminBookingListItem[]>([]);
   const [prevBookings, setPrevBookings] = useState<AdminBookingListItem[]>([]);
   const [enrollments, setEnrollments] = useState<EnrollmentRow[]>([]);
+  const [prevEnrollments, setPrevEnrollments] = useState<EnrollmentRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -310,21 +377,24 @@ export function AdminStatsDashboard() {
       try {
         const toExclusive = addDaysIso(range.to, 1);
         const prevToExclusive = addDaysIso(prev.to, 1);
-        const [currentRows, previousRows, enrollRows] = await Promise.all([
-          listBookingsInRange(supabase, {
-            from: range.from,
-            to: toExclusive,
-          }),
-          listBookingsInRange(supabase, {
-            from: prev.from,
-            to: prevToExclusive,
-          }),
-          loadEnrollments(range.from, toExclusive),
-        ]);
+        const [currentRows, previousRows, enrollRows, prevEnrollRows] =
+          await Promise.all([
+            listBookingsInRange(supabase, {
+              from: range.from,
+              to: toExclusive,
+            }),
+            listBookingsInRange(supabase, {
+              from: prev.from,
+              to: prevToExclusive,
+            }),
+            loadEnrollments(range.from, toExclusive),
+            loadEnrollments(prev.from, prevToExclusive),
+          ]);
         if (cancelled) return;
         setBookings(currentRows);
         setPrevBookings(previousRows);
         setEnrollments(enrollRows);
+        setPrevEnrollments(prevEnrollRows);
       } catch (err) {
         if (!cancelled) {
           setError(
@@ -354,58 +424,68 @@ export function AdminStatsDashboard() {
 
   const days = useMemo(() => {
     const all = eachDayInclusive(range.from, range.to);
-    if (all.length <= 14) return all;
-    // mese/anno: campiona ultimi 14 giorni del periodo
-    return all.slice(-14);
+    if (all.length <= 31) return all;
+    return all.slice(-31);
   }, [range.from, range.to]);
 
-  const byDay = useMemo(() => {
+  const prevDaysFull = useMemo(
+    () => eachDayInclusive(prev.from, prev.to),
+    [prev.from, prev.to],
+  );
+
+  function countsByDay(
+    rows: AdminBookingListItem[],
+    dayList: string[],
+  ): number[] {
     const map = new Map<string, number>();
-    for (const booking of bookings) {
+    for (const booking of rows) {
       const day = bookingDayRome(booking.start_at);
       map.set(day, (map.get(day) ?? 0) + 1);
     }
-    return days.map((day) => map.get(day) ?? 0);
-  }, [bookings, days]);
+    return dayList.map((day) => map.get(day) ?? 0);
+  }
 
-  const columns: ColumnStat[] = useMemo(() => {
-    const roomStats = ROOM_COLUMNS.map((col) => {
-      let count = 0;
-      let eur = 0;
-      for (const booking of bookings) {
-        const name = booking.room?.name ?? "";
-        if (!col.match(name)) continue;
-        count += 1;
-        eur += bookingRevenueEur(booking);
-      }
-      return {
-        key: col.key,
-        label: col.label,
-        color: col.color,
-        count,
-        eur,
-      };
-    });
+  const byDay = useMemo(
+    () => countsByDay(bookings, days),
+    [bookings, days],
+  );
 
-    const iscrizioniEur = enrollments.reduce(
-      (sum, row) => sum + enrollmentEur(row),
-      0,
-    );
-    return [
-      ...roomStats,
-      {
-        key: "iscrizioni" as const,
-        label: "Iscrizioni",
-        color: "#1e3a5f",
-        count: enrollments.length,
-        eur: iscrizioniEur,
-      },
-    ];
-  }, [bookings, enrollments]);
+  const prevByDay = useMemo(() => {
+    const full = countsByDay(prevBookings, prevDaysFull);
+    if (full.length === days.length) return full;
+    if (full.length > days.length) {
+      return full.slice(full.length - days.length);
+    }
+    return [...Array(days.length - full.length).fill(0), ...full];
+  }, [prevBookings, prevDaysFull, days.length]);
+
+  const columns = useMemo(
+    () => buildColumnStats(bookings, enrollments),
+    [bookings, enrollments],
+  );
+
+  const prevColumns = useMemo(
+    () => buildColumnStats(prevBookings, prevEnrollments),
+    [prevBookings, prevEnrollments],
+  );
+
+  const prevColumnByKey = useMemo(
+    () => new Map(prevColumns.map((col) => [col.key, col])),
+    [prevColumns],
+  );
+
+  const enrollmentEurTotal = useMemo(
+    () => enrollments.reduce((sum, row) => sum + enrollmentEur(row), 0),
+    [enrollments],
+  );
+  const prevEnrollmentEurTotal = useMemo(
+    () => prevEnrollments.reduce((sum, row) => sum + enrollmentEur(row), 0),
+    [prevEnrollments],
+  );
 
   const periodLabel =
     preset === "week"
-      ? "Questa settimana"
+      ? "Settimana (lun–dom)"
       : preset === "month"
         ? "Mese in corso"
         : preset === "year"
@@ -414,9 +494,16 @@ export function AdminStatsDashboard() {
 
   return (
     <div className="space-y-3 pb-2">
-      <p className="text-xs text-neutral-500">
-        {periodLabel}: {range.from} → {range.to}
-      </p>
+      <div className="rounded-xl bg-white px-3 py-2.5 text-xs shadow-sm ring-1 ring-black/5">
+        <p className="font-medium text-neutral-800">
+          {periodLabel}
+        </p>
+        <p className="mt-0.5 text-neutral-600">{formatRangeHuman(range)}</p>
+        <p className="mt-1.5 text-neutral-500">
+          Confronto con periodo precedente:{" "}
+          <span className="text-neutral-700">{formatRangeHuman(prev)}</span>
+        </p>
+      </div>
 
       <div
         className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -474,7 +561,7 @@ export function AdminStatsDashboard() {
         <p className="text-sm text-neutral-500">Caricamento…</p>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
             <KpiCard
               title="Prenotazioni"
               value={currentCount}
@@ -487,20 +574,34 @@ export function AdminStatsDashboard() {
               previous={previousEur}
               format={(n) => formatEuro(n)}
             />
+            <KpiCard
+              title="Iscrizioni"
+              value={enrollments.length}
+              previous={prevEnrollments.length}
+              format={(n) => String(n)}
+            />
           </div>
 
           <div className="grid gap-2.5 sm:grid-cols-2">
-            <MiniBars
+            <DuoDayChart
               days={days}
-              values={byDay}
-              max={Math.max(1, ...byDay)}
+              currentValues={byDay}
+              previousValues={prevByDay}
             />
-            <CompareBars
-              label="Volume incassi"
-              current={currentEur}
-              previous={previousEur}
-              format={(n) => formatEuro(n)}
-            />
+            <div className="space-y-2.5">
+              <CompareBars
+                label="Volume incassi sale"
+                current={currentEur}
+                previous={previousEur}
+                format={(n) => formatEuro(n)}
+              />
+              <CompareBars
+                label="Incassi iscrizioni"
+                current={enrollmentEurTotal}
+                previous={prevEnrollmentEurTotal}
+                format={(n) => formatEuro(n)}
+              />
+            </div>
           </div>
 
           <section>
@@ -508,31 +609,42 @@ export function AdminStatsDashboard() {
               Per colonna
             </h3>
             <div className="grid grid-cols-2 gap-2.5">
-              {columns.map((col) => (
-                <div
-                  key={col.key}
-                  className="rounded-xl bg-white px-3 py-3 shadow-sm ring-1 ring-black/5"
-                >
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: col.color }}
-                    />
-                    <p className="text-xs font-semibold uppercase tracking-wide text-neutral-700">
-                      {col.label}
+              {columns.map((col) => {
+                const prevCol = prevColumnByKey.get(col.key);
+                const prevCount = prevCol?.count ?? 0;
+                const prevEur = prevCol?.eur ?? 0;
+                return (
+                  <div
+                    key={col.key}
+                    className="rounded-xl bg-white px-3 py-3 shadow-sm ring-1 ring-black/5"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: col.color }}
+                      />
+                      <p className="text-xs font-semibold uppercase tracking-wide text-neutral-700">
+                        {col.label}
+                      </p>
+                    </div>
+                    <p className="mt-1.5 text-sm font-semibold tabular-nums text-neutral-900">
+                      {col.count}
+                      <span className="ml-1 text-xs font-medium text-neutral-500">
+                        {col.key === "iscrizioni" ? "iscritti" : "prenot."}
+                      </span>
                     </p>
+                    <p className="text-sm font-semibold tabular-nums text-[var(--brand)]">
+                      {formatEuro(col.eur)}
+                    </p>
+                    <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-neutral-100 pt-1.5">
+                      <span className="text-[10px] text-neutral-500">
+                        prec. {prevCount} · {formatEuro(prevEur)}
+                      </span>
+                      <DeltaBadge current={col.count} previous={prevCount} />
+                    </div>
                   </div>
-                  <p className="mt-1.5 text-sm font-semibold tabular-nums text-neutral-900">
-                    {col.count}
-                    <span className="ml-1 text-xs font-medium text-neutral-500">
-                      {col.key === "iscrizioni" ? "iscritti" : "prenot."}
-                    </span>
-                  </p>
-                  <p className="text-sm font-semibold tabular-nums text-[var(--brand)]">
-                    {formatEuro(col.eur)}
-                  </p>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
         </>
