@@ -113,13 +113,13 @@ export function CashCollectionForm({
       ) : null}
 
       <fieldset className="space-y-4 rounded-xl border border-neutral-200 bg-white p-6">
-        <legend className="px-1 text-sm font-semibold text-[var(--brand)]">
-          Contanti docente
+        <legend className="px-1 text-sm font-semibold uppercase tracking-wide text-[var(--brand)]">
+          Incasso
         </legend>
         <p className="text-sm text-neutral-600">
           {studentLabel
-            ? `Registra un incasso in contanti per ${studentLabel}. I crediti lezione salgono subito; l’anticipo va in coda per lo staff.`
-            : "Registra un incasso in contanti. I crediti lezione salgono subito; l’anticipo va in coda per lo staff."}
+            ? `Registra un incasso in contanti per ${studentLabel}. I crediti lezione salgono subito; puoi incassare anche un anticipo, il sistema calcola automaticamente le lezioni risultanti.`
+            : "Registra un incasso in contanti. I crediti lezione salgono subito; puoi incassare anche un anticipo, il sistema calcola automaticamente le lezioni risultanti."}
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block text-sm">
