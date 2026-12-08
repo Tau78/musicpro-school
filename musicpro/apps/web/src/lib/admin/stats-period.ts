@@ -54,7 +54,7 @@ export function rangeForPreset(
     return { from: startOfYear(today), to: today };
   }
   const weekStart = startOfWeekMonday(today);
-  return { from: weekStart, to: today };
+  return { from: weekStart, to: addDaysIso(weekStart, 6) };
 }
 
 /** Periodo precedente della stessa lunghezza (per confronto). */
@@ -92,4 +92,23 @@ export function formatDayShort(date: string): string {
 export function deltaPercent(current: number, previous: number): number | null {
   if (previous === 0) return current === 0 ? 0 : null;
   return Math.round(((current - previous) / previous) * 100);
+}
+
+/** Etichetta breve periodo (es. «lun 8 dic – dom 14 dic 2026»). */
+export function formatRangeHuman(range: DateRange): string {
+  const { y: y1, m: m1, d: d1 } = parseIso(range.from);
+  const { y: y2, m: m2, d: d2 } = parseIso(range.to);
+  const fmt = (y: number, m: number, d: number, withYear: boolean) =>
+    new Intl.DateTimeFormat("it-IT", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      ...(withYear ? { year: "numeric" } : {}),
+      timeZone: "UTC",
+    }).format(new Date(Date.UTC(y, m - 1, d)));
+  const sameYear = y1 === y2;
+  const fromLabel = fmt(y1, m1, d1, !sameYear);
+  const toLabel = fmt(y2, m2, d2, true);
+  if (range.from === range.to) return toLabel;
+  return `${fromLabel} – ${toLabel}`;
 }
