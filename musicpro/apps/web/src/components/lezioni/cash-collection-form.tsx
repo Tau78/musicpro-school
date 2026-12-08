@@ -118,8 +118,8 @@ export function CashCollectionForm({
         </legend>
         <p className="text-sm text-neutral-600">
           {studentLabel
-            ? `Registra un incasso in contanti per ${studentLabel}. I crediti lezione salgono subito; puoi incassare anche un anticipo, il sistema calcola automaticamente le lezioni risultanti.`
-            : "Registra un incasso in contanti. I crediti lezione salgono subito; puoi incassare anche un anticipo, il sistema calcola automaticamente le lezioni risultanti."}
+            ? `Registra un incasso in contanti per ${studentLabel}. I crediti lezione salgono subito; Puoi incassare anche un anticipo, il sistema calcola automaticamente le lezioni risultanti.`
+            : "Registra un incasso in contanti. I crediti lezione salgono subito; Puoi incassare anche un anticipo, il sistema calcola automaticamente le lezioni risultanti."}
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block text-sm">
