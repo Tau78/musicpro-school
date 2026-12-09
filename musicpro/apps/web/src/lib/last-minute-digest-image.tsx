@@ -84,6 +84,7 @@ export interface RenderDigestImageInput {
   slotsLiberi: number;
   whenLabel?: string;
   occupancyEndAt?: string;
+  tierHint?: string;
 }
 
 export async function renderLastMinuteDigestPng(
@@ -97,6 +98,7 @@ export async function renderLastMinuteDigestPng(
     lastMinuteStoryWhenLabel(input.dayRome, romeToday(), input.occupancyEndAt);
   const headline = `C'è una offerta last minute per ${when}!`;
   const scarcity = `Slot ancora liberi: ${input.slotsLiberi}`;
+  const tierHint = input.tierHint?.trim() ?? "";
 
   const response = new ImageResponse(
     (
@@ -233,6 +235,24 @@ export async function renderLastMinuteDigestPng(
           >
             {scarcity}
           </div>
+          {tierHint ? (
+            <div
+              style={{
+                fontFamily: "Montserrat",
+                fontWeight: 700,
+                fontSize: 22,
+                color: WHITE,
+                opacity: 0.92,
+                marginBottom: 12,
+                textAlign: "center",
+                maxWidth: 940,
+                paddingLeft: 40,
+                paddingRight: 40,
+              }}
+            >
+              {tierHint}
+            </div>
+          ) : null}
           <div
             style={{
               display: "flex",

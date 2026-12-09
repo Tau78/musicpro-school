@@ -158,6 +158,11 @@ function PrenotazioniPageInner() {
   >([]);
   const [lastMinuteLoading, setLastMinuteLoading] = useState(false);
   const [lastMinuteError, setLastMinuteError] = useState<string | null>(null);
+  const [lastMinutePromoEligible, setLastMinutePromoEligible] =
+    useState(true);
+  const [lastMinuteOverflowTonight, setLastMinuteOverflowTonight] = useState(0);
+  const [lastMinuteOverflowUpcoming, setLastMinuteOverflowUpcoming] =
+    useState(0);
 
   const selectedRoom = useMemo(
     () => rooms.find((r) => r.id === selectedRoomId) ?? null,
@@ -731,8 +736,14 @@ function PrenotazioniPageInner() {
 
       const body = (await response.json()) as {
         offers?: LastMinuteQuickPick[];
+        promoPriceEligible?: boolean;
+        overflowTonight?: number;
+        overflowUpcoming?: number;
       };
       setLastMinuteOffers(body.offers ?? []);
+      setLastMinutePromoEligible(body.promoPriceEligible !== false);
+      setLastMinuteOverflowTonight(body.overflowTonight ?? 0);
+      setLastMinuteOverflowUpcoming(body.overflowUpcoming ?? 0);
       setLastMinuteError(null);
     } catch {
       setLastMinuteOffers([]);
@@ -1324,6 +1335,9 @@ function PrenotazioniPageInner() {
         {!isMusicaInsiemeSession ? (
           <LastMinuteQuickPicks
             offers={lastMinuteOffers}
+            promoPriceEligible={lastMinutePromoEligible}
+            overflowTonight={lastMinuteOverflowTonight}
+            overflowUpcoming={lastMinuteOverflowUpcoming}
             loading={lastMinuteLoading}
             error={lastMinuteError}
             onRetry={() => void loadLastMinuteOffers()}

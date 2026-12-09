@@ -10,6 +10,10 @@ import { upsertAppSetting } from "./settings";
 import type { Database } from "./types/database";
 
 import {
+  DEFAULT_LAST_MINUTE_PRODUCT_SETTINGS,
+  type LastMinuteProductSettings,
+} from "./last-minute-settings";
+import {
   isLastMinuteDayEnabled,
   isSlotOpenForLastMinute,
   sameInstant,
@@ -28,8 +32,13 @@ export const LAST_MINUTE_PHASE1_HOURS = 48;
 /** Cron avanza campagna a phase2 da questa soglia (stesso sconto già da phase1). */
 export const LAST_MINUTE_PHASE2_HOURS = 12;
 
-/** Default prodotto (percentuale su tariffa slot) finché non c'è regola admin dedicata. */
+/** Default retrocompat (oggi / massimo). */
 export const LAST_MINUTE_DEFAULT_DISCOUNT_PERCENT = 30;
+
+/** Tre fasce: giorno Roma slot vs oggi / domani / entro 48h. */
+export const LAST_MINUTE_DISCOUNT_TODAY_PERCENT = 30;
+export const LAST_MINUTE_DISCOUNT_TOMORROW_PERCENT = 15;
+export const LAST_MINUTE_DISCOUNT_LATER_PERCENT = 10;
 
 /** Durata blocco LM commerciale (di solito = default_duration_minutes sala). */
 export const LAST_MINUTE_ANCHOR_DURATION_MINUTES = 120;
@@ -68,6 +77,8 @@ export interface LastMinuteSlotOffer {
   phase: 1 | 2;
   finalPriceEur?: number;
   campaignId?: string;
+  /** Presente solo se il prezzo promo è applicabile per questo associato. */
+  discountPercent?: number;
 }
 
 export type AvailabilitySlotWithLastMinute = TimeSlot & {
@@ -309,11 +320,35 @@ export async function getActiveCampaignsForRoomDate(
 }
 
 export function computeLastMinuteFinalPriceEur(basePriceEur: number): number {
+  return computeLastMinuteFinalPriceEurWithPercent(
+    basePriceEur,
+    LAST_MINUTE_DEFAULT_DISCOUNT_PERCENT,
+  );
+}
+
+export function computeLastMinuteFinalPriceEurWithPercent(
+  basePriceEur: number,
+  discountPercent: number,
+): number {
   if (!Number.isFinite(basePriceEur) || basePriceEur <= 0) {
     return basePriceEur;
   }
-  const factor = 1 - LAST_MINUTE_DEFAULT_DISCOUNT_PERCENT / 100;
+  if (!Number.isFinite(discountPercent) || discountPercent <= 0) {
+    return basePriceEur;
+  }
+  const factor = 1 - discountPercent / 100;
   return Math.round(basePriceEur * factor * 100) / 100;
+}
+
+function addRomeCalendarDay(dayRome: string, delta: number): string {
+  const [y, m, d] = dayRome.split("-").map(Number);
+  const utcNoon = new Date(Date.UTC(y, m - 1, d + delta, 12, 0, 0));
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Rome",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(utcNoon);
 }
 
 function hhmmToMinutes(hhmm: string): number {
@@ -491,12 +526,74 @@ export function isLastMinuteAnchorSlot(
 }
 
 /**
+ * Slot liberato fuori griglia anchor (es. fine prenotazione 20:30) ma prenotabile in fascia serata.
+ * Il sync serale / post-cancellazione crea campagne anche su questi buchi.
+ */
+export function isLastMinuteDynamicSlot(
+  startAtIso: string,
+  endAtIso: string,
+  schedule: OperationalWeekSchedule,
+  anchorDurationMinutes: number = LAST_MINUTE_ANCHOR_DURATION_MINUTES,
+): boolean {
+  if (isLastMinuteAnchorSlot(startAtIso, endAtIso, schedule, anchorDurationMinutes)) {
+    return false;
+  }
+
+  const startMs = Date.parse(startAtIso);
+  const endMs = Date.parse(endAtIso);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) {
+    return false;
+  }
+
+  const slotMinutes = (endMs - startMs) / 60_000;
+  if (slotMinutes < anchorDurationMinutes) return false;
+
+  const dayKey = romeWeekdayKeyForInstant(startAtIso);
+  const day = schedule[dayKey];
+  if (!day?.enabled) return false;
+
+  const bandStart = hhmmToMinutes(day.bandStart);
+  const bandEnd = hhmmToMinutes(day.bandEnd);
+  const startMin = getRomeMinutesFromMidnight(startAtIso);
+  const campaignEndMin = startMin + anchorDurationMinutes;
+  if (!Number.isFinite(startMin)) return false;
+  if (startMin < bandStart || campaignEndMin > bandEnd) return false;
+
+  return true;
+}
+
+/** Fine campagna LM (blocco anchor) per uno start — allinea enrichAvailabilitySlots. */
+export function lastMinuteCampaignEndAt(
+  startAtIso: string,
+  anchorDurationMinutes: number = LAST_MINUTE_ANCHOR_DURATION_MINUTES,
+): string {
+  return new Date(
+    Date.parse(startAtIso) + anchorDurationMinutes * 60_000,
+  ).toISOString();
+}
+
+/**
  * Prezzo totale con LM sulle prime `anchorDurationMinutes` e listino sul resto (es. 3h = 2h scontate + 1h piena).
  */
 export function computeLastMinuteTotalPriceEur(
   slotPriceEur: number,
   slotDurationMinutes: number,
   anchorDurationMinutes: number = LAST_MINUTE_ANCHOR_DURATION_MINUTES,
+  discountPercent: number = LAST_MINUTE_DEFAULT_DISCOUNT_PERCENT,
+): number {
+  return computeLastMinuteTotalPriceEurWithPercent(
+    slotPriceEur,
+    slotDurationMinutes,
+    anchorDurationMinutes,
+    discountPercent,
+  );
+}
+
+export function computeLastMinuteTotalPriceEurWithPercent(
+  slotPriceEur: number,
+  slotDurationMinutes: number,
+  anchorDurationMinutes: number,
+  discountPercent: number,
 ): number {
   if (!Number.isFinite(slotPriceEur) || slotPriceEur <= 0) {
     return slotPriceEur;
@@ -505,7 +602,10 @@ export function computeLastMinuteTotalPriceEur(
     !Number.isFinite(slotDurationMinutes) ||
     slotDurationMinutes <= anchorDurationMinutes
   ) {
-    return computeLastMinuteFinalPriceEur(slotPriceEur);
+    return computeLastMinuteFinalPriceEurWithPercent(
+      slotPriceEur,
+      discountPercent,
+    );
   }
   const anchorPortion =
     Math.round(
@@ -514,7 +614,9 @@ export function computeLastMinuteTotalPriceEur(
   const remainder = Math.round((slotPriceEur - anchorPortion) * 100) / 100;
   return (
     Math.round(
-      (computeLastMinuteFinalPriceEur(anchorPortion) + remainder) * 100,
+      (computeLastMinuteFinalPriceEurWithPercent(anchorPortion, discountPercent) +
+        remainder) *
+        100,
     ) / 100
   );
 }
@@ -549,6 +651,9 @@ function findCampaignForSlot(
 export type EnrichLastMinuteOptions = {
   operationalSchedule?: OperationalWeekSchedule;
   anchorDurationMinutes?: number;
+  /** Chip/badge LM anche in cooldown: senza `finalPriceEur` né percentuale. */
+  showLastMinuteWithoutPromo?: boolean;
+  productSettings?: LastMinuteProductSettings;
 };
 
 export function hoursUntilSlotStart(slotStartIso: string, now: Date): number {
@@ -566,9 +671,26 @@ export function isWithinLastMinuteWindow(
   return hours > 0 && hours <= LAST_MINUTE_PHASE1_HOURS;
 }
 
+/** Sconto LM per urgenza (fasce giorno Roma). */
+export function lastMinuteDiscountPercentForSlotStart(
+  slotStartIso: string,
+  now: Date = new Date(),
+  settings: LastMinuteProductSettings = DEFAULT_LAST_MINUTE_PRODUCT_SETTINGS,
+): number {
+  if (!isWithinLastMinuteWindow(slotStartIso, now)) return 0;
+
+  const todayRome = romeCalendarDay(now.toISOString());
+  const slotDay = romeCalendarDay(slotStartIso);
+  if (slotDay === todayRome) return settings.discountTodayPercent;
+  if (slotDay === addRomeCalendarDay(todayRome, 1)) {
+    return settings.discountTomorrowPercent;
+  }
+  return settings.discountLaterPercent;
+}
+
 /**
  * Enrich availability slots with last-minute badge / promo price.
- * Blacklisted members (`memberPriceEligible === false`) never receive `lastMinute` (silent).
+ * Con `showLastMinuteWithoutPromo`, in cooldown si vede il LM ma senza sconto.
  */
 type SlotWithOptionalLm = TimeSlot & { lastMinute?: LastMinuteSlotOffer };
 
@@ -587,21 +709,14 @@ export function enrichAvailabilitySlots<T extends TimeSlot>(
 ): Array<T & { lastMinute?: LastMinuteSlotOffer }> {
   const anchorDuration =
     options?.anchorDurationMinutes ?? LAST_MINUTE_ANCHOR_DURATION_MINUTES;
-  const schedule = options?.operationalSchedule;
+  const showWithoutPromo = options?.showLastMinuteWithoutPromo === true;
 
-  if (!memberPriceEligible) {
+  if (!memberPriceEligible && !showWithoutPromo) {
     return slots.map((slot) => withoutLastMinute(slot as SlotWithOptionalLm) as T);
   }
 
   return slots.map((slot) => {
     if (!slot.available) {
-      return withoutLastMinute(slot as SlotWithOptionalLm) as T;
-    }
-
-    if (
-      schedule &&
-      !isLastMinuteAnchorStart(slot.startAt, schedule, anchorDuration)
-    ) {
       return withoutLastMinute(slot as SlotWithOptionalLm) as T;
     }
 
@@ -618,11 +733,18 @@ export function enrichAvailabilitySlots<T extends TimeSlot>(
         phase: campaign.phase === "phase2" ? 2 : 1,
         campaignId: campaign.id,
       };
-      if (slot.priceEur != null) {
-        offer.finalPriceEur = computeLastMinuteTotalPriceEur(
+      if (memberPriceEligible && slot.priceEur != null) {
+        const discountPercent = lastMinuteDiscountPercentForSlotStart(
+          slot.startAt,
+          now,
+          options?.productSettings,
+        );
+        offer.discountPercent = discountPercent;
+        offer.finalPriceEur = computeLastMinuteTotalPriceEurWithPercent(
           slot.priceEur,
           slotDurationMinutes,
           anchorDuration,
+          discountPercent,
         );
       }
       return { ...slot, lastMinute: offer };

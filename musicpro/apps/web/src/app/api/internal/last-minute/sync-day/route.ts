@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { isIscrizioneInternalAuthorized } from "@/lib/iscrizione/internal-auth";
 import {
   syncLastMinuteAfterBookingConfirmed,
+  syncLastMinuteAfterBookingReleased,
   syncLastMinuteForDay,
 } from "@/lib/last-minute/sync-last-minute-day";
 
@@ -17,7 +18,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, message: "Non autorizzato" }, { status: 401 });
   }
 
-  let body: { booking_id?: string; day_rome?: string };
+  let body: { booking_id?: string; day_rome?: string; event?: "confirm" | "release" };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -40,7 +41,11 @@ export async function POST(request: Request) {
   try {
     const bookingId = body.booking_id?.trim();
     if (bookingId) {
-      const result = await syncLastMinuteAfterBookingConfirmed(service, bookingId);
+      const syncFn =
+        body.event === "release"
+          ? syncLastMinuteAfterBookingReleased
+          : syncLastMinuteAfterBookingConfirmed;
+      const result = await syncFn(service, bookingId);
       return NextResponse.json({ success: true, ...result });
     }
 
@@ -55,6 +60,7 @@ export async function POST(request: Request) {
     const result = await syncLastMinuteForDay(service, dayRome, {
       runDigest: true,
       cancelIfNotOperational: false,
+      includeDynamicSlots: true,
     });
     return NextResponse.json({ success: true, ...result });
   } catch (err) {

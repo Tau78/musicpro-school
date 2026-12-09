@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   enrichAvailabilitySlots,
   getActiveCampaignsForRoomDate,
+  getLastMinuteProductSettings,
   getOperationalWeekSchedule,
   getRoomAvailability,
   isMemberPriceEligible,
@@ -10,6 +11,7 @@ import {
   listRooms,
   todayInRome,
   type Database,
+  type LastMinuteProductSettings,
   type TimeSlot,
 } from "@musicpro/database";
 
@@ -25,6 +27,7 @@ export type LastMinuteQuickPick = {
   finalPriceEur?: number;
   basePriceEur?: number;
   campaignId: string;
+  discountPercent?: number;
 };
 
 type Client = SupabaseClient<Database>;
@@ -48,6 +51,7 @@ async function picksForRoomDate(
   date: string,
   memberPriceEligible: boolean,
   now: Date,
+  productSettings: LastMinuteProductSettings,
 ): Promise<LastMinuteQuickPick[]> {
   const anchorDuration =
     room.default_duration_minutes > 0 ? room.default_duration_minutes : 120;
@@ -67,7 +71,12 @@ async function picksForRoomDate(
     campaigns,
     memberPriceEligible,
     now,
-    { operationalSchedule, anchorDurationMinutes: anchorDuration },
+    {
+      operationalSchedule,
+      anchorDurationMinutes: anchorDuration,
+      showLastMinuteWithoutPromo: true,
+      productSettings,
+    },
   );
 
   const picks: LastMinuteQuickPick[] = [];
@@ -90,6 +99,7 @@ async function picksForRoomDate(
       phase: slot.lastMinute.phase,
       finalPriceEur: slot.lastMinute.finalPriceEur,
       basePriceEur: slot.priceEur ?? undefined,
+      discountPercent: slot.lastMinute.discountPercent,
       campaignId: slot.lastMinute.campaignId!,
     });
   }
@@ -98,19 +108,34 @@ async function picksForRoomDate(
 }
 
 /** Offerte last minute prenotabili (tutte le sale attive, prossimi giorni in finestra 48h). */
+export type LastMinuteQuickPicksResult = {
+  offers: LastMinuteQuickPick[];
+  promoPriceEligible: boolean;
+  overflowTonight: number;
+  overflowUpcoming: number;
+};
+
 export async function loadLastMinuteQuickPicks(
   client: Client,
   memberId: string,
-  options?: { maxOffers?: number; daySpan?: number },
-): Promise<LastMinuteQuickPick[]> {
-  const maxOffers = options?.maxOffers ?? 12;
+  options?: { daySpan?: number },
+): Promise<LastMinuteQuickPicksResult> {
   const daySpan = options?.daySpan ?? 3;
 
-  const eligible = await isMemberPriceEligible(client, memberId);
-  if (!eligible) return [];
+  const [promoPriceEligible, productSettings] = await Promise.all([
+    isMemberPriceEligible(client, memberId),
+    getLastMinuteProductSettings(client),
+  ]);
 
   const rooms = await listRooms(client);
-  if (rooms.length === 0) return [];
+  if (rooms.length === 0) {
+    return {
+      offers: [],
+      promoPriceEligible,
+      overflowTonight: 0,
+      overflowUpcoming: 0,
+    };
+  }
 
   const startDay = todayInRome();
   const dates: string[] = [];
@@ -130,17 +155,38 @@ export async function loadLastMinuteQuickPicks(
             default_duration_minutes: room.default_duration_minutes,
           },
           date,
-          eligible,
+          promoPriceEligible,
           now,
+          productSettings,
         ).catch(() => [] as LastMinuteQuickPick[]),
       ),
     ),
   );
 
-  return chunks
-    .flat()
-    .sort((a, b) => a.startAt.localeCompare(b.startAt))
-    .slice(0, maxOffers);
+  const all = chunks.flat().sort((a, b) => a.startAt.localeCompare(b.startAt));
+  const tonight = all.filter((o) => o.date === startDay);
+  const upcoming = all.filter((o) => o.date !== startDay);
+
+  const overflowTonight = Math.max(
+    0,
+    tonight.length - productSettings.chipMaxTonight,
+  );
+  const overflowUpcoming = Math.max(
+    0,
+    upcoming.length - productSettings.chipMaxUpcoming,
+  );
+
+  const offers = [
+    ...tonight.slice(0, productSettings.chipMaxTonight),
+    ...upcoming.slice(0, productSettings.chipMaxUpcoming),
+  ];
+
+  return {
+    offers,
+    promoPriceEligible,
+    overflowTonight,
+    overflowUpcoming,
+  };
 }
 
 export function quickPickToTimeSlot(pick: LastMinuteQuickPick): TimeSlot {

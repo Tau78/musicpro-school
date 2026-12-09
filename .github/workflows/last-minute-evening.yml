@@ -1,0 +1,32 @@
+# Vercel Hobby: solo cron giornalieri. Refresh LM in fascia serata via GHA (UTC).
+name: Last minute evening refresh
+
+on:
+  schedule:
+    - cron: "*/15 16-21 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: none
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Sync last minute + digest storie
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "Manca il secret GitHub CRON_SECRET (stesso valore di Vercel)." >&2
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error \
+            --max-time 120 \
+            --retry 2 \
+            --retry-delay 5 \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Accept: application/json" \
+            "https://school.musicproeventi.it/api/cron/last-minute-evening"
+          echo

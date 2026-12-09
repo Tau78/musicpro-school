@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import {
   enrichAvailabilitySlots,
+  getLastMinuteProductSettings,
   getActiveCampaignsForRoomDate,
   getOperationalWeekSchedule,
   getRoomAvailability,
@@ -97,10 +98,12 @@ export async function GET(request: Request) {
           ? roomRow.default_duration_minutes
           : 120;
 
-      const [campaigns, memberEligible, operationalSchedule] = await Promise.all([
+      const [campaigns, memberEligible, operationalSchedule, productSettings] =
+        await Promise.all([
         getActiveCampaignsForRoomDate(supabase, roomId, date),
         isMemberPriceEligible(supabase, memberRow.id),
         getOperationalWeekSchedule(supabase),
+        getLastMinuteProductSettings(supabase),
       ]);
       availability = {
         ...availability,
@@ -109,7 +112,12 @@ export async function GET(request: Request) {
           campaigns,
           memberEligible,
           new Date(),
-          { operationalSchedule, anchorDurationMinutes: anchorDuration },
+          {
+            operationalSchedule,
+            anchorDurationMinutes: anchorDuration,
+            showLastMinuteWithoutPromo: true,
+            productSettings,
+          },
         ),
       };
     }

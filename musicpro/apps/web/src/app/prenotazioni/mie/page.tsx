@@ -34,6 +34,7 @@ import { BookingModifyPanel } from "@/components/prenotazioni/booking-modify-pan
 import { BookingExtrasEditPanel } from "@/components/prenotazioni/booking-extras-edit-panel";
 import { createClient } from "@/lib/supabase/client";
 import { requestBookingCalendarSync } from "@/lib/calendar/sync-booking";
+import { requestLastMinuteSyncAfterRelease } from "@/lib/booking/request-lm-sync-after-confirm";
 import { requestBookingConfirmationEmail } from "@/lib/booking/send-confirmation-email";
 
 type BookingTab = "upcoming" | "past";
@@ -309,6 +310,7 @@ function MiePrenotazioniContent() {
     }
 
     setMessage(buildCancelSuccessMessage(result));
+    void requestLastMinuteSyncAfterRelease(bookingId);
     void requestBookingConfirmationEmail(bookingId, { template: "cancelled" });
     void requestBookingCalendarSync(bookingId, "delete");
     await loadBookings(tab);

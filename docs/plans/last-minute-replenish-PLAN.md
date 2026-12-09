@@ -1,0 +1,68 @@
+# Last minute — rifornimento flusso (sale + storie)
+
+**STATUS: ATTIVA** — implementazione in corso (dic 2026).
+
+## Obiettivo
+
+Quando una sala si libera in fascia serata (es. **Verde alle 20:30**), entro pochi minuti:
+
+1. Campagna `last_minute_campaigns` phase1/2 su sale reali (no sandbox).
+2. Card in **Prenotazioni → Last minute** (`/api/prenotazioni/last-minute-offers`).
+3. Digest **storia IG** accodato/aggiornato su Eventi (hash slot cambiato).
+
+## Pipeline
+
+```mermaid
+flowchart LR
+  A[Slot libero] --> B[Sync LM]
+  B --> C[Campagne DB]
+  B --> D[Digest PNG → Eventi]
+  C --> E[Quick picks UI]
+```
+
+| Trigger | Quando | `includeDynamicSlots` | Digest |
+| :--- | :--- | :---: | :---: |
+| Conferma prenotazione serata | `process-booking-email` confirm | sì | sì |
+| Annullamento (admin / associato) | cancel + email cancelled | sì | sì |
+| Cron giornaliero 17:00 Roma | `GET /api/cron/last-minute` | no (anchor) | sì |
+| Serale ogni 15 min (17–22 Roma) | GHA `.github/workflows/last-minute-evening.yml` → `GET /api/cron/last-minute-evening` | sì | sì |
+
+## Prodotto (deciso dic 2026)
+
+| Fascia | Giorno Roma slot | Sconto max |
+| :--- | :--- | :--- |
+| **Stasera** | Oggi | **30%** |
+| **Domani** | Giorno successivo | **15%** |
+| **Entro 48h** | Oltre domani, ancora in finestra | **10%** |
+
+- **UI:** due blocchi chip — «Stasera» (più evidente) e «Prossimi giorni (fino a 48h)»; ordine per urgenza.
+- **Cooldown** (`price_blocked_until`): chip **visibili** (evidenza LM) ma **solo prezzo di listino**, nessun −% né barrato.
+- **Checkout:** stessa scala su `booking_apply_last_minute_price` (migration 150).
+
+## Regole slot
+
+- **Anchor:** griglia da `default_duration_minutes` sala (es. 2h da 18:00).
+- **Dinamico:** start non allineato (es. 20:30) ma ≥ durata anchor e dentro fascia weekday.
+- Campagna: `start_at` = inizio buco, `end_at` = start + anchor (allinea `enrichAvailabilitySlots`).
+
+## Prerequisiti invariati
+
+- Giorno abilitato in impostazioni settimanali LM.
+- Sera **operativa** (`booking_evening_operational_active`: almeno una confirmed in fascia).
+- Slot dentro finestra occupazione LM e ≤ 48h.
+
+## Monitoraggio
+
+- Admin: `/admin/prenotazioni/calendario` marker LM.
+- Log Vercel: `[lm-sync-hook]`, `[lm-sync-release]`, `[cron/last-minute-evening]`.
+- Email report giornaliero cron (fase1 create, digest).
+
+## Cooldown post-acquisto
+
+Migration **151**: alla conferma con `last_minute_campaign_id`, `price_blocked_until = now() + cooldownDays` (default **14**, modificabile in admin). Vedi `docs/plans/last-minute-phase2-PLAN.md`.
+
+## Fuori scope (fase 2)
+
+- Webhook Supabase su `bookings` update (elimina doppio hook email).
+- Push associati per nuova promo.
+- LM su slot &lt; 2h (durata minima prodotto).

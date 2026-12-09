@@ -333,9 +333,18 @@ export {
   isMemberPriceEligible,
   getActiveCampaignsForRoomDate,
   computeLastMinuteFinalPriceEur,
+  computeLastMinuteFinalPriceEurWithPercent,
   computeLastMinuteTotalPriceEur,
+  computeLastMinuteTotalPriceEurWithPercent,
+  lastMinuteDiscountPercentForSlotStart,
+  romeCalendarDay,
+  LAST_MINUTE_DISCOUNT_TODAY_PERCENT,
+  LAST_MINUTE_DISCOUNT_TOMORROW_PERCENT,
+  LAST_MINUTE_DISCOUNT_LATER_PERCENT,
   isLastMinuteAnchorStart,
   isLastMinuteAnchorSlot,
+  isLastMinuteDynamicSlot,
+  lastMinuteCampaignEndAt,
   computeOccupancyWindow,
   getLastMinuteOccupancyWindow,
   isSlotInsideOccupancyWindow,
@@ -348,6 +357,14 @@ export {
   enrichAvailabilitySlots,
   LAST_MINUTE_ANCHOR_DURATION_MINUTES,
 } from "./last-minute";
+export {
+  DEFAULT_LAST_MINUTE_PRODUCT_SETTINGS,
+  LAST_MINUTE_PRODUCT_SETTINGS_KEY,
+  getLastMinuteProductSettings,
+  parseLastMinuteProductSettings,
+  upsertLastMinuteProductSettings,
+} from "./last-minute-settings";
+export type { LastMinuteProductSettings } from "./last-minute-settings";
 export { listLastMinuteAttributedBookings } from "./last-minute-sales";
 export type { LastMinuteSaleRow } from "./last-minute-sales";
 export type {
@@ -763,7 +780,11 @@ export type {
 export {
   invokeLastLessonPackPush,
 } from "./lesson-pack-push";
-export { upsertMemberExpoPushToken } from "./expo-push";
+export {
+  listExpoPushTokensForMembers,
+  sendExpoPushMessages,
+  upsertMemberExpoPushToken,
+} from "./expo-push";
 export {
   listPrepaidPackCheckoutTargets,
   requestLessonPackCheckoutUrl,

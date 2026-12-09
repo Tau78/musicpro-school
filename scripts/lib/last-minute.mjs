@@ -161,6 +161,35 @@ export function isLastMinuteAnchorSlot(
   return isLastMinuteAnchorStart(startAtIso, schedule, anchorDurationMinutes);
 }
 
+export function isLastMinuteDynamicSlot(
+  startAtIso,
+  endAtIso,
+  schedule,
+  anchorDurationMinutes = LAST_MINUTE_ANCHOR_DURATION_MINUTES,
+) {
+  if (isLastMinuteAnchorSlot(startAtIso, endAtIso, schedule, anchorDurationMinutes)) {
+    return false;
+  }
+  const startMs = Date.parse(startAtIso);
+  const endMs = Date.parse(endAtIso);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) {
+    return false;
+  }
+  const slotMinutes = (endMs - startMs) / 60_000;
+  if (slotMinutes < anchorDurationMinutes) return false;
+
+  const dayKey = romeWeekdayKeyForInstant(startAtIso);
+  const day = schedule[dayKey];
+  if (!day?.enabled) return false;
+
+  const bandStart = hhmmToMinutes(day.bandStart);
+  const bandEnd = hhmmToMinutes(day.bandEnd);
+  const startMin = romeMinutesFromMidnight(startAtIso);
+  const campaignEndMin = startMin + anchorDurationMinutes;
+  if (startMin < bandStart || campaignEndMin > bandEnd) return false;
+  return true;
+}
+
 export function computeLastMinuteTotalPriceEur(
   slotPriceEur,
   slotDurationMinutes,

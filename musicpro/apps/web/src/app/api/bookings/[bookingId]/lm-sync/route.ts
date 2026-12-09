@@ -2,7 +2,10 @@ import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 
 import { getCurrentMemberWithRoles, type Database } from "@musicpro/database";
-import { syncLastMinuteAfterBookingConfirmed } from "@/lib/last-minute/sync-last-minute-day";
+import {
+  syncLastMinuteAfterBookingConfirmed,
+  syncLastMinuteAfterBookingReleased,
+} from "@/lib/last-minute/sync-last-minute-day";
 import { createClient as createServerClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -67,7 +70,10 @@ export async function POST(_request: Request, context: RouteContext) {
   });
 
   try {
-    const result = await syncLastMinuteAfterBookingConfirmed(service, bookingId);
+    const result =
+      booking.status === "cancelled"
+        ? await syncLastMinuteAfterBookingReleased(service, bookingId)
+        : await syncLastMinuteAfterBookingConfirmed(service, bookingId);
     return NextResponse.json({ success: true, ...result });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
