@@ -20,7 +20,6 @@ import {
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { romeDayFromIso } from "@/lib/last-minute-digest-story";
-import { isEveningOperationalForDay } from "@/lib/last-minute/evening-operational";
 import {
   publishSchoolLastMinuteDigestStories,
   type PublishDigestStoriesResult,
@@ -108,10 +107,6 @@ export async function syncLastMinuteForDay(
   const isUpcomingLmDay = dayRome > todayRome;
 
   const occupancy = await getLastMinuteOccupancyWindow(service, dayRome);
-  const eveningBookingsActive = await isEveningOperationalForDay(
-    service,
-    dayRome,
-  );
   const bandWindow = getOperationalBandWindow(dayRome, operationalSchedule);
 
   let occupancyWindow: typeof occupancy;
@@ -120,8 +115,9 @@ export async function syncLastMinuteForDay(
     occupancyWindow = bandWindow ?? occupancy;
     progress.operationalActive = Boolean(occupancyWindow);
   } else {
-    progress.operationalActive = Boolean(occupancy) && eveningBookingsActive;
-    occupancyWindow = occupancy;
+    // Oggi: come domani, tutta la fascia serata (non solo dopo la prima confirmed in serata).
+    occupancyWindow = bandWindow ?? occupancy;
+    progress.operationalActive = progress.dayEnabled && Boolean(occupancyWindow);
   }
 
   if (

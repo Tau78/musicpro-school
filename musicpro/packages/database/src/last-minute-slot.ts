@@ -26,8 +26,8 @@ const ROME_WEEKDAY_TO_KEY: Record<string, string> = {
 
 /**
  * Il cron last minute usa la fascia accesa (weekday) come prerequisito.
- * Le campagne e le storie partono solo se la sera è già «operativa»
- * (booking_evening_operational_active): almeno una confirmed in fascia.
+ * Sync chip/campagne usa la fascia serata del weekday; lead-time serata resta legato a
+ * booking_evening_operational_active in booking_resolve_lead_hours.
  */
 export function isLastMinuteDayEnabled(
   schedule: Record<string, { enabled?: boolean } | undefined>,
