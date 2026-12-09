@@ -229,9 +229,9 @@ export function LessonCalendarDetailDialog({
           <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
             Calendario
           </p>
-          <div className="flex min-w-0 max-w-full flex-wrap items-end gap-2">
+          <div className="grid min-w-0 max-w-full grid-cols-1 gap-2 sm:grid-cols-2">
             {canEditSchedule || canRequestMove ? (
-              <label className="min-w-[10rem] flex-1 text-xs font-medium text-neutral-600">
+              <label className="min-w-0 max-w-full text-xs font-medium text-neutral-600 sm:col-span-2">
                 Data e ora
                 <input
                   type="datetime-local"
@@ -243,7 +243,7 @@ export function LessonCalendarDetailDialog({
               </label>
             ) : null}
             {showRoom && (canEditSchedule || canRequestMove) ? (
-              <label className="min-w-[8rem] flex-1 text-xs font-medium text-neutral-600">
+              <label className="min-w-0 max-w-full text-xs font-medium text-neutral-600">
                 Sala
                 <select
                   value={roomId}
@@ -261,7 +261,13 @@ export function LessonCalendarDetailDialog({
               </label>
             ) : null}
             {showTeacher ? (
-              <label className="min-w-[8rem] flex-1 text-xs font-medium text-neutral-600">
+              <label
+                className={`min-w-0 max-w-full text-xs font-medium text-neutral-600 ${
+                  showRoom && (canEditSchedule || canRequestMove)
+                    ? ""
+                    : "sm:col-span-2"
+                }`}
+              >
                 Docente
                 <select
                   value={teacherId}

@@ -48,21 +48,21 @@ export async function loadUnifiedCalendarEvents(
           titularMemberId: teacherFilter ?? undefined,
           teacherMemberId: options.teacherMemberId,
           roomId: roomFilter,
-        })
+        }).catch(() => [])
       : Promise.resolve([]),
     loadBookings
       ? listBookingsInRange(supabase, {
           from: bounds.from,
           to: bounds.to,
           roomId: roomFilter,
-        })
+        }).catch(() => [])
       : Promise.resolve([]),
     loadBookings
       ? listExternalCalendarEventsInRange(supabase, {
           from: bounds.from,
           to: bounds.to,
           roomId: roomFilter,
-        })
+        }).catch(() => [])
       : Promise.resolve([]),
   ]);
 

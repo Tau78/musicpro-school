@@ -65,14 +65,14 @@ export async function StaffUnifiedCalendar({
   }
 
   const [settings, rooms, teachers] = await Promise.all([
-    getLessonSchoolSettings(supabase),
+    getLessonSchoolSettings(supabase).catch(() => null),
     showStaffLessons
-      ? listRoomsForLessons(supabase)
+      ? listRoomsForLessons(supabase).catch(() => [])
       : showBookingsCalendar
-        ? listRooms(supabase)
+        ? listRooms(supabase).catch(() => [])
         : Promise.resolve([]),
     showStaffLessons
-      ? listMemberLabelsWithRole(supabase, MemberRole.Docente)
+      ? listMemberLabelsWithRole(supabase, MemberRole.Docente).catch(() => [])
       : Promise.resolve([]),
   ]);
 

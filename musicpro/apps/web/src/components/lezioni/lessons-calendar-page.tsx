@@ -803,7 +803,10 @@ export function LessonsCalendarPage({
             teachers={teachers}
             courseDetailBasePath={courseDetailBasePath}
             onClose={() => setDetailLesson(null)}
-            onSaved={() => reloadLessons()}
+            onSaved={async () => {
+              setDetailLesson(null);
+              await reloadLessons();
+            }}
           />
         </LessonModalDialog>
       ) : null}
