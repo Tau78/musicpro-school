@@ -1,6 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 
+import { currentFiscalYear, evaluateTutorAccessGate } from "@musicpro/database";
+
 import { MemberRole, type MemberRoleValue } from "@musicpro/shared";
 
 const PUBLIC_PATHS = [
@@ -145,28 +147,13 @@ export async function updateSession(request: NextRequest) {
       // Tutore con tutorati: entra in dashboard anche senza quota propria, così
       // può vedere i corsi del minore (la quota del minore non blocca la lettura).
       if (isAssociato && !skipCheck) {
-        const fiscalYear = new Date().getFullYear();
-        const { data: quotaOk } = await supabase.rpc("member_quota_ok", {
-          p_member_id: member.id,
-          p_fiscal_year: fiscalYear,
-        });
+        const gate = await evaluateTutorAccessGate(
+          supabase,
+          member.id,
+          currentFiscalYear(),
+        );
 
-        const taxCode = String(member.tax_code || "").trim();
-        const formOk =
-          !member.is_enrollment_draft &&
-          Boolean(taxCode) &&
-          Boolean(member.gdpr_consent || member.enrolled_at);
-
-        let hasTutorWards = false;
-        if (!quotaOk && formOk) {
-          const { count } = await supabase
-            .from("tutor_links")
-            .select("id", { count: "exact", head: true })
-            .eq("tutor_member_id", member.id);
-          hasTutorWards = (count ?? 0) > 0;
-        }
-
-        if ((!quotaOk && !hasTutorWards) || !formOk) {
+        if (!gate.onboardingComplete) {
           const onboardingUrl = request.nextUrl.clone();
           onboardingUrl.pathname = "/onboarding";
           onboardingUrl.search = "";

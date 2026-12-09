@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
   currentFiscalYear,
-  listTutorWards,
+  evaluateTutorAccessGate,
   type Database,
 } from "@musicpro/database";
 import { MemberRole, type MemberRoleValue } from "@musicpro/shared";
@@ -34,43 +34,25 @@ export async function evaluateOnboardingGate(
     return { required: false, webPath: null };
   }
 
-  const fiscalYear = currentFiscalYear();
-
-  const [{ data: member }, { data: quotaOk }] = await Promise.all([
-    supabase
-      .from("members")
-      .select("tax_code, gdpr_consent, enrolled_at, is_enrollment_draft")
-      .eq("id", memberId)
-      .maybeSingle(),
-    supabase.rpc("member_quota_ok", {
-      p_member_id: memberId,
-      p_fiscal_year: fiscalYear,
-    }),
-  ]);
-
-  const taxCode = String(member?.tax_code ?? "").trim();
-  const formOk = Boolean(
-    member &&
-      !member.is_enrollment_draft &&
-      taxCode &&
-      (member.gdpr_consent || member.enrolled_at),
+  const gate = await evaluateTutorAccessGate(
+    supabase,
+    memberId,
+    currentFiscalYear(),
   );
 
-  let hasTutorWards = false;
-  if (!quotaOk && formOk) {
-    const wards = await listTutorWards(supabase, memberId).catch(() => []);
-    hasTutorWards = wards.length > 0;
-  }
-
-  if (formOk && (quotaOk || hasTutorWards)) {
+  if (gate.onboardingComplete) {
     return { required: false, webPath: null };
   }
 
-  if (!formOk) {
+  if (gate.hasTutorWards && !gate.tutorFormOk) {
     return { required: true, webPath: "/onboarding/form" };
   }
 
-  if (!quotaOk && !hasTutorWards) {
+  if (!gate.associatoFormOk && !gate.tutorFormOk) {
+    return { required: true, webPath: "/onboarding/form" };
+  }
+
+  if (!gate.quotaOk && !gate.canSkipOwnQuota) {
     return { required: true, webPath: "/onboarding/quota" };
   }
 

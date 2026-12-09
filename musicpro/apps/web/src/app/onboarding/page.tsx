@@ -15,15 +15,19 @@ export default async function OnboardingHubPage() {
 
   const status = await getMembershipStatus(supabase, member.id);
 
-  if (status.isComplete) {
+  if (status.onboardingComplete) {
     redirect("/dashboard");
   }
 
-  if (!status.formCompleted) {
+  if (status.hasTutorWards && !status.tutorFormOk) {
     redirect("/onboarding/form");
   }
 
-  if (!status.quotaPaid) {
+  if (!status.formCompleted && !status.tutorFormOk) {
+    redirect("/onboarding/form");
+  }
+
+  if (!status.quotaPaid && !status.canSkipOwnQuota) {
     redirect("/onboarding/quota");
   }
 

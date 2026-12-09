@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
   currentFiscalYear,
+  evaluateTutorAccessGate,
   type Database,
   listAnnualQuotaSettings,
 } from "@musicpro/database";
@@ -19,6 +20,12 @@ export interface MembershipStatus {
   canPayQuota: boolean;
   quotaPaid: boolean;
   isComplete: boolean;
+  /** Accesso come tutore: tutorati collegati e modulo tutore ok, senza quota propria. */
+  canSkipOwnQuota: boolean;
+  hasTutorWards: boolean;
+  tutorFormOk: boolean;
+  /** Dashboard / gate: associato completo oppure tutore con tutorati. */
+  onboardingComplete: boolean;
   /** Iscrizione ok in app ma modulo FTP/PDF non inviato per l'anno in corso. */
   formalEnrollmentModuleMissing: boolean;
   quotaAmountEur: number | null;
@@ -141,10 +148,11 @@ export async function getMembershipStatus(
   memberId: string,
 ): Promise<MembershipStatus> {
   const fiscalYear = currentFiscalYear();
-  const [flags, quotaPaid, settings] = await Promise.all([
+  const [flags, quotaPaid, settings, tutorGate] = await Promise.all([
     loadMembershipFormFlags(client, memberId, fiscalYear),
     checkMemberQuotaPaid(client, memberId, fiscalYear),
     listAnnualQuotaSettings(client),
+    evaluateTutorAccessGate(client, memberId, fiscalYear),
   ]);
 
   const setting = settings.find((entry) => entry.fiscalYear === fiscalYear);
@@ -160,8 +168,12 @@ export async function getMembershipStatus(
     hasMemberAnagrafica,
     canPayQuota,
     quotaPaid,
-    // Onboarding completo solo con modulo formale + quota (non solo anagrafica minima).
+    // Iscrizione associativa “piena” (modulo + quota), distinta dal solo accesso tutore.
     isComplete: formCompleted && quotaPaid,
+    canSkipOwnQuota: tutorGate.canSkipOwnQuota,
+    hasTutorWards: tutorGate.hasTutorWards,
+    tutorFormOk: tutorGate.tutorFormOk,
+    onboardingComplete: tutorGate.onboardingComplete,
     formalEnrollmentModuleMissing:
       formCompleted && quotaPaid && formalEnrollmentModuleMissing,
     quotaAmountEur: setting?.amountEur ?? null,
@@ -178,7 +190,7 @@ export async function shouldEnforceOnboarding(
   }
 
   const status = await getMembershipStatus(client, memberId);
-  return !status.isComplete;
+  return !status.onboardingComplete;
 }
 
 export function isAssociatoMember(roles: MemberRoleValue[]): boolean {
