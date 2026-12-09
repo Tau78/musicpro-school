@@ -170,27 +170,6 @@ export function MemberHome({
         ) : null}
 
         <Link
-          href="/dashboard/shop#storico"
-          className="glass-card group block p-5 transition hover:border-[var(--brand)]/20"
-        >
-          <div className="flex items-start gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-lg">
-              🎟️
-            </span>
-            <div>
-              <p className="font-medium text-[var(--brand)] group-hover:underline">
-                Crediti
-              </p>
-              <p className="mt-1 text-sm text-neutral-600">
-                {hasCredits
-                  ? `${formatCreditsCount(creditAvailable)} · saldo e movimenti`
-                  : "Saldo, storico e acquisto crediti"}
-              </p>
-            </div>
-          </div>
-        </Link>
-
-        <Link
           href="/dashboard/market"
           className="glass-card group block p-5 transition hover:border-[var(--brand)]/20"
         >
@@ -220,6 +199,27 @@ export function MemberHome({
               </p>
               <p className="mt-1 text-sm text-neutral-600">
                 Scegli sala, orario e durata
+              </p>
+            </div>
+          </div>
+        </Link>
+
+        <Link
+          href="/dashboard/shop#storico"
+          className="glass-card group block p-5 transition hover:border-[var(--brand)]/20"
+        >
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-lg">
+              🎟️
+            </span>
+            <div>
+              <p className="font-medium text-[var(--brand)] group-hover:underline">
+                Crediti sala prove
+              </p>
+              <p className="mt-1 text-sm text-neutral-600">
+                {hasCredits
+                  ? `${formatCreditsCount(creditAvailable)} · solo per sala prove e le prove`
+                  : "Solo per pagare la sala prove e le prove"}
               </p>
             </div>
           </div>
