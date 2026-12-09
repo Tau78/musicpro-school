@@ -2,6 +2,7 @@
 
 import { formatEuro, todayInRome } from "@musicpro/database";
 
+import { lastMinuteChipScheduleLine } from "@/lib/booking/last-minute-chip-label";
 import {
   lastMinuteQuickPickKey,
   type LastMinuteQuickPick,
@@ -19,8 +20,10 @@ type LastMinuteQuickPicksProps = {
   onSelect: (pick: LastMinuteQuickPick) => void;
 };
 
-function splitOffersByUrgency(offers: LastMinuteQuickPick[]) {
-  const todayRome = todayInRome();
+function splitOffersByUrgency(
+  offers: LastMinuteQuickPick[],
+  todayRome: string,
+) {
   const tonight: LastMinuteQuickPick[] = [];
   const upcoming: LastMinuteQuickPick[] = [];
 
@@ -41,14 +44,17 @@ function OfferChip({
   selected,
   emphasize,
   promoPriceEligible,
+  todayRome,
   onSelect,
 }: {
   pick: LastMinuteQuickPick;
   selected: boolean;
   emphasize: boolean;
   promoPriceEligible: boolean;
+  todayRome: string;
   onSelect: (pick: LastMinuteQuickPick) => void;
 }) {
+  const scheduleLine = lastMinuteChipScheduleLine(pick, todayRome);
   const hasPromo =
     promoPriceEligible &&
     pick.finalPriceEur != null &&
@@ -75,7 +81,7 @@ function OfferChip({
         <span className="block whitespace-nowrap">
           <span className="font-semibold">{pick.roomName}</span>
           {" · "}
-          {pick.label}
+          {scheduleLine}
           {hasPromo && pick.discountPercent != null ? (
             <span
               className={
@@ -121,6 +127,8 @@ function ChipRow({
   selectedPickKey,
   emphasize,
   promoPriceEligible,
+  emptyMessage,
+  todayRome,
   onSelect,
 }: {
   title: string;
@@ -128,9 +136,11 @@ function ChipRow({
   selectedPickKey: string | null;
   emphasize: boolean;
   promoPriceEligible: boolean;
+  emptyMessage?: string;
+  todayRome: string;
   onSelect: (pick: LastMinuteQuickPick) => void;
 }) {
-  if (items.length === 0) return null;
+  if (items.length === 0 && !emptyMessage) return null;
 
   return (
     <div className={emphasize ? "mt-2" : "mt-2.5"}>
@@ -143,18 +153,25 @@ function ChipRow({
       >
         {title}
       </p>
-      <ul className="-mx-0.5 mt-1.5 flex max-w-full gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {items.map((pick) => (
-          <OfferChip
-            key={`${pick.roomId}-${pick.startAt}`}
-            pick={pick}
-            selected={selectedPickKey === lastMinuteQuickPickKey(pick)}
-            emphasize={emphasize}
-            promoPriceEligible={promoPriceEligible}
-            onSelect={onSelect}
-          />
-        ))}
-      </ul>
+      {items.length === 0 ? (
+        <p className="mt-1 text-[11px] leading-snug text-rose-800/75 sm:text-xs">
+          {emptyMessage}
+        </p>
+      ) : (
+        <ul className="-mx-0.5 mt-1.5 flex max-w-full gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {items.map((pick) => (
+            <OfferChip
+              key={`${pick.roomId}-${pick.startAt}`}
+              pick={pick}
+              selected={selectedPickKey === lastMinuteQuickPickKey(pick)}
+              emphasize={emphasize}
+              promoPriceEligible={promoPriceEligible}
+              todayRome={todayRome}
+              onSelect={onSelect}
+            />
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -218,7 +235,8 @@ export function LastMinuteQuickPicks({
     );
   }
 
-  const { tonight, upcoming } = splitOffersByUrgency(offers);
+  const todayRome = todayInRome();
+  const { tonight, upcoming } = splitOffersByUrgency(offers, todayRome);
 
   return (
     <section
@@ -245,6 +263,12 @@ export function LastMinuteQuickPicks({
         selectedPickKey={selectedPickKey}
         emphasize
         promoPriceEligible={promoPriceEligible}
+        emptyMessage={
+          tonight.length === 0
+            ? "Nessuna offerta per stasera al momento."
+            : undefined
+        }
+        todayRome={todayRome}
         onSelect={onSelect}
       />
       <ChipRow
@@ -253,6 +277,7 @@ export function LastMinuteQuickPicks({
         selectedPickKey={selectedPickKey}
         emphasize={false}
         promoPriceEligible={promoPriceEligible}
+        todayRome={todayRome}
         onSelect={onSelect}
       />
       {overflowTonight + overflowUpcoming > 0 ? (
