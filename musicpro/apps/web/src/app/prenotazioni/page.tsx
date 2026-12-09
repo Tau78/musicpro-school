@@ -75,6 +75,8 @@ import { requestBookingConfirmationEmail } from "@/lib/booking/send-confirmation
 import { requestParticipantInviteEmails } from "@/lib/booking/send-participant-invite-emails";
 import { requestBookingCalendarSync } from "@/lib/calendar/sync-booking";
 import {
+  lastMinuteQuickPickKey,
+  lastMinuteSlotPickKey,
   quickPickToTimeSlot,
   type LastMinuteQuickPick,
 } from "@/lib/booking/load-last-minute-quick-picks";
@@ -383,6 +385,11 @@ function PrenotazioniPageInner() {
   const bookableSlots = useMemo(
     () => slots.filter((slot) => slot.available),
     [slots],
+  );
+
+  const selectedLmPickKey = useMemo(
+    () => (selectedSlot ? lastMinuteSlotPickKey(selectedSlot) : null),
+    [selectedSlot],
   );
 
   const loadAvailability = useCallback(async () => {
@@ -806,7 +813,24 @@ function PrenotazioniPageInner() {
     quotaBlocksBooking,
   ]);
 
+  function clearLastMinuteQuickPickSelection() {
+    setSelectedSlot(null);
+    setSlots([]);
+    setSelectedRoomId("");
+    setSelectedDate(todayInRome());
+    setDurationMinutes(120);
+    setProviDaSolo(false);
+    setError(null);
+    setMessage(null);
+    setStepIndex(0);
+  }
+
   function applyLastMinuteQuickPick(pick: LastMinuteQuickPick) {
+    if (selectedLmPickKey === lastMinuteQuickPickKey(pick)) {
+      clearLastMinuteQuickPickSelection();
+      return;
+    }
+
     const slot = quickPickToTimeSlot(pick);
     skipRoomSlotResetRef.current = wizardMode !== "room_first" ? 2 : 1;
     if (wizardMode !== "room_first") {
@@ -1343,6 +1367,7 @@ function PrenotazioniPageInner() {
         {!isMusicaInsiemeSession ? (
           <LastMinuteQuickPicks
             offers={lastMinuteOffers}
+            selectedPickKey={selectedLmPickKey}
             promoPriceEligible={lastMinutePromoEligible}
             overflowTonight={lastMinuteOverflowTonight}
             overflowUpcoming={lastMinuteOverflowUpcoming}

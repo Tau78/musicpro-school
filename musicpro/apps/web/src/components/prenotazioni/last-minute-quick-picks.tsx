@@ -2,10 +2,14 @@
 
 import { formatEuro, todayInRome } from "@musicpro/database";
 
-import type { LastMinuteQuickPick } from "@/lib/booking/load-last-minute-quick-picks";
+import {
+  lastMinuteQuickPickKey,
+  type LastMinuteQuickPick,
+} from "@/lib/booking/load-last-minute-quick-picks";
 
 type LastMinuteQuickPicksProps = {
   offers: LastMinuteQuickPick[];
+  selectedPickKey: string | null;
   promoPriceEligible: boolean;
   overflowTonight?: number;
   overflowUpcoming?: number;
@@ -34,11 +38,13 @@ function splitOffersByUrgency(offers: LastMinuteQuickPick[]) {
 
 function OfferChip({
   pick,
+  selected,
   emphasize,
   promoPriceEligible,
   onSelect,
 }: {
   pick: LastMinuteQuickPick;
+  selected: boolean;
   emphasize: boolean;
   promoPriceEligible: boolean;
   onSelect: (pick: LastMinuteQuickPick) => void;
@@ -49,15 +55,21 @@ function OfferChip({
     pick.basePriceEur != null &&
     pick.finalPriceEur < pick.basePriceEur;
 
+  const baseShape =
+    "min-w-0 rounded-xl px-2.5 py-2 text-left text-xs shadow-sm transition sm:px-3";
+
   return (
     <li className="shrink-0">
       <button
         type="button"
+        aria-pressed={selected}
         onClick={() => onSelect(pick)}
         className={
-          emphasize
-            ? "rounded-full border-2 border-[var(--brand)] bg-white px-3 py-1.5 text-left text-xs font-semibold text-rose-950 shadow-sm transition hover:bg-rose-50"
-            : "rounded-full border border-rose-300/80 bg-white px-2.5 py-1.5 text-left text-xs font-medium text-rose-950 shadow-sm transition hover:border-rose-400 hover:bg-rose-50"
+          selected
+            ? `${baseShape} border-2 border-[var(--brand)] bg-[var(--brand)] font-semibold text-white`
+            : emphasize
+              ? `${baseShape} border-2 border-[var(--brand)] bg-white font-semibold text-rose-950 hover:bg-rose-50`
+              : `${baseShape} border border-rose-300/80 bg-white font-medium text-rose-950 hover:border-rose-400 hover:bg-rose-50`
         }
       >
         <span className="block whitespace-nowrap">
@@ -65,19 +77,31 @@ function OfferChip({
           {" · "}
           {pick.label}
           {hasPromo && pick.discountPercent != null ? (
-            <span className="ml-1 text-[10px] font-bold text-[var(--brand)]">
+            <span
+              className={
+                selected
+                  ? "ml-1 text-[10px] font-bold text-white/95"
+                  : "ml-1 text-[10px] font-bold text-[var(--brand)]"
+              }
+            >
               −{pick.discountPercent}%
             </span>
           ) : null}
         </span>
         {pick.basePriceEur != null ? (
-          <span className="mt-0.5 block whitespace-nowrap text-[11px] text-rose-800">
+          <span
+            className={
+              selected
+                ? "mt-0.5 block whitespace-nowrap text-[11px] text-white/90"
+                : "mt-0.5 block whitespace-nowrap text-[11px] text-rose-800"
+            }
+          >
             {hasPromo ? (
               <>
-                <span className="text-rose-600/70 line-through">
+                <span className={selected ? "text-white/60 line-through" : "text-rose-600/70 line-through"}>
                   {formatEuro(pick.basePriceEur)}
                 </span>{" "}
-                <span className="font-semibold text-rose-900">
+                <span className={selected ? "font-semibold text-white" : "font-semibold text-rose-900"}>
                   {formatEuro(pick.finalPriceEur!)}
                 </span>
               </>
@@ -94,12 +118,14 @@ function OfferChip({
 function ChipRow({
   title,
   items,
+  selectedPickKey,
   emphasize,
   promoPriceEligible,
   onSelect,
 }: {
   title: string;
   items: LastMinuteQuickPick[];
+  selectedPickKey: string | null;
   emphasize: boolean;
   promoPriceEligible: boolean;
   onSelect: (pick: LastMinuteQuickPick) => void;
@@ -122,6 +148,7 @@ function ChipRow({
           <OfferChip
             key={`${pick.roomId}-${pick.startAt}`}
             pick={pick}
+            selected={selectedPickKey === lastMinuteQuickPickKey(pick)}
             emphasize={emphasize}
             promoPriceEligible={promoPriceEligible}
             onSelect={onSelect}
@@ -134,6 +161,7 @@ function ChipRow({
 
 export function LastMinuteQuickPicks({
   offers,
+  selectedPickKey,
   promoPriceEligible,
   overflowTonight = 0,
   overflowUpcoming = 0,
@@ -201,7 +229,9 @@ export function LastMinuteQuickPicks({
         Last minute
       </p>
       <p className="mt-0.5 text-[11px] leading-snug text-rose-800/90 sm:text-xs">
-        Tocca un&apos;offerta: sala e orario già impostati.
+        {selectedPickKey
+          ? "Tocca di nuovo l’offerta selezionata per scegliere libero sotto."
+          : "Tocca un’offerta: sala e orario già impostati."}
       </p>
       {!promoPriceEligible ? (
         <p className="mt-1 text-[11px] leading-snug text-rose-800/85">
@@ -212,6 +242,7 @@ export function LastMinuteQuickPicks({
       <ChipRow
         title="Stasera"
         items={tonight}
+        selectedPickKey={selectedPickKey}
         emphasize
         promoPriceEligible={promoPriceEligible}
         onSelect={onSelect}
@@ -219,6 +250,7 @@ export function LastMinuteQuickPicks({
       <ChipRow
         title="Prossimi giorni"
         items={upcoming}
+        selectedPickKey={selectedPickKey}
         emphasize={false}
         promoPriceEligible={promoPriceEligible}
         onSelect={onSelect}
