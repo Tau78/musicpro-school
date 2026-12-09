@@ -6,6 +6,7 @@ export const LAST_MINUTE_PHASE1_HOURS = 48;
 export const LAST_MINUTE_PHASE2_HOURS = 12;
 export const LAST_MINUTE_DEFAULT_DISCOUNT_PERCENT = 30;
 export const LAST_MINUTE_ANCHOR_DURATION_MINUTES = 120;
+export const LAST_MINUTE_TAIL_MIN_MINUTES = 30;
 
 const WEEKDAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
@@ -132,6 +133,40 @@ function romeMinutesFromMidnight(startAtIso) {
   return hour * 60 + minute;
 }
 
+export function romeCalendarDay(instantIso) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Rome",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(instantIso));
+}
+
+function localEndMinutesOnDay(endAtIso, dayRome) {
+  const endDay = romeCalendarDay(endAtIso);
+  const endMin = romeMinutesFromMidnight(endAtIso);
+  if (endDay === dayRome) return endMin;
+  if (endDay > dayRome) return 24 * 60;
+  return 0;
+}
+
+function isLastMinuteSlotWithinOperationalBand(startAtIso, endAtIso, schedule) {
+  const dayKey = romeWeekdayKeyForInstant(startAtIso);
+  const day = schedule[dayKey];
+  if (!day?.enabled) return false;
+
+  const bandStart = hhmmToMinutes(day.bandStart);
+  const bandEnd = hhmmToMinutes(day.bandEnd);
+  const startMin = romeMinutesFromMidnight(startAtIso);
+  if (startMin < bandStart) return false;
+
+  const dayRome = romeCalendarDay(startAtIso);
+  const endMin = localEndMinutesOnDay(endAtIso, dayRome);
+  if (endMin > bandEnd) return false;
+
+  return true;
+}
+
 export function isLastMinuteAnchorStart(
   startAtIso,
   schedule,
@@ -178,16 +213,38 @@ export function isLastMinuteDynamicSlot(
   const slotMinutes = (endMs - startMs) / 60_000;
   if (slotMinutes < anchorDurationMinutes) return false;
 
-  const dayKey = romeWeekdayKeyForInstant(startAtIso);
-  const day = schedule[dayKey];
-  if (!day?.enabled) return false;
+  return isLastMinuteSlotWithinOperationalBand(
+    startAtIso,
+    endAtIso,
+    schedule,
+  );
+}
 
-  const bandStart = hhmmToMinutes(day.bandStart);
-  const bandEnd = hhmmToMinutes(day.bandEnd);
-  const startMin = romeMinutesFromMidnight(startAtIso);
-  const campaignEndMin = startMin + anchorDurationMinutes;
-  if (startMin < bandStart || campaignEndMin > bandEnd) return false;
-  return true;
+export function isLastMinuteTailSlot(
+  startAtIso,
+  endAtIso,
+  schedule,
+  anchorDurationMinutes = LAST_MINUTE_ANCHOR_DURATION_MINUTES,
+) {
+  if (isLastMinuteAnchorSlot(startAtIso, endAtIso, schedule, anchorDurationMinutes)) {
+    return false;
+  }
+
+  const startMs = Date.parse(startAtIso);
+  const endMs = Date.parse(endAtIso);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) {
+    return false;
+  }
+
+  const slotMinutes = (endMs - startMs) / 60_000;
+  if (slotMinutes >= anchorDurationMinutes) return false;
+  if (slotMinutes < LAST_MINUTE_TAIL_MIN_MINUTES) return false;
+
+  return isLastMinuteSlotWithinOperationalBand(
+    startAtIso,
+    endAtIso,
+    schedule,
+  );
 }
 
 export function computeLastMinuteTotalPriceEur(
@@ -230,14 +287,11 @@ function isoInstantEqual(a, b) {
 
 function findCampaignForSlot(campaigns, slot, anchorDurationMinutes) {
   const anchorEnd = anchorBlockEndIso(slot.startAt, anchorDurationMinutes);
-  const slotMs = Date.parse(slot.endAt) - Date.parse(slot.startAt);
-  const anchorMs = anchorDurationMinutes * 60_000;
-  if (slotMs < anchorMs) return null;
 
   for (const campaign of campaigns) {
     if (!isoInstantEqual(campaign.start_at, slot.startAt)) continue;
-    if (!isoInstantEqual(campaign.end_at, anchorEnd)) continue;
-    return campaign;
+    if (isoInstantEqual(campaign.end_at, slot.endAt)) return campaign;
+    if (isoInstantEqual(campaign.end_at, anchorEnd)) return campaign;
   }
   return null;
 }
@@ -262,7 +316,6 @@ export function enrichAvailabilitySlots(
 ) {
   const anchorDuration =
     options?.anchorDurationMinutes ?? LAST_MINUTE_ANCHOR_DURATION_MINUTES;
-  const schedule = options?.operationalSchedule;
 
   if (!memberPriceEligible) {
     return slots.map(({ lastMinute: _drop, ...rest }) => ({ ...rest }));
@@ -270,14 +323,6 @@ export function enrichAvailabilitySlots(
 
   return slots.map((slot) => {
     if (!slot.available) {
-      const { lastMinute: _drop, ...rest } = slot;
-      return { ...rest };
-    }
-
-    if (
-      schedule &&
-      !isLastMinuteAnchorStart(slot.startAt, schedule, anchorDuration)
-    ) {
       const { lastMinute: _drop, ...rest } = slot;
       return { ...rest };
     }

@@ -10,6 +10,7 @@ import {
   isLastMinuteAnchorStart,
   isLastMinuteAnchorSlot,
   isLastMinuteDynamicSlot,
+  isLastMinuteTailSlot,
   parseOperationalWeekScheduleJson,
 } from "./last-minute.mjs";
 
@@ -176,7 +177,7 @@ test("computeLastMinuteTotalPriceEur 3h = 2h scontate + 1h listino", () => {
   assert.equal(priced, expected);
 });
 
-test("enrich skips staggered 21-23 when schedule requires anchors", () => {
+test("enrich matches dynamic 21-23 when campaign aligns", () => {
   const now = new Date("2026-10-26T04:00:00.000Z");
   const schedule = defaultOperationalWeekSchedule();
   schedule.mon = {
@@ -187,8 +188,8 @@ test("enrich skips staggered 21-23 when schedule requires anchors", () => {
     autoConfirmMinHoursOperational: 0,
   };
   const slot = {
-    startAt: "2026-10-26T20:00:00.000Z",
-    endAt: "2026-10-26T22:00:00.000Z",
+    startAt: "2026-10-26T19:00:00.000Z",
+    endAt: "2026-10-26T21:00:00.000Z",
     label: "21-23",
     available: true,
     priceEur: 50,
@@ -208,7 +209,47 @@ test("enrich skips staggered 21-23 when schedule requires anchors", () => {
     now,
     { operationalSchedule: schedule, anchorDurationMinutes: 120 },
   );
-  assert.equal(enriched[0].lastMinute, undefined);
+  assert.equal(enriched[0].lastMinute?.phase, 2);
+  assert.equal(enriched[0].lastMinute?.campaignId, "camp-stagger");
+});
+
+test("isLastMinuteTailSlot — 90 min fino a mezzanotte in fascia 20-24", () => {
+  const schedule = defaultOperationalWeekSchedule();
+  schedule.wed = {
+    enabled: true,
+    bandStart: "20:00",
+    bandEnd: "24:00",
+    approvalMinHoursOperational: 0,
+    autoConfirmMinHoursOperational: 0,
+  };
+  const start = "2026-12-09T21:30:00.000Z";
+  const end = "2026-12-09T23:00:00.000Z";
+  assert.equal(isLastMinuteTailSlot(start, end, schedule, 120), true);
+  assert.equal(isLastMinuteDynamicSlot(start, end, schedule, 120), false);
+});
+
+test("enrich tail slot with proportional price on full gap", () => {
+  const now = new Date("2026-12-09T11:00:00+01:00");
+  const slot = {
+    startAt: "2026-12-09T21:30:00.000Z",
+    endAt: "2026-12-09T23:00:00.000Z",
+    label: "22:30 – 00:00",
+    available: true,
+    priceEur: 45,
+  };
+  const campaigns = [
+    {
+      id: "camp-tail",
+      room_id: "room-a",
+      start_at: slot.startAt,
+      end_at: slot.endAt,
+      phase: "phase1",
+    },
+  ];
+  const enriched = enrichAvailabilitySlots([slot], campaigns, true, now);
+  assert.equal(enriched[0].lastMinute?.campaignId, "camp-tail");
+  const expected = Math.round(45 * 0.7 * 100) / 100;
+  assert.equal(enriched[0].lastMinute?.finalPriceEur, expected);
 });
 
 test("isLastMinuteDynamicSlot — buco 20:30 Roma fuori griglia 2h", () => {

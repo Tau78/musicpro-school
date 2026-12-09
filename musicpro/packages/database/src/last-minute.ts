@@ -42,6 +42,8 @@ export const LAST_MINUTE_DISCOUNT_LATER_PERCENT = 10;
 
 /** Durata blocco LM commerciale (di solito = default_duration_minutes sala). */
 export const LAST_MINUTE_ANCHOR_DURATION_MINUTES = 120;
+/** Buco LM più corto dell’anchor (es. 22:30–24:00) se prenotabile e ≥ questo minimo. */
+export const LAST_MINUTE_TAIL_MIN_MINUTES = 30;
 
 export type LastMinuteCampaignPhase =
   | "phase1"
@@ -607,6 +609,48 @@ export function isLastMinuteDynamicSlot(
   const slotMinutes = (endMs - startMs) / 60_000;
   if (slotMinutes < anchorDurationMinutes) return false;
 
+  return isLastMinuteSlotWithinOperationalBand(
+    startAtIso,
+    endAtIso,
+    schedule,
+  );
+}
+
+/**
+ * Slot in fascia serata ma più corto dell’anchor (prezzo proporzionato all’intero buco).
+ */
+export function isLastMinuteTailSlot(
+  startAtIso: string,
+  endAtIso: string,
+  schedule: OperationalWeekSchedule,
+  anchorDurationMinutes: number = LAST_MINUTE_ANCHOR_DURATION_MINUTES,
+): boolean {
+  if (isLastMinuteAnchorSlot(startAtIso, endAtIso, schedule, anchorDurationMinutes)) {
+    return false;
+  }
+
+  const startMs = Date.parse(startAtIso);
+  const endMs = Date.parse(endAtIso);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) {
+    return false;
+  }
+
+  const slotMinutes = (endMs - startMs) / 60_000;
+  if (slotMinutes >= anchorDurationMinutes) return false;
+  if (slotMinutes < LAST_MINUTE_TAIL_MIN_MINUTES) return false;
+
+  return isLastMinuteSlotWithinOperationalBand(
+    startAtIso,
+    endAtIso,
+    schedule,
+  );
+}
+
+function isLastMinuteSlotWithinOperationalBand(
+  startAtIso: string,
+  endAtIso: string,
+  schedule: OperationalWeekSchedule,
+): boolean {
   const dayKey = romeWeekdayKeyForInstant(startAtIso);
   const day = schedule[dayKey];
   if (!day?.enabled) return false;
@@ -614,9 +658,11 @@ export function isLastMinuteDynamicSlot(
   const bandStart = hhmmToMinutes(day.bandStart);
   const bandEnd = hhmmToMinutes(day.bandEnd);
   const startMin = getRomeMinutesFromMidnight(startAtIso);
-  const campaignEndMin = startMin + anchorDurationMinutes;
   if (!Number.isFinite(startMin)) return false;
-  if (startMin < bandStart || campaignEndMin > bandEnd) return false;
+
+  const dayRome = romeCalendarDay(startAtIso);
+  const endMin = localEndMinutesOnDay(endAtIso, dayRome);
+  if (startMin < bandStart || endMin > bandEnd) return false;
 
   return true;
 }
@@ -695,14 +741,11 @@ function findCampaignForSlot(
   anchorDurationMinutes: number = LAST_MINUTE_ANCHOR_DURATION_MINUTES,
 ): LastMinuteCampaign | null {
   const anchorEnd = anchorBlockEndIso(slot.startAt, anchorDurationMinutes);
-  const slotMs = Date.parse(slot.endAt) - Date.parse(slot.startAt);
-  const anchorMs = anchorDurationMinutes * 60_000;
-  if (slotMs < anchorMs) return null;
 
   for (const campaign of campaigns) {
     if (!sameInstant(campaign.start_at, slot.startAt)) continue;
-    if (!sameInstant(campaign.end_at, anchorEnd)) continue;
-    return campaign;
+    if (sameInstant(campaign.end_at, slot.endAt)) return campaign;
+    if (sameInstant(campaign.end_at, anchorEnd)) return campaign;
   }
   return null;
 }

@@ -344,6 +344,8 @@ export {
   isLastMinuteAnchorStart,
   isLastMinuteAnchorSlot,
   isLastMinuteDynamicSlot,
+  isLastMinuteTailSlot,
+  LAST_MINUTE_TAIL_MIN_MINUTES,
   lastMinuteCampaignEndAt,
   computeOccupancyWindow,
   getLastMinuteOccupancyWindow,

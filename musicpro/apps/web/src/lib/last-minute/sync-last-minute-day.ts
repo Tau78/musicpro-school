@@ -10,11 +10,13 @@ import {
   isLastMinuteAnchorSlot,
   isLastMinuteDayEnabled,
   isLastMinuteDynamicSlot,
+  isLastMinuteTailSlot,
   isSlotInsideOccupancyWindow,
   isSlotOpenForLastMinute,
   isWithinLastMinuteWindow,
   lastMinuteCampaignEndAt,
   LAST_MINUTE_PHASE2_HOURS,
+  LAST_MINUTE_TAIL_MIN_MINUTES,
   SANDBOX_ROOM_SLUG,
 } from "@musicpro/database";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -24,6 +26,45 @@ import {
   publishSchoolLastMinuteDigestStories,
   type PublishDigestStoriesResult,
 } from "@/lib/queue-school-lm-story-to-eventi";
+
+type AvailabilityLmSlot = {
+  startAt: string;
+  endAt: string;
+  available: boolean;
+};
+
+function latestBusyEndMsInBand(
+  slots: AvailabilityLmSlot[],
+  bandStartIso: string,
+  bandEndIso: string,
+): number {
+  const bandStart = Date.parse(bandStartIso);
+  const bandEnd = Date.parse(bandEndIso);
+  let latest = bandStart;
+  for (const slot of slots) {
+    if (slot.available) continue;
+    const end = Date.parse(slot.endAt);
+    const start = Date.parse(slot.startAt);
+    if (end <= bandStart || start >= bandEnd) continue;
+    if (end > latest) latest = end;
+  }
+  return latest;
+}
+
+function intervalOverlapsBusy(
+  slots: AvailabilityLmSlot[],
+  gapStartMs: number,
+  gapEndMs: number,
+): boolean {
+  for (const slot of slots) {
+    if (slot.available) continue;
+    const s = Date.parse(slot.startAt);
+    const e = Date.parse(slot.endAt);
+    if (e <= gapStartMs || s >= gapEndMs) continue;
+    return true;
+  }
+  return false;
+}
 
 export type LastMinuteDaySyncProgress = {
   dayRome: string;
@@ -211,16 +252,65 @@ export async function syncLastMinuteForDay(
           operationalSchedule,
           durationMinutes,
         );
-      if (!isAnchor && !isDynamic) continue;
+      const isTail =
+        includeDynamicSlots &&
+        isLastMinuteTailSlot(
+          slot.startAt,
+          slot.endAt,
+          operationalSchedule,
+          durationMinutes,
+        );
+      if (!isAnchor && !isDynamic && !isTail) continue;
       if (!isWithinLastMinuteWindow(slot.startAt, now)) continue;
 
-      const campaignEndAt = lastMinuteCampaignEndAt(slot.startAt, durationMinutes);
+      const campaignEndAt = isTail
+        ? slot.endAt
+        : lastMinuteCampaignEndAt(slot.startAt, durationMinutes);
 
       candidateSlots.push({
         roomId,
         startAt: slot.startAt,
         endAt: campaignEndAt,
       });
+    }
+
+    if (includeDynamicSlots && bandWindow) {
+      const gapStartMs = latestBusyEndMsInBand(
+        availability.slots,
+        bandWindow.startAt,
+        bandWindow.endAt,
+      );
+      const gapEndMs = Date.parse(bandWindow.endAt);
+      const gapMinutes = (gapEndMs - gapStartMs) / 60_000;
+      if (
+        gapMinutes >= LAST_MINUTE_TAIL_MIN_MINUTES &&
+        gapMinutes < durationMinutes &&
+        gapStartMs > now.getTime() &&
+        !intervalOverlapsBusy(availability.slots, gapStartMs, gapEndMs)
+      ) {
+        const startAt = new Date(gapStartMs).toISOString();
+        const endAt = bandWindow.endAt;
+        if (
+          isLastMinuteTailSlot(
+            startAt,
+            endAt,
+            operationalSchedule,
+            durationMinutes,
+          ) &&
+          isSlotInsideOccupancyWindow(startAt, endAt, occupancyWindow) &&
+          isWithinLastMinuteWindow(startAt, now)
+        ) {
+          const duplicate = candidateSlots.some(
+            (c) =>
+              c.roomId === roomId &&
+              c.startAt === startAt &&
+              c.endAt === endAt,
+          );
+          if (!duplicate) {
+            candidateSlots.push({ roomId, startAt, endAt });
+          }
+        }
+      }
     }
   }
 
