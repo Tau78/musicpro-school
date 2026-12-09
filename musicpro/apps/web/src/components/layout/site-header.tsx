@@ -48,9 +48,12 @@ export function SiteHeader({
                 <Link
                   key={link.href}
                   href={link.href}
-                  className="whitespace-nowrap rounded-lg px-2 py-2 text-xs font-medium text-neutral-600 transition hover:bg-neutral-100 hover:text-[var(--brand)] sm:px-3 sm:text-sm"
+                  title={link.label}
+                  className="max-w-[5.5rem] rounded-lg px-1.5 py-2 text-center text-[10px] font-medium leading-snug text-neutral-600 transition hover:bg-neutral-100 hover:text-[var(--brand)] sm:max-w-none sm:whitespace-nowrap sm:px-3 sm:text-left sm:text-sm"
                 >
-                  <span className="sm:hidden">{link.mobileLabel ?? link.label}</span>
+                  <span className="sm:hidden">
+                    {link.mobileLabel ?? link.label}
+                  </span>
                   <span className="hidden sm:inline">{link.label}</span>
                 </Link>
               ))}

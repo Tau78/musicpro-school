@@ -222,6 +222,12 @@ function anchorBlockEndIso(startAtIso, anchorDurationMinutes) {
   ).toISOString();
 }
 
+function isoInstantEqual(a, b) {
+  const am = Date.parse(a);
+  const bm = Date.parse(b);
+  return Number.isFinite(am) && Number.isFinite(bm) && am === bm;
+}
+
 function findCampaignForSlot(campaigns, slot, anchorDurationMinutes) {
   const anchorEnd = anchorBlockEndIso(slot.startAt, anchorDurationMinutes);
   const slotMs = Date.parse(slot.endAt) - Date.parse(slot.startAt);
@@ -229,8 +235,8 @@ function findCampaignForSlot(campaigns, slot, anchorDurationMinutes) {
   if (slotMs < anchorMs) return null;
 
   for (const campaign of campaigns) {
-    if (campaign.start_at !== slot.startAt) continue;
-    if (campaign.end_at !== anchorEnd) continue;
+    if (!isoInstantEqual(campaign.start_at, slot.startAt)) continue;
+    if (!isoInstantEqual(campaign.end_at, anchorEnd)) continue;
     return campaign;
   }
   return null;

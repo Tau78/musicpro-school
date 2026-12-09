@@ -630,6 +630,12 @@ function anchorBlockEndIso(
   ).toISOString();
 }
 
+function isoInstantEqual(a: string, b: string): boolean {
+  const am = Date.parse(a);
+  const bm = Date.parse(b);
+  return Number.isFinite(am) && Number.isFinite(bm) && am === bm;
+}
+
 function findCampaignForSlot(
   campaigns: LastMinuteCampaign[],
   slot: Pick<TimeSlot, "startAt" | "endAt">,
@@ -641,8 +647,8 @@ function findCampaignForSlot(
   if (slotMs < anchorMs) return null;
 
   for (const campaign of campaigns) {
-    if (campaign.start_at !== slot.startAt) continue;
-    if (campaign.end_at !== anchorEnd) continue;
+    if (!isoInstantEqual(campaign.start_at, slot.startAt)) continue;
+    if (!isoInstantEqual(campaign.end_at, anchorEnd)) continue;
     return campaign;
   }
   return null;
