@@ -1,6 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
+  BOOKING_TIMEZONE,
+  calculateBookingPrice,
+  computeLastMinuteTotalPriceEurWithPercent,
   enrichAvailabilitySlots,
   getActiveCampaignsForRoomDate,
   getLastMinuteProductSettings,
@@ -8,10 +11,14 @@ import {
   getRoomAvailability,
   isMemberPriceEligible,
   isWithinLastMinuteWindow,
+  lastMinuteCampaignEndAt,
+  lastMinuteDiscountPercentForSlotStart,
   listRooms,
+  sameInstant,
   todayInRome,
   type Database,
   type LastMinuteProductSettings,
+  type Room,
   type TimeSlot,
 } from "@musicpro/database";
 
@@ -45,9 +52,18 @@ function slotDurationMinutes(slot: TimeSlot): number {
   return Math.round(ms / 60_000);
 }
 
+function formatTimeRangeLabel(startAt: string, endAt: string): string {
+  const timeFmt = new Intl.DateTimeFormat("it-IT", {
+    timeZone: BOOKING_TIMEZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  return `${timeFmt.format(new Date(startAt))} – ${timeFmt.format(new Date(endAt))}`;
+}
+
 async function picksForRoomDate(
   client: Client,
-  room: { id: string; name: string; default_duration_minutes: number },
+  room: Room,
   date: string,
   memberPriceEligible: boolean,
   now: Date,
@@ -104,6 +120,58 @@ async function picksForRoomDate(
     });
   }
 
+  const coveredCampaignIds = new Set(picks.map((p) => p.campaignId));
+
+  for (const campaign of campaigns) {
+    if (campaign.phase !== "phase1" && campaign.phase !== "phase2") continue;
+    if (coveredCampaignIds.has(campaign.id)) continue;
+
+    const startAt = campaign.start_at;
+    const endAt = campaign.end_at;
+    const durationMinutes = Math.round(
+      (Date.parse(endAt) - Date.parse(startAt)) / 60_000,
+    );
+    if (durationMinutes <= 0) continue;
+    if (!isWithinLastMinuteWindow(startAt, now)) continue;
+
+    const anchorEnd = lastMinuteCampaignEndAt(startAt, anchorDuration);
+    if (sameInstant(endAt, anchorEnd)) continue;
+
+    const basePriceEur = calculateBookingPrice(room, durationMinutes);
+    const phase: 1 | 2 = campaign.phase === "phase2" ? 2 : 1;
+    const discountPercent = memberPriceEligible
+      ? lastMinuteDiscountPercentForSlotStart(
+          startAt,
+          now,
+          productSettings,
+        )
+      : undefined;
+    const finalPriceEur =
+      memberPriceEligible && discountPercent != null
+        ? computeLastMinuteTotalPriceEurWithPercent(
+            basePriceEur,
+            durationMinutes,
+            anchorDuration,
+            discountPercent,
+          )
+        : undefined;
+
+    picks.push({
+      roomId: room.id,
+      roomName: room.name,
+      date,
+      startAt,
+      endAt,
+      label: formatTimeRangeLabel(startAt, endAt),
+      durationMinutes,
+      phase,
+      finalPriceEur,
+      basePriceEur,
+      discountPercent,
+      campaignId: campaign.id,
+    });
+  }
+
   return picks;
 }
 
@@ -149,11 +217,7 @@ export async function loadLastMinuteQuickPicks(
       dates.map((date) =>
         picksForRoomDate(
           client,
-          {
-            id: room.id,
-            name: room.name,
-            default_duration_minutes: room.default_duration_minutes,
-          },
+          room,
           date,
           promoPriceEligible,
           now,

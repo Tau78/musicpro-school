@@ -8,7 +8,7 @@ import { createClient } from "@supabase/supabase-js";
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const ENABLE_WEEKDAYS = new Set(["mon", "tue", "wed", "thu", "fri"]);
 const BAND_START = process.env.LM_BAND_START?.trim() || "20:00";
-const BAND_END = process.env.LM_BAND_END?.trim() || "24:00";
+const BAND_END = process.env.LM_BAND_END?.trim() || "00:30";
 
 function defaultDay(enabled) {
   return {
