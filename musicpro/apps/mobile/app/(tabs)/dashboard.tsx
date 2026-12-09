@@ -676,27 +676,27 @@ export default function DashboardScreen() {
             <View style={styles.actionRow}>
               <Pressable
                 style={styles.actionCard}
-                onPress={() =>
-                  openAuthenticatedWeb("/dashboard/shop", {
-                    title: "Shop crediti",
-                  })
-                }
-              >
-                <Text style={styles.actionEmoji}>🎟️</Text>
-                <Text style={styles.actionTitle}>Crediti</Text>
-                <Text style={styles.actionHint}>
-                  {creditAvailable > 0
-                    ? `${formatCreditsCount(creditAvailable)} · shop`
-                    : "Acquista per le sale"}
-                </Text>
-              </Pressable>
-              <Pressable
-                style={styles.actionCard}
                 onPress={() => router.push("/(tabs)/prenotazioni")}
               >
                 <Text style={styles.actionEmoji}>📅</Text>
                 <Text style={styles.actionTitle}>Prenota sala</Text>
                 <Text style={styles.actionHint}>Scegli sala e orario</Text>
+              </Pressable>
+              <Pressable
+                style={styles.actionCard}
+                onPress={() =>
+                  openAuthenticatedWeb("/dashboard/shop", {
+                    title: "Crediti sala prove",
+                  })
+                }
+              >
+                <Text style={styles.actionEmoji}>🎟️</Text>
+                <Text style={styles.actionTitle}>Crediti sala prove</Text>
+                <Text style={styles.actionHint}>
+                  {creditAvailable > 0
+                    ? `${formatCreditsCount(creditAvailable)} · solo sala prove`
+                    : "Solo per sala prove e le prove"}
+                </Text>
               </Pressable>
             </View>
             <View style={[styles.actionRow, { marginTop: 12 }]}>
