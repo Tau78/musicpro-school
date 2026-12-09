@@ -25,7 +25,7 @@ flowchart LR
 | Conferma prenotazione serata | `process-booking-email` confirm | sì | sì |
 | Annullamento (admin / associato) | cancel + email cancelled | sì | sì |
 | Cron giornaliero 17:00 Roma | `GET /api/cron/last-minute` | no (anchor) | sì |
-| Cron serale ogni 15 min | `GET /api/cron/last-minute-evening` | sì | sì |
+| Serale ogni 15 min (17–22 Roma) | GHA `.github/workflows/last-minute-evening.yml` → `GET /api/cron/last-minute-evening` | sì | sì |
 
 ## Regole slot
 
