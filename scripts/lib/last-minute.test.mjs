@@ -11,6 +11,7 @@ import {
   isLastMinuteAnchorSlot,
   isLastMinuteDynamicSlot,
   isLastMinuteTailSlot,
+  operationalBandEndMinutes,
   parseOperationalWeekScheduleJson,
 } from "./last-minute.mjs";
 
@@ -213,17 +214,23 @@ test("enrich matches dynamic 21-23 when campaign aligns", () => {
   assert.equal(enriched[0].lastMinute?.campaignId, "camp-stagger");
 });
 
-test("isLastMinuteTailSlot — 90 min fino a mezzanotte in fascia 20-24", () => {
+test("operationalBandEndMinutes — 00:30 dopo bandStart serata", () => {
+  assert.equal(operationalBandEndMinutes("00:30", "20:00"), 1470);
+  assert.equal(operationalBandEndMinutes("24:00", "20:00"), 1440);
+  assert.equal(operationalBandEndMinutes("23:30", "20:00"), 1410);
+});
+
+test("isLastMinuteTailSlot — 90 min fino a 00:30 in fascia 20–00:30", () => {
   const schedule = defaultOperationalWeekSchedule();
   schedule.wed = {
     enabled: true,
     bandStart: "20:00",
-    bandEnd: "24:00",
+    bandEnd: "00:30",
     approvalMinHoursOperational: 0,
     autoConfirmMinHoursOperational: 0,
   };
-  const start = "2026-12-09T21:30:00.000Z";
-  const end = "2026-12-09T23:00:00.000Z";
+  const start = "2026-12-09T22:00:00.000Z";
+  const end = "2026-12-09T23:30:00.000Z";
   assert.equal(isLastMinuteTailSlot(start, end, schedule, 120), true);
   assert.equal(isLastMinuteDynamicSlot(start, end, schedule, 120), false);
 });

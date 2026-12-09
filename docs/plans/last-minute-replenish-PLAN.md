@@ -42,7 +42,7 @@ flowchart LR
 
 ## Regole slot
 
-- **Fascia serata:** LM su tutti i buchi liberi fino a **`bandEnd`** operativo (es. 24:00), non solo dopo la prima prenotazione confermata.
+- **Fascia serata:** LM su tutti i buchi liberi fino a **`bandEnd`** operativo (es. **00:30** giorno dopo), non solo dopo la prima prenotazione confermata.
 - **Anchor:** griglia da `default_duration_minutes` sala (es. 2h da 20:00).
 - **Dinamico (sempre dopo busy):** start non in griglia (es. 20:30) se il buco ≥ anchor e resta in fascia.
 - **Coda (tail):** buco **&lt; anchor** ma ≥ 30 min fino a `bandEnd` (es. occupato fino 22:30 → 22:30–24:00); `end_at` campagna = fine buco reale; prezzo LM sulla durata intera del buco.

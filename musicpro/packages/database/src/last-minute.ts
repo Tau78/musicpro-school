@@ -103,7 +103,7 @@ function defaultOperationalDay(bandStart = "18:00"): OperationalDaySchedule {
   return {
     enabled: false,
     bandStart,
-    bandEnd: "24:00",
+    bandEnd: "00:30",
     approvalMinHoursOperational: 0,
     autoConfirmMinHoursOperational: 0,
   };
@@ -212,8 +212,7 @@ export function validateOperationalWeekSchedule(
       return { success: false, errorMessage: "Orario fascia non valido." };
     }
     const startMin = startParts[0] * 60 + startParts[1];
-    const endMin =
-      row.bandEnd === "24:00" ? 24 * 60 : endParts[0] * 60 + endParts[1];
+    const endMin = operationalBandEndMinutes(row.bandEnd, row.bandStart);
     if (row.enabled && endMin <= startMin) {
       return {
         success: false,
@@ -359,6 +358,18 @@ function hhmmToMinutes(hhmm: string): number {
   return h * 60 + m;
 }
 
+/** Fine fascia sul giorno prenotazione; `00:30` dopo serata → 24×60+30. */
+export function operationalBandEndMinutes(
+  bandEnd: string,
+  bandStart: string,
+): number {
+  const startMin = hhmmToMinutes(bandStart);
+  if (bandEnd === "24:00") return 24 * 60;
+  const endMin = hhmmToMinutes(bandEnd);
+  if (endMin <= startMin) return endMin + 24 * 60;
+  return endMin;
+}
+
 export function romeCalendarDay(iso: string): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/Rome",
@@ -375,7 +386,9 @@ export type LastMinuteOccupancyWindow = {
 
 function localEndMinutesOnDay(endAtIso: string, dayRome: string): number {
   const endDay = romeCalendarDay(endAtIso);
-  if (endDay > dayRome) return 24 * 60;
+  if (endDay > dayRome) {
+    return 24 * 60 + getRomeMinutesFromMidnight(endAtIso);
+  }
   if (endDay < dayRome) return 0;
   return getRomeMinutesFromMidnight(endAtIso);
 }
@@ -394,7 +407,7 @@ export function computeOccupancyWindow(
   const dayKey = romeWeekdayKeyForInstant(`${dayRome}T12:00:00.000Z`);
   const day = schedule[dayKey];
   const bandStart = hhmmToMinutes(day.bandStart);
-  const bandEnd = hhmmToMinutes(day.bandEnd);
+  const bandEnd = operationalBandEndMinutes(day.bandEnd, day.bandStart);
 
   let startAt: string | null = null;
   let endAt: string | null = null;
@@ -538,9 +551,15 @@ export function getOperationalBandWindow(
   const [startH, startM] = day.bandStart.split(":").map(Number);
   const startAt = lmRomeLocalToUtcIso(dayRome, startH, startM);
 
+  const endTotalMin = operationalBandEndMinutes(day.bandEnd, day.bandStart);
   let endAt: string;
-  if (day.bandEnd === "24:00") {
-    endAt = lmRomeLocalToUtcIso(addRomeCalendarDay(dayRome, 1), 0, 0);
+  if (endTotalMin >= 24 * 60) {
+    const overflow = endTotalMin - 24 * 60;
+    endAt = lmRomeLocalToUtcIso(
+      addRomeCalendarDay(dayRome, 1),
+      Math.floor(overflow / 60),
+      overflow % 60,
+    );
   } else {
     const [endH, endM] = day.bandEnd.split(":").map(Number);
     endAt = lmRomeLocalToUtcIso(dayRome, endH, endM);
@@ -562,7 +581,7 @@ export function isLastMinuteAnchorStart(
   if (!day?.enabled) return false;
 
   const bandStart = hhmmToMinutes(day.bandStart);
-  const bandEnd = hhmmToMinutes(day.bandEnd);
+  const bandEnd = operationalBandEndMinutes(day.bandEnd, day.bandStart);
   const startMin = getRomeMinutesFromMidnight(startAtIso);
   if (!Number.isFinite(startMin)) return false;
   if (startMin < bandStart || startMin + anchorDurationMinutes > bandEnd) {
@@ -656,7 +675,7 @@ function isLastMinuteSlotWithinOperationalBand(
   if (!day?.enabled) return false;
 
   const bandStart = hhmmToMinutes(day.bandStart);
-  const bandEnd = hhmmToMinutes(day.bandEnd);
+  const bandEnd = operationalBandEndMinutes(day.bandEnd, day.bandStart);
   const startMin = getRomeMinutesFromMidnight(startAtIso);
   if (!Number.isFinite(startMin)) return false;
 

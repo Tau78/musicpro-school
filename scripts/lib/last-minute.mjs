@@ -14,7 +14,7 @@ function defaultOperationalDay(bandStart = "18:00") {
   return {
     enabled: false,
     bandStart,
-    bandEnd: "24:00",
+    bandEnd: "00:30",
     approvalMinHoursOperational: 0,
     autoConfirmMinHoursOperational: 0,
   };
@@ -103,6 +103,14 @@ function hhmmToMinutes(hhmm) {
   return h * 60 + m;
 }
 
+export function operationalBandEndMinutes(bandEnd, bandStart) {
+  const startMin = hhmmToMinutes(bandStart);
+  if (bandEnd === "24:00") return 24 * 60;
+  const endMin = hhmmToMinutes(bandEnd);
+  if (endMin <= startMin) return endMin + 24 * 60;
+  return endMin;
+}
+
 const ROME_WEEKDAY_TO_KEY = {
   Mon: "mon",
   Tue: "tue",
@@ -146,7 +154,7 @@ function localEndMinutesOnDay(endAtIso, dayRome) {
   const endDay = romeCalendarDay(endAtIso);
   const endMin = romeMinutesFromMidnight(endAtIso);
   if (endDay === dayRome) return endMin;
-  if (endDay > dayRome) return 24 * 60;
+  if (endDay > dayRome) return 24 * 60 + romeMinutesFromMidnight(endAtIso);
   return 0;
 }
 
@@ -156,7 +164,7 @@ function isLastMinuteSlotWithinOperationalBand(startAtIso, endAtIso, schedule) {
   if (!day?.enabled) return false;
 
   const bandStart = hhmmToMinutes(day.bandStart);
-  const bandEnd = hhmmToMinutes(day.bandEnd);
+  const bandEnd = operationalBandEndMinutes(day.bandEnd, day.bandStart);
   const startMin = romeMinutesFromMidnight(startAtIso);
   if (startMin < bandStart) return false;
 
@@ -177,7 +185,7 @@ export function isLastMinuteAnchorStart(
   if (!day?.enabled) return false;
 
   const bandStart = hhmmToMinutes(day.bandStart);
-  const bandEnd = hhmmToMinutes(day.bandEnd);
+  const bandEnd = operationalBandEndMinutes(day.bandEnd, day.bandStart);
   const startMin = romeMinutesFromMidnight(startAtIso);
   if (startMin < bandStart || startMin + anchorDurationMinutes > bandEnd) {
     return false;
