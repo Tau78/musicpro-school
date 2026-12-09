@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 
 import { loadLastMinuteQuickPicks } from "@/lib/booking/load-last-minute-quick-picks";
+import { syncLastMinuteSupplyForOffersIfStale } from "@/lib/last-minute/sync-last-minute-offers-supply";
+import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { createClient } from "@/lib/supabase/server";
 
 async function getAuthenticatedClient(request: Request) {
@@ -52,6 +54,14 @@ export async function GET(request: Request) {
   }
 
   try {
+    try {
+      await syncLastMinuteSupplyForOffersIfStale(createServiceRoleClient());
+    } catch (syncErr) {
+      const syncMessage =
+        syncErr instanceof Error ? syncErr.message : String(syncErr);
+      console.warn("[last-minute-offers] supply sync:", syncMessage.slice(0, 200));
+    }
+
     const result = await loadLastMinuteQuickPicks(supabase, memberRow.id);
     return NextResponse.json(result);
   } catch (err) {
