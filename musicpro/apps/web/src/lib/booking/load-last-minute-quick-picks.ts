@@ -68,16 +68,16 @@ async function picksForRoomDate(
   memberPriceEligible: boolean,
   now: Date,
   productSettings: LastMinuteProductSettings,
+  operationalSchedule: Awaited<ReturnType<typeof getOperationalWeekSchedule>>,
 ): Promise<LastMinuteQuickPick[]> {
   const anchorDuration =
     room.default_duration_minutes > 0 ? room.default_duration_minutes : 120;
 
-  const [availability, campaigns, operationalSchedule] = await Promise.all([
+  const [availability, campaigns] = await Promise.all([
     getRoomAvailability(client, room.id, date, anchorDuration, {
       prefetchNeighbors: false,
     }),
     getActiveCampaignsForRoomDate(client, room.id, date),
-    getOperationalWeekSchedule(client),
   ]);
 
   if (!campaigns.length) return [];
@@ -190,10 +190,12 @@ export async function loadLastMinuteQuickPicks(
 ): Promise<LastMinuteQuickPicksResult> {
   const daySpan = options?.daySpan ?? 3;
 
-  const [promoPriceEligible, productSettings] = await Promise.all([
-    isMemberPriceEligible(client, memberId),
-    getLastMinuteProductSettings(client),
-  ]);
+  const [promoPriceEligible, productSettings, operationalSchedule] =
+    await Promise.all([
+      isMemberPriceEligible(client, memberId),
+      getLastMinuteProductSettings(client),
+      getOperationalWeekSchedule(client),
+    ]);
 
   const rooms = await listRooms(client);
   if (rooms.length === 0) {
@@ -222,6 +224,7 @@ export async function loadLastMinuteQuickPicks(
           promoPriceEligible,
           now,
           productSettings,
+          operationalSchedule,
         ).catch(() => [] as LastMinuteQuickPick[]),
       ),
     ),

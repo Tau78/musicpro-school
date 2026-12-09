@@ -351,6 +351,7 @@ export {
   getLastMinuteOccupancyWindow,
   getOperationalBandWindow,
   operationalBandEndMinutes,
+  isBookingStartInOperationalBand,
   isSlotInsideOccupancyWindow,
   isLastMinuteDayEnabled,
   isSlotOpenForLastMinute,
