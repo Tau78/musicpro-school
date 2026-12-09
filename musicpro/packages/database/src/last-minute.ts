@@ -370,6 +370,27 @@ export function operationalBandEndMinutes(
   return endMin;
 }
 
+/** Allinea `booking_start_in_operational_band` senza round-trip RPC. */
+export function isBookingStartInOperationalBand(
+  startAtIso: string,
+  dayRome: string,
+  schedule: OperationalWeekSchedule,
+): boolean {
+  if (romeCalendarDay(startAtIso) !== dayRome) return false;
+  if (!isLastMinuteDayEnabled(schedule, dayRome)) return false;
+
+  const dayKey = romeWeekdayKeyForInstant(`${dayRome}T12:00:00.000Z`);
+  const day = schedule[dayKey];
+  if (!day?.enabled) return false;
+
+  const bandStart = hhmmToMinutes(day.bandStart);
+  const bandEnd = operationalBandEndMinutes(day.bandEnd, day.bandStart);
+  const startMin = getRomeMinutesFromMidnight(startAtIso);
+  if (!Number.isFinite(startMin)) return false;
+
+  return startMin >= bandStart && startMin < bandEnd;
+}
+
 export function romeCalendarDay(iso: string): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/Rome",

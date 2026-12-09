@@ -7,6 +7,7 @@ import {
   getRomeDayBoundsUtc,
   getRoomAvailability,
   hoursUntilSlotStart,
+  isBookingStartInOperationalBand,
   isLastMinuteAnchorSlot,
   isLastMinuteDayEnabled,
   isLastMinuteDynamicSlot,
@@ -86,19 +87,6 @@ function isMissingLastMinuteSchema(message: string): boolean {
   return /last_minute_campaigns|schema cache|does not exist|Could not find|PGRST205/i.test(
     message,
   );
-}
-
-async function slotInOperationalBand(
-  service: SchoolClient,
-  startAt: string,
-  dayRome: string,
-): Promise<boolean> {
-  const { data, error } = await service.rpc("booking_start_in_operational_band", {
-    p_start_at: startAt,
-    p_day: dayRome,
-  });
-  if (error) throw new Error(error.message);
-  return data === true;
 }
 
 export type SyncLastMinuteDayOptions = {
@@ -232,8 +220,15 @@ export async function syncLastMinuteForDay(
       if (Date.parse(slot.startAt) <= now.getTime()) continue;
       if (!isSlotOpenForLastMinute(slot)) continue;
 
-      const inBand = await slotInOperationalBand(service, slot.startAt, dayRome);
-      if (!inBand) continue;
+      if (
+        !isBookingStartInOperationalBand(
+          slot.startAt,
+          dayRome,
+          operationalSchedule,
+        )
+      ) {
+        continue;
+      }
       if (!isSlotInsideOccupancyWindow(slot.startAt, slot.endAt, occupancyWindow)) {
         continue;
       }
@@ -472,13 +467,14 @@ async function syncLastMinuteForBookingDay(
   }
 
   const dayRome = romeDayFromIso(booking.start_at as string);
-  const inBand = await slotInOperationalBand(
-    service,
-    booking.start_at as string,
-    dayRome,
-  );
-
-  if (!inBand) {
+  const operationalSchedule = await getOperationalWeekSchedule(service);
+  if (
+    !isBookingStartInOperationalBand(
+      booking.start_at as string,
+      dayRome,
+      operationalSchedule,
+    )
+  ) {
     return { skipped: true, reason: "outside_operational_band" };
   }
 

@@ -54,13 +54,16 @@ export async function GET(request: Request) {
   }
 
   try {
-    try {
-      await syncLastMinuteSupplyForOffersIfStale(createServiceRoleClient());
-    } catch (syncErr) {
-      const syncMessage =
-        syncErr instanceof Error ? syncErr.message : String(syncErr);
-      console.warn("[last-minute-offers] supply sync:", syncMessage.slice(0, 200));
-    }
+    void syncLastMinuteSupplyForOffersIfStale(createServiceRoleClient()).catch(
+      (syncErr) => {
+        const syncMessage =
+          syncErr instanceof Error ? syncErr.message : String(syncErr);
+        console.warn(
+          "[last-minute-offers] supply sync:",
+          syncMessage.slice(0, 200),
+        );
+      },
+    );
 
     const result = await loadLastMinuteQuickPicks(supabase, memberRow.id);
     return NextResponse.json(result);
