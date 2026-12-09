@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import {
@@ -54,6 +54,7 @@ export function LessonAttendancePanel({
   onSaved,
 }: LessonAttendancePanelProps) {
   const router = useRouter();
+  const [, startTransition] = useTransition();
   const supabase = useMemo(() => createClient(), []);
 
   const [roster, setRoster] = useState<LessonRoster | null>(null);
@@ -171,7 +172,15 @@ export function LessonAttendancePanel({
     );
     await loadRoster();
     onSaved?.();
-    router.refresh();
+    startTransition(() => {
+      router.refresh();
+    });
+  }
+
+  function refreshHub() {
+    startTransition(() => {
+      router.refresh();
+    });
   }
 
   async function handleCancelAsSchool() {
@@ -193,7 +202,7 @@ export function LessonAttendancePanel({
     setSuccess("Lezione cancellata.");
     setConfirmAction(null);
     onSaved?.();
-    router.refresh();
+    refreshHub();
   }
 
   async function handleUnlock() {
@@ -219,7 +228,7 @@ export function LessonAttendancePanel({
     setConfirmAction(null);
     await loadRoster();
     onSaved?.();
-    router.refresh();
+    refreshHub();
   }
 
   if (isHoldLessonId(lessonId)) {

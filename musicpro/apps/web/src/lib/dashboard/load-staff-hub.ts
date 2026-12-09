@@ -73,19 +73,19 @@ export async function loadStaffDashboardHub(
       ? listPendingCourseCloseRequests(supabase)
       : Promise.resolve([]),
     showStaffLessons
-      ? listIntentsForStaff(supabase)
+      ? listIntentsForStaff(supabase).catch(() => [])
       : Promise.resolve([]),
     showLessons
       ? listLessonsOnDate(supabase, today, {
           includePendingHold: true,
           ...(showStaffLessons ? {} : { teacherMemberId: memberId }),
-        })
+        }).catch(() => [])
       : Promise.resolve([]),
     showStaffLessons
       ? listLessonsInRange(supabase, {
           from: addDaysIso(today, -14),
-          to: today,
-        })
+          to: addDaysIso(today, 1),
+        }).catch(() => [])
       : Promise.resolve([]),
     getMemberCreditBalance(supabase, memberId).catch(() => null),
     loadCreditsInCirculation
