@@ -41,6 +41,7 @@ export function AuthenticatedWebProvider({ children }: { children: ReactNode }) 
     roles,
     isLoading,
     isBiometricUnlockRequired,
+    reloadAccount,
     signOut,
   } = useAuth();
   const supabase = useMemo(() => createClient(), []);
@@ -143,6 +144,35 @@ export function AuthenticatedWebProvider({ children }: { children: ReactNode }) 
     [closeWeb, member?.id, roles, router, segments, supabase],
   );
 
+  const handlePaymentReturn = useCallback(
+    (_path: string) => {
+      closeWeb();
+      void (async () => {
+        await reloadAccount();
+        await refreshOnboardingGate();
+        if (!member?.id) {
+          return;
+        }
+        const gate = await evaluateOnboardingGate(supabase, member.id, roles);
+        setOnboardingRequired(gate.required);
+        setOnboardingWebPath(gate.webPath);
+        if (!gate.required && segments[0] === "onboarding-gate") {
+          router.replace("/(tabs)/dashboard");
+        }
+      })();
+    },
+    [
+      closeWeb,
+      member?.id,
+      refreshOnboardingGate,
+      reloadAccount,
+      roles,
+      router,
+      segments,
+      supabase,
+    ],
+  );
+
   const handleWebLoginRequired = useCallback(() => {
     closeWeb();
     void signOut();
@@ -178,6 +208,7 @@ export function AuthenticatedWebProvider({ children }: { children: ReactNode }) 
         dismissable={sheetDismissable}
         onClose={closeWeb}
         onWebPathChange={handleWebPathChange}
+        onPaymentReturn={handlePaymentReturn}
         onWebLoginRequired={handleWebLoginRequired}
       />
     </AuthenticatedWebContext.Provider>
