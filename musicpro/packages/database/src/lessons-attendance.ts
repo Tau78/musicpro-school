@@ -41,6 +41,7 @@ export type LessonRoster = {
   students: LessonRosterStudent[];
   canEdit: boolean;
   editBlockReason: string | null;
+  canCancelAsSchool: boolean;
   payrollClosed?: boolean;
 };
 
@@ -354,6 +355,7 @@ export async function getLessonRoster(
       students,
       canEdit: false,
       editBlockReason: "Non si possono segnare presenze su un hold.",
+      canCancelAsSchool: false,
     };
   }
 
@@ -391,6 +393,7 @@ export async function getLessonRoster(
     attendanceByMember,
   });
 
+  const isTitular = course.titularMemberId === actor.memberId;
   const edit = editBlockForLesson({
     lessonId: lesson.id,
     courseStatus: course.status,
@@ -398,9 +401,15 @@ export async function getLessonRoster(
     placement: lesson.placement,
     startsAt: lesson.startsAt,
     isStaff: actor.isStaff,
-    isTitular: course.titularMemberId === actor.memberId,
+    isTitular,
     attendanceEditDays,
   });
+
+  const canCancelAsSchool =
+    (actor.isStaff || isTitular) &&
+    course.status !== "in_attesa" &&
+    lesson.placement === "scheduled" &&
+    lesson.cancelledAt == null;
 
   let canEdit = edit.canEdit;
   let editBlockReason = edit.editBlockReason;
@@ -427,6 +436,7 @@ export async function getLessonRoster(
     students,
     canEdit,
     editBlockReason,
+    canCancelAsSchool,
     payrollClosed: payrollClosed || undefined,
   };
 }

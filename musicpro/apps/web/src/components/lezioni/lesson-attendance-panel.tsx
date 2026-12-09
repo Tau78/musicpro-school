@@ -60,6 +60,9 @@ export function LessonAttendancePanel({
   const [draft, setDraft] = useState<Record<string, AttendanceStatus>>({});
   const [loading, setLoading] = useState(!isHoldLessonId(lessonId));
   const [busy, setBusy] = useState<"save" | "cancel" | "unlock" | null>(null);
+  const [confirmAction, setConfirmAction] = useState<"cancel" | "unlock" | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -172,14 +175,7 @@ export function LessonAttendancePanel({
   }
 
   async function handleCancelAsSchool() {
-    if (!roster?.canEdit) return;
-    if (
-      !window.confirm(
-        "Cancellare questa lezione come scuola? La sala si libera e la lezione va in da recuperare.",
-      )
-    ) {
-      return;
-    }
+    if (!roster?.canCancelAsSchool) return;
 
     setBusy("cancel");
     setError(null);
@@ -195,19 +191,13 @@ export function LessonAttendancePanel({
 
     logUsage("lezioni.lesson.cancelled_school", { properties: { lessonId } });
     setSuccess("Lezione cancellata.");
+    setConfirmAction(null);
     onSaved?.();
     router.refresh();
   }
 
   async function handleUnlock() {
     if (!canUnlock) return;
-    if (
-      !window.confirm(
-        "Le presenze si cancellano. Il credito pack resta. Poi puoi spostare la lezione.",
-      )
-    ) {
-      return;
-    }
 
     setBusy("unlock");
     setError(null);
@@ -226,6 +216,7 @@ export function LessonAttendancePanel({
 
     logUsage("lezioni.attendance.unlocked", { properties: { lessonId } });
     setSuccess("Presenze sbloccate.");
+    setConfirmAction(null);
     await loadRoster();
     onSaved?.();
     router.refresh();
@@ -366,6 +357,58 @@ export function LessonAttendancePanel({
         </ul>
       )}
 
+      {confirmAction === "cancel" ? (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">
+          <p>
+            Cancellare come scuola? La sala si libera e la lezione va in da
+            recuperare.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={busy != null}
+              onClick={() => void handleCancelAsSchool()}
+              className="rounded-lg bg-red-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-50"
+            >
+              {busy === "cancel" ? "Cancello…" : "Conferma cancellazione"}
+            </button>
+            <button
+              type="button"
+              disabled={busy != null}
+              onClick={() => setConfirmAction(null)}
+              className="rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-sm font-medium text-neutral-700 hover:bg-neutral-50 disabled:opacity-50"
+            >
+              Annulla
+            </button>
+          </div>
+        </div>
+      ) : confirmAction === "unlock" ? (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <p>
+            Le presenze si cancellano. Il credito pack resta. Poi puoi spostare
+            la lezione.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={busy != null}
+              onClick={() => void handleUnlock()}
+              className="rounded-lg bg-amber-800 px-3 py-1.5 text-sm font-medium text-white hover:bg-amber-900 disabled:opacity-50"
+            >
+              {busy === "unlock" ? "Sblocco…" : "Conferma sblocco"}
+            </button>
+            <button
+              type="button"
+              disabled={busy != null}
+              onClick={() => setConfirmAction(null)}
+              className="rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-sm font-medium text-neutral-700 hover:bg-neutral-50 disabled:opacity-50"
+            >
+              Annulla
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
@@ -377,22 +420,28 @@ export function LessonAttendancePanel({
         </button>
         <button
           type="button"
-          disabled={!roster.canEdit || busy != null}
-          onClick={() => void handleCancelAsSchool()}
+          disabled={!roster.canCancelAsSchool || busy != null || confirmAction != null}
+          onClick={() => {
+            setConfirmAction("cancel");
+            setError(null);
+            setSuccess(null);
+          }}
           className="rounded-lg border border-red-200 bg-white px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
         >
-          {busy === "cancel"
-            ? "Cancello…"
-            : "Lezione cancellata (scuola)"}
+          Lezione cancellata (scuola)
         </button>
         {canUnlock ? (
           <button
             type="button"
-            disabled={busy != null}
-            onClick={() => void handleUnlock()}
+            disabled={busy != null || confirmAction != null}
+            onClick={() => {
+              setConfirmAction("unlock");
+              setError(null);
+              setSuccess(null);
+            }}
             className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50"
           >
-            {busy === "unlock" ? "Sblocco…" : "Sblocca presenza"}
+            Sblocca presenza
           </button>
         ) : null}
       </div>
