@@ -25,6 +25,7 @@ export type LastMinuteQuickPick = {
   finalPriceEur?: number;
   basePriceEur?: number;
   campaignId: string;
+  discountPercent?: number;
 };
 
 type Client = SupabaseClient<Database>;
@@ -67,7 +68,11 @@ async function picksForRoomDate(
     campaigns,
     memberPriceEligible,
     now,
-    { operationalSchedule, anchorDurationMinutes: anchorDuration },
+    {
+      operationalSchedule,
+      anchorDurationMinutes: anchorDuration,
+      showLastMinuteWithoutPromo: true,
+    },
   );
 
   const picks: LastMinuteQuickPick[] = [];
@@ -90,6 +95,7 @@ async function picksForRoomDate(
       phase: slot.lastMinute.phase,
       finalPriceEur: slot.lastMinute.finalPriceEur,
       basePriceEur: slot.priceEur ?? undefined,
+      discountPercent: slot.lastMinute.discountPercent,
       campaignId: slot.lastMinute.campaignId!,
     });
   }
@@ -98,19 +104,25 @@ async function picksForRoomDate(
 }
 
 /** Offerte last minute prenotabili (tutte le sale attive, prossimi giorni in finestra 48h). */
+export type LastMinuteQuickPicksResult = {
+  offers: LastMinuteQuickPick[];
+  promoPriceEligible: boolean;
+};
+
 export async function loadLastMinuteQuickPicks(
   client: Client,
   memberId: string,
   options?: { maxOffers?: number; daySpan?: number },
-): Promise<LastMinuteQuickPick[]> {
+): Promise<LastMinuteQuickPicksResult> {
   const maxOffers = options?.maxOffers ?? 12;
   const daySpan = options?.daySpan ?? 3;
 
-  const eligible = await isMemberPriceEligible(client, memberId);
-  if (!eligible) return [];
+  const promoPriceEligible = await isMemberPriceEligible(client, memberId);
 
   const rooms = await listRooms(client);
-  if (rooms.length === 0) return [];
+  if (rooms.length === 0) {
+    return { offers: [], promoPriceEligible };
+  }
 
   const startDay = todayInRome();
   const dates: string[] = [];
@@ -130,17 +142,19 @@ export async function loadLastMinuteQuickPicks(
             default_duration_minutes: room.default_duration_minutes,
           },
           date,
-          eligible,
+          promoPriceEligible,
           now,
         ).catch(() => [] as LastMinuteQuickPick[]),
       ),
     ),
   );
 
-  return chunks
+  const offers = chunks
     .flat()
     .sort((a, b) => a.startAt.localeCompare(b.startAt))
     .slice(0, maxOffers);
+
+  return { offers, promoPriceEligible };
 }
 
 export function quickPickToTimeSlot(pick: LastMinuteQuickPick): TimeSlot {

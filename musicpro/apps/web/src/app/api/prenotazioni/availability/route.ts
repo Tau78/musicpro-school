@@ -109,7 +109,11 @@ export async function GET(request: Request) {
           campaigns,
           memberEligible,
           new Date(),
-          { operationalSchedule, anchorDurationMinutes: anchorDuration },
+          {
+            operationalSchedule,
+            anchorDurationMinutes: anchorDuration,
+            showLastMinuteWithoutPromo: true,
+          },
         ),
       };
     }

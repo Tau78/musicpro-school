@@ -27,6 +27,18 @@ flowchart LR
 | Cron giornaliero 17:00 Roma | `GET /api/cron/last-minute` | no (anchor) | sì |
 | Serale ogni 15 min (17–22 Roma) | GHA `.github/workflows/last-minute-evening.yml` → `GET /api/cron/last-minute-evening` | sì | sì |
 
+## Prodotto (deciso dic 2026)
+
+| Fascia | Giorno Roma slot | Sconto max |
+| :--- | :--- | :--- |
+| **Stasera** | Oggi | **30%** |
+| **Domani** | Giorno successivo | **15%** |
+| **Entro 48h** | Oltre domani, ancora in finestra | **10%** |
+
+- **UI:** due blocchi chip — «Stasera» (più evidente) e «Prossimi giorni (fino a 48h)»; ordine per urgenza.
+- **Cooldown** (`price_blocked_until`): chip **visibili** (evidenza LM) ma **solo prezzo di listino**, nessun −% né barrato.
+- **Checkout:** stessa scala su `booking_apply_last_minute_price` (migration 150).
+
 ## Regole slot
 
 - **Anchor:** griglia da `default_duration_minutes` sala (es. 2h da 18:00).
