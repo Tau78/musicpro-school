@@ -181,8 +181,8 @@ export function LastMinuteQuickPicks({
           Last minute
         </p>
         <p className="mt-0.5 text-[11px] leading-snug text-rose-800/80 sm:text-xs">
-          Nessuna promo nelle prossime 48 ore. Controlla più tardi o prenota a
-          mano sotto.
+          Nessuna offerta al momento. Controlla più tardi o prenota con i pulsanti
+          sotto.
         </p>
       </section>
     );
@@ -200,8 +200,8 @@ export function LastMinuteQuickPicks({
       </p>
       {!promoPriceEligible ? (
         <p className="mt-1 text-[11px] leading-snug text-rose-800/85">
-          Promo prezzo non attiva per il tuo profilo in questo momento: vedi le
-          fasce orarie last minute al prezzo di listino.
+          Lo sconto non è attivo per te in questo periodo: puoi comunque prenotare
+          questi orari al prezzo di listino.
         </p>
       ) : null}
       <ChipRow
@@ -212,7 +212,7 @@ export function LastMinuteQuickPicks({
         onSelect={onSelect}
       />
       <ChipRow
-        title="Prossimi giorni (fino a 48h)"
+        title="Prossimi giorni"
         items={upcoming}
         emphasize={false}
         promoPriceEligible={promoPriceEligible}
@@ -220,9 +220,8 @@ export function LastMinuteQuickPicks({
       />
       {overflowTonight + overflowUpcoming > 0 ? (
         <p className="mt-2 text-[11px] text-rose-800/85">
-          Altre{" "}
-          {overflowTonight + overflowUpcoming} offerte in app — usa il wizard
-          sotto per orari aggiuntivi.
+          Altre {overflowTonight + overflowUpcoming} offerte: scegli sala e orario
+          nei passaggi sotto.
         </p>
       ) : null}
     </section>
