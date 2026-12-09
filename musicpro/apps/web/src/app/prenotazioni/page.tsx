@@ -581,11 +581,16 @@ function PrenotazioniPageInner() {
 
   useEffect(() => {
     if (!selectedRoom) return;
-    setSelectedSlot(null);
-    setProviDaSolo(false);
-    if (wizardMode === "room_first") {
-      setDurationMinutes(selectedRoom.default_duration_minutes);
-    }
+    setSelectedSlot((prev) => {
+      if (prev?.lastMinute?.campaignId) {
+        return prev;
+      }
+      if (wizardMode === "room_first") {
+        setDurationMinutes(selectedRoom.default_duration_minutes);
+      }
+      setProviDaSolo(false);
+      return null;
+    });
   }, [selectedRoomId, selectedRoom, wizardMode]);
 
   useEffect(() => {
@@ -782,8 +787,11 @@ function PrenotazioniPageInner() {
     setProviDaSolo(false);
     setError(null);
     setMessage(null);
-    const confirmIndex = (musicaInsiemeNeedsBandStep ? 1 : 0) + 3;
-    setStepIndex(confirmIndex);
+    const confirmIndex =
+      (musicaInsiemeNeedsBandStep ? 1 : 0) +
+      // room_first: sala, durata, data/orario, conferma
+      3;
+    goToStepIndex(confirmIndex);
   }
 
   function handleSmartRoomSelect(roomId: string) {
