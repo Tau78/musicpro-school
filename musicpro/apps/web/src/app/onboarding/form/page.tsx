@@ -85,22 +85,6 @@ export default async function OnboardingFormPage() {
       </header>
 
       <div className="mx-auto max-w-3xl min-w-0 px-6 py-8 space-y-6">
-        {status.hasTutorWards ? (
-          <p className="rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-700">
-            Come <strong>tutore</strong> bastano contatti e consenso privacy per
-            accedere ai tutorati; il codice fiscale è richiesto solo se ti
-            iscrivi anche come associato (sale, band).
-            {status.canSkipOwnQuota ? (
-              <>
-                {" "}
-                <Link href="/dashboard" className="font-medium underline">
-                  Salta e vai alla dashboard
-                </Link>
-                .
-              </>
-            ) : null}
-          </p>
-        ) : null}
         <OnboardingProfileSection
           supabase={supabase}
           memberId={member.id}

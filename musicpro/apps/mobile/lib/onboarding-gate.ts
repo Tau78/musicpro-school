@@ -44,15 +44,15 @@ export async function evaluateOnboardingGate(
     return { required: false, webPath: null };
   }
 
-  if (gate.hasTutorWards && !gate.tutorFormOk) {
+  if (gate.hasTutorWards) {
+    return { required: true, webPath: "/onboarding/tutore" };
+  }
+
+  if (!gate.associatoFormOk) {
     return { required: true, webPath: "/onboarding/form" };
   }
 
-  if (!gate.associatoFormOk && !gate.tutorFormOk) {
-    return { required: true, webPath: "/onboarding/form" };
-  }
-
-  if (!gate.quotaOk && !gate.canSkipOwnQuota) {
+  if (!gate.quotaOk) {
     return { required: true, webPath: "/onboarding/quota" };
   }
 
