@@ -12,6 +12,10 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView, type WebViewNavigation } from "react-native-webview";
 
+import {
+  isNexiCheckoutUrl,
+  isPaymentReturnPath,
+} from "@/lib/payment-return-url";
 import { getWebBaseUrl } from "@/lib/web-url";
 
 const NAVY = "#1e3a5f";
@@ -57,6 +61,19 @@ function pathFromUrl(url: string, webBase: string): string | null {
   }
 }
 
+function loginRedirectTarget(loginPath: string, fallback: string): string {
+  const queryStart = loginPath.indexOf("?");
+  if (queryStart < 0) {
+    return fallback;
+  }
+  const params = new URLSearchParams(loginPath.slice(queryStart + 1));
+  const redirect = params.get("redirect")?.trim();
+  if (redirect && redirect.startsWith("/")) {
+    return redirect;
+  }
+  return fallback;
+}
+
 export type AuthenticatedWebSheetProps = {
   visible: boolean;
   title: string;
@@ -71,7 +88,9 @@ export type AuthenticatedWebSheetProps = {
   onClose: () => void;
   /** Quando la WebView arriva su un path (es. uscita da onboarding). */
   onWebPathChange?: (path: string) => void;
-  /** Web navigato a /login con sessione scaduta nel sheet. */
+  /** Ritorno da Nexi (query `dopoPagamento` / `pagato`) — chiudi sheet e aggiorna stato nativo. */
+  onPaymentReturn?: (path: string) => void;
+  /** Web navigato a /login con sessione scaduta nel sheet (dopo re-bridge fallito). */
   onWebLoginRequired?: () => void;
 };
 
@@ -85,6 +104,7 @@ export function AuthenticatedWebSheet({
   dismissable = true,
   onClose,
   onWebPathChange,
+  onPaymentReturn,
   onWebLoginRequired,
 }: AuthenticatedWebSheetProps) {
   const insets = useSafeAreaInsets();
@@ -95,25 +115,17 @@ export function AuthenticatedWebSheet({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const bootstrap = useCallback(async () => {
-    setError(null);
-    setLoading(true);
+  const paymentReturnHandledRef = useRef(false);
+  const wasInNexiCheckoutRef = useRef(false);
+  const rebridgeInFlightRef = useRef(false);
 
-    const path = webPath.startsWith("/") ? webPath : `/${webPath}`;
-    const directUrl = `${webBase}${path}`;
+  const mintMobileSessionUrl = useCallback(
+    async (nextPath: string): Promise<string> => {
+      if (!accessToken?.trim() || !refreshToken?.trim()) {
+        throw new Error("Sessione non disponibile.");
+      }
 
-    if (!requireAuth) {
-      setLoadUrl(directUrl);
-      return;
-    }
-
-    if (!accessToken?.trim() || !refreshToken?.trim()) {
-      setError("Sessione non disponibile.");
-      setLoading(false);
-      return;
-    }
-
-    try {
+      const path = nextPath.startsWith("/") ? nextPath : `/${nextPath}`;
       const response = await fetch(`${webBase}/api/auth/mobile-session`, {
         method: "POST",
         headers: {
@@ -136,48 +148,156 @@ export function AuthenticatedWebSheet({
         throw new Error(payload.message ?? "Bridge sessione non riuscito.");
       }
 
-      setLoadUrl(payload.url);
+      return payload.url;
+    },
+    [accessToken, refreshToken, webBase],
+  );
+
+  const handlePaymentReturn = useCallback(
+    (path: string) => {
+      if (paymentReturnHandledRef.current) {
+        return;
+      }
+      paymentReturnHandledRef.current = true;
+      wasInNexiCheckoutRef.current = false;
+      webViewRef.current?.stopLoading();
+      onPaymentReturn?.(path);
+    },
+    [onPaymentReturn],
+  );
+
+  const tryRebridgeWebSession = useCallback(
+    async (nextPath: string): Promise<boolean> => {
+      if (rebridgeInFlightRef.current) {
+        return true;
+      }
+      rebridgeInFlightRef.current = true;
+      try {
+        const url = await mintMobileSessionUrl(nextPath);
+        paymentReturnHandledRef.current = false;
+        setError(null);
+        setLoadUrl(url);
+        setLoading(true);
+        return true;
+      } catch {
+        return false;
+      } finally {
+        rebridgeInFlightRef.current = false;
+      }
+    },
+    [mintMobileSessionUrl],
+  );
+
+  const bootstrap = useCallback(async () => {
+    setError(null);
+    setLoading(true);
+    paymentReturnHandledRef.current = false;
+    wasInNexiCheckoutRef.current = false;
+
+    const path = webPath.startsWith("/") ? webPath : `/${webPath}`;
+    const directUrl = `${webBase}${path}`;
+
+    if (!requireAuth) {
+      setLoadUrl(directUrl);
+      return;
+    }
+
+    if (!accessToken?.trim() || !refreshToken?.trim()) {
+      setError("Sessione non disponibile.");
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const url = await mintMobileSessionUrl(path);
+      setLoadUrl(url);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Impossibile aprire l'area web.",
       );
       setLoading(false);
     }
-  }, [accessToken, refreshToken, requireAuth, webBase, webPath]);
+  }, [accessToken, mintMobileSessionUrl, refreshToken, requireAuth, webBase, webPath]);
 
   useEffect(() => {
     if (!visible) {
       setLoadUrl(null);
       setError(null);
       setLoading(true);
+      paymentReturnHandledRef.current = false;
+      wasInNexiCheckoutRef.current = false;
       return;
     }
     void bootstrap();
   }, [visible, bootstrap]);
 
+  const handleWebLogin = useCallback(
+    (loginPath: string) => {
+      const fallback = wasInNexiCheckoutRef.current
+        ? "/dashboard"
+        : loginRedirectTarget(loginPath, "/dashboard");
+
+      void (async () => {
+        const ok = await tryRebridgeWebSession(fallback);
+        if (!ok) {
+          onWebLoginRequired?.();
+        }
+      })();
+    },
+    [onWebLoginRequired, tryRebridgeWebSession],
+  );
+
   const handleNavigationChange = useCallback(
     (nav: WebViewNavigation) => {
-      const path = pathFromUrl(nav.url, webBase);
-      if (path) {
-        if (path.startsWith("/login")) {
-          onWebLoginRequired?.();
-          return;
-        }
-        onWebPathChange?.(path);
+      if (isNexiCheckoutUrl(nav.url, webBase)) {
+        wasInNexiCheckoutRef.current = true;
       }
+
+      const path = pathFromUrl(nav.url, webBase);
+      if (!path) {
+        return;
+      }
+
+      if (isPaymentReturnPath(path)) {
+        handlePaymentReturn(path);
+        return;
+      }
+
+      if (path.startsWith("/login")) {
+        handleWebLogin(path);
+        return;
+      }
+
+      onWebPathChange?.(path);
     },
-    [onWebLoginRequired, onWebPathChange, webBase],
+    [handlePaymentReturn, handleWebLogin, onWebPathChange, webBase],
   );
 
   const handleShouldStartLoad = useCallback(
     (request: { url: string; navigationType?: string }) => {
+      if (isNexiCheckoutUrl(request.url, webBase)) {
+        wasInNexiCheckoutRef.current = true;
+      }
+
       if (isExternalUrl(request.url, webBase)) {
         void Linking.openURL(request.url);
         return false;
       }
+
+      const path = pathFromUrl(request.url, webBase);
+      if (path && isPaymentReturnPath(path)) {
+        handlePaymentReturn(path);
+        return false;
+      }
+
+      if (path?.startsWith("/login")) {
+        handleWebLogin(path);
+        return false;
+      }
+
       return true;
     },
-    [webBase],
+    [handlePaymentReturn, handleWebLogin, webBase],
   );
 
   return (
