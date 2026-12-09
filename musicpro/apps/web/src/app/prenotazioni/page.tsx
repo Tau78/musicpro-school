@@ -1303,8 +1303,20 @@ function PrenotazioniPageInner() {
         {hasSession && memberId && !bookingLocked && !quotaBlocksBooking && (
         <>
         {!isMusicaInsiemeSession ? (
+          <LastMinuteQuickPicks
+            offers={lastMinuteOffers}
+            promoPriceEligible={lastMinutePromoEligible}
+            overflowTonight={lastMinuteOverflowTonight}
+            overflowUpcoming={lastMinuteOverflowUpcoming}
+            loading={lastMinuteLoading}
+            error={lastMinuteError}
+            onRetry={() => void loadLastMinuteOffers()}
+            onSelect={applyLastMinuteQuickPick}
+          />
+        ) : null}
+        {!isMusicaInsiemeSession ? (
           <div
-            className="mb-3 grid min-w-0 max-w-full grid-cols-2 gap-2"
+            className="mb-3 mt-3 grid min-w-0 max-w-full grid-cols-2 gap-2"
             role="group"
             aria-label="Modalità prenotazione"
           >
@@ -1331,18 +1343,6 @@ function PrenotazioniPageInner() {
               Parti dalla sala
             </button>
           </div>
-        ) : null}
-        {!isMusicaInsiemeSession ? (
-          <LastMinuteQuickPicks
-            offers={lastMinuteOffers}
-            promoPriceEligible={lastMinutePromoEligible}
-            overflowTonight={lastMinuteOverflowTonight}
-            overflowUpcoming={lastMinuteOverflowUpcoming}
-            loading={lastMinuteLoading}
-            error={lastMinuteError}
-            onRetry={() => void loadLastMinuteOffers()}
-            onSelect={applyLastMinuteQuickPick}
-          />
         ) : null}
         <ol
           className="-mx-1 flex flex-nowrap gap-1 overflow-x-auto px-1 pb-0.5 text-xs sm:text-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
