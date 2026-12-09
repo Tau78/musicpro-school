@@ -1,0 +1,52 @@
+# Last minute — rifornimento flusso (sale + storie)
+
+**STATUS: ATTIVA** — implementazione in corso (dic 2026).
+
+## Obiettivo
+
+Quando una sala si libera in fascia serata (es. **Verde alle 20:30**), entro pochi minuti:
+
+1. Campagna `last_minute_campaigns` phase1/2 su sale reali (no sandbox).
+2. Card in **Prenotazioni → Last minute** (`/api/prenotazioni/last-minute-offers`).
+3. Digest **storia IG** accodato/aggiornato su Eventi (hash slot cambiato).
+
+## Pipeline
+
+```mermaid
+flowchart LR
+  A[Slot libero] --> B[Sync LM]
+  B --> C[Campagne DB]
+  B --> D[Digest PNG → Eventi]
+  C --> E[Quick picks UI]
+```
+
+| Trigger | Quando | `includeDynamicSlots` | Digest |
+| :--- | :--- | :---: | :---: |
+| Conferma prenotazione serata | `process-booking-email` confirm | sì | sì |
+| Annullamento (admin / associato) | cancel + email cancelled | sì | sì |
+| Cron giornaliero 17:00 Roma | `GET /api/cron/last-minute` | no (anchor) | sì |
+| Cron serale ogni 15 min | `GET /api/cron/last-minute-evening` | sì | sì |
+
+## Regole slot
+
+- **Anchor:** griglia da `default_duration_minutes` sala (es. 2h da 18:00).
+- **Dinamico:** start non allineato (es. 20:30) ma ≥ durata anchor e dentro fascia weekday.
+- Campagna: `start_at` = inizio buco, `end_at` = start + anchor (allinea `enrichAvailabilitySlots`).
+
+## Prerequisiti invariati
+
+- Giorno abilitato in impostazioni settimanali LM.
+- Sera **operativa** (`booking_evening_operational_active`: almeno una confirmed in fascia).
+- Slot dentro finestra occupazione LM e ≤ 48h.
+
+## Monitoraggio
+
+- Admin: `/admin/prenotazioni/calendario` marker LM.
+- Log Vercel: `[lm-sync-hook]`, `[lm-sync-release]`, `[cron/last-minute-evening]`.
+- Email report giornaliero cron (fase1 create, digest).
+
+## Fuori scope (fase 2)
+
+- Webhook Supabase su `bookings` update (elimina doppio hook email).
+- Push associati per nuova promo.
+- LM su slot &lt; 2h (durata minima prodotto).

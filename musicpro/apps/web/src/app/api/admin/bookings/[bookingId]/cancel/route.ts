@@ -8,6 +8,7 @@ import {
 
 import { canManageBookings } from "@/lib/admin/roles";
 import { processBookingEmail } from "@/lib/booking/process-booking-email";
+import { triggerLastMinuteSyncAfterBookingRelease } from "@/lib/last-minute/trigger-sync-after-release";
 import { executeNexiRoomBookingRefundRecord } from "@/lib/nexi/room-booking-refund";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
@@ -80,6 +81,8 @@ export async function POST(request: NextRequest, context: RouteContext) {
         "Prenotazione annullata ma rimborso carta non riuscito.";
     }
   }
+
+  triggerLastMinuteSyncAfterBookingRelease(bookingId);
 
   try {
     await processBookingEmail({

@@ -8,6 +8,8 @@ import {
   defaultOperationalWeekSchedule,
   enrichAvailabilitySlots,
   isLastMinuteAnchorStart,
+  isLastMinuteAnchorSlot,
+  isLastMinuteDynamicSlot,
   parseOperationalWeekScheduleJson,
 } from "./last-minute.mjs";
 
@@ -181,4 +183,19 @@ test("enrich skips staggered 21-23 when schedule requires anchors", () => {
     { operationalSchedule: schedule, anchorDurationMinutes: 120 },
   );
   assert.equal(enriched[0].lastMinute, undefined);
+});
+
+test("isLastMinuteDynamicSlot — buco 20:30 Roma fuori griglia 2h", () => {
+  const schedule = defaultOperationalWeekSchedule();
+  schedule.wed = {
+    enabled: true,
+    bandStart: "18:00",
+    bandEnd: "24:00",
+    approvalMinHoursOperational: 0,
+    autoConfirmMinHoursOperational: 0,
+  };
+  const start = "2026-12-09T19:30:00+01:00";
+  const end = "2026-12-09T21:30:00+01:00";
+  assert.equal(isLastMinuteAnchorSlot(start, end, schedule, 120), false);
+  assert.equal(isLastMinuteDynamicSlot(start, end, schedule, 120), true);
 });

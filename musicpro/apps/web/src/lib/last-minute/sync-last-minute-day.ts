@@ -7,9 +7,13 @@ import {
   hoursUntilSlotStart,
   isLastMinuteAnchorSlot,
   isLastMinuteDayEnabled,
+  isLastMinuteDynamicSlot,
   isSlotInsideOccupancyWindow,
   isSlotOpenForLastMinute,
+  isWithinLastMinuteWindow,
+  lastMinuteCampaignEndAt,
   LAST_MINUTE_PHASE2_HOURS,
+  SANDBOX_ROOM_SLUG,
 } from "@musicpro/database";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -60,6 +64,8 @@ export type SyncLastMinuteDayOptions = {
   runDigest?: boolean;
   /** Annulla campagne attive se la sera non è operativa (default false su hook). */
   cancelIfNotOperational?: boolean;
+  /** Include buchi fuori griglia anchor (fine prenotazione 20:30, ecc.). */
+  includeDynamicSlots?: boolean;
   now?: Date;
 };
 
@@ -72,6 +78,7 @@ export async function syncLastMinuteForDay(
   const nowIso = now.toISOString();
   const runDigest = options?.runDigest !== false;
   const cancelIfNotOperational = options?.cancelIfNotOperational === true;
+  const includeDynamicSlots = options?.includeDynamicSlots === true;
 
   const progress: LastMinuteDaySyncProgress = {
     dayRome,
@@ -128,8 +135,9 @@ export async function syncLastMinuteForDay(
 
   const { data: rooms, error: roomsError } = await service
     .from("rooms")
-    .select("id, default_duration_minutes")
-    .eq("is_active", true);
+    .select("id, default_duration_minutes, slug")
+    .eq("is_active", true)
+    .neq("slug", SANDBOX_ROOM_SLUG);
 
   if (roomsError) {
     throw new Error(roomsError.message);
@@ -173,21 +181,29 @@ export async function syncLastMinuteForDay(
         continue;
       }
 
-      if (
-        !isLastMinuteAnchorSlot(
+      const isAnchor = isLastMinuteAnchorSlot(
+        slot.startAt,
+        slot.endAt,
+        operationalSchedule,
+        durationMinutes,
+      );
+      const isDynamic =
+        includeDynamicSlots &&
+        isLastMinuteDynamicSlot(
           slot.startAt,
           slot.endAt,
           operationalSchedule,
           durationMinutes,
-        )
-      ) {
-        continue;
-      }
+        );
+      if (!isAnchor && !isDynamic) continue;
+      if (!isWithinLastMinuteWindow(slot.startAt, now)) continue;
+
+      const campaignEndAt = lastMinuteCampaignEndAt(slot.startAt, durationMinutes);
 
       candidateSlots.push({
         roomId,
         startAt: slot.startAt,
-        endAt: slot.endAt,
+        endAt: campaignEndAt,
       });
     }
   }
@@ -319,9 +335,13 @@ export async function syncLastMinuteForDay(
   return progress;
 }
 
-export async function syncLastMinuteAfterBookingConfirmed(
+async function syncLastMinuteForBookingDay(
   service: SchoolClient,
   bookingId: string,
+  options: {
+    requireStatus?: "confirmed" | "cancelled" | "any";
+    includeDynamicSlots: boolean;
+  },
 ): Promise<LastMinuteDaySyncProgress | { skipped: true; reason: string }> {
   const { data: booking, error } = await service
     .from("bookings")
@@ -333,8 +353,16 @@ export async function syncLastMinuteAfterBookingConfirmed(
     throw new Error(error.message);
   }
 
-  if (!booking?.id || booking.status !== "confirmed") {
+  if (!booking?.id || !booking.start_at) {
+    return { skipped: true, reason: "not_found" };
+  }
+
+  const status = booking.status as string;
+  if (options.requireStatus === "confirmed" && status !== "confirmed") {
     return { skipped: true, reason: "not_confirmed" };
+  }
+  if (options.requireStatus === "cancelled" && status !== "cancelled") {
+    return { skipped: true, reason: "not_cancelled" };
   }
 
   const dayRome = romeDayFromIso(booking.start_at as string);
@@ -351,5 +379,27 @@ export async function syncLastMinuteAfterBookingConfirmed(
   return syncLastMinuteForDay(service, dayRome, {
     runDigest: true,
     cancelIfNotOperational: false,
+    includeDynamicSlots: options.includeDynamicSlots,
+  });
+}
+
+export async function syncLastMinuteAfterBookingConfirmed(
+  service: SchoolClient,
+  bookingId: string,
+): Promise<LastMinuteDaySyncProgress | { skipped: true; reason: string }> {
+  return syncLastMinuteForBookingDay(service, bookingId, {
+    requireStatus: "confirmed",
+    includeDynamicSlots: true,
+  });
+}
+
+/** Dopo annullamento o liberazione slot in fascia serata: campagne + digest storie. */
+export async function syncLastMinuteAfterBookingReleased(
+  service: SchoolClient,
+  bookingId: string,
+): Promise<LastMinuteDaySyncProgress | { skipped: true; reason: string }> {
+  return syncLastMinuteForBookingDay(service, bookingId, {
+    requireStatus: "cancelled",
+    includeDynamicSlots: true,
   });
 }

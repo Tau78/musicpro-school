@@ -491,6 +491,53 @@ export function isLastMinuteAnchorSlot(
 }
 
 /**
+ * Slot liberato fuori griglia anchor (es. fine prenotazione 20:30) ma prenotabile in fascia serata.
+ * Il sync serale / post-cancellazione crea campagne anche su questi buchi.
+ */
+export function isLastMinuteDynamicSlot(
+  startAtIso: string,
+  endAtIso: string,
+  schedule: OperationalWeekSchedule,
+  anchorDurationMinutes: number = LAST_MINUTE_ANCHOR_DURATION_MINUTES,
+): boolean {
+  if (isLastMinuteAnchorSlot(startAtIso, endAtIso, schedule, anchorDurationMinutes)) {
+    return false;
+  }
+
+  const startMs = Date.parse(startAtIso);
+  const endMs = Date.parse(endAtIso);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) {
+    return false;
+  }
+
+  const slotMinutes = (endMs - startMs) / 60_000;
+  if (slotMinutes < anchorDurationMinutes) return false;
+
+  const dayKey = romeWeekdayKeyForInstant(startAtIso);
+  const day = schedule[dayKey];
+  if (!day?.enabled) return false;
+
+  const bandStart = hhmmToMinutes(day.bandStart);
+  const bandEnd = hhmmToMinutes(day.bandEnd);
+  const startMin = getRomeMinutesFromMidnight(startAtIso);
+  const campaignEndMin = startMin + anchorDurationMinutes;
+  if (!Number.isFinite(startMin)) return false;
+  if (startMin < bandStart || campaignEndMin > bandEnd) return false;
+
+  return true;
+}
+
+/** Fine campagna LM (blocco anchor) per uno start — allinea enrichAvailabilitySlots. */
+export function lastMinuteCampaignEndAt(
+  startAtIso: string,
+  anchorDurationMinutes: number = LAST_MINUTE_ANCHOR_DURATION_MINUTES,
+): string {
+  return new Date(
+    Date.parse(startAtIso) + anchorDurationMinutes * 60_000,
+  ).toISOString();
+}
+
+/**
  * Prezzo totale con LM sulle prime `anchorDurationMinutes` e listino sul resto (es. 3h = 2h scontate + 1h piena).
  */
 export function computeLastMinuteTotalPriceEur(

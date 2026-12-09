@@ -336,6 +336,8 @@ export {
   computeLastMinuteTotalPriceEur,
   isLastMinuteAnchorStart,
   isLastMinuteAnchorSlot,
+  isLastMinuteDynamicSlot,
+  lastMinuteCampaignEndAt,
   computeOccupancyWindow,
   getLastMinuteOccupancyWindow,
   isSlotInsideOccupancyWindow,

@@ -26,6 +26,10 @@
       "schedule": "0 16 * * *"
     },
     {
+      "path": "/api/cron/last-minute-evening",
+      "schedule": "*/15 16-21 * * *"
+    },
+    {
       "path": "/api/cron/booking-email-retry",
       "schedule": "15 9 * * *"
     },
