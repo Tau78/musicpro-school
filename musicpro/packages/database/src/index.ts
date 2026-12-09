@@ -375,6 +375,11 @@ export {
 } from "./members";
 export type { TutorWardSummary, OwnProfilePatch } from "./members";
 export {
+  evaluateTutorAccessGate,
+  hasTutorWards,
+} from "./tutor-access";
+export type { TutorAccessGateEvaluation } from "./tutor-access";
+export {
   findDuplicateMembers,
   mergeDuplicateMembers,
 } from "./members-merge";
