@@ -409,12 +409,12 @@ export function LessonAttendancePanel({
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex min-w-0 max-w-full flex-col gap-2 sm:flex-row sm:flex-wrap">
         <button
           type="button"
           disabled={!roster.canEdit || busy != null || roster.students.length === 0}
           onClick={() => void handleSave()}
-          className="rounded-lg bg-[var(--brand)] px-3 py-2 text-sm font-medium text-white hover:bg-[var(--brand)]/90 disabled:opacity-50"
+          className="w-full min-w-0 rounded-lg bg-[var(--brand)] px-3 py-2 text-sm font-medium text-white hover:bg-[var(--brand)]/90 disabled:opacity-50 sm:w-auto"
         >
           {busy === "save" ? "Salvo…" : "Salva presenze"}
         </button>
@@ -426,7 +426,7 @@ export function LessonAttendancePanel({
             setError(null);
             setSuccess(null);
           }}
-          className="rounded-lg border border-red-200 bg-white px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+          className="w-full min-w-0 rounded-lg border border-red-200 bg-white px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50 sm:w-auto"
         >
           Lezione cancellata (scuola)
         </button>
@@ -439,7 +439,7 @@ export function LessonAttendancePanel({
               setError(null);
               setSuccess(null);
             }}
-            className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+            className="w-full min-w-0 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50 sm:w-auto"
           >
             Sblocca presenza
           </button>
