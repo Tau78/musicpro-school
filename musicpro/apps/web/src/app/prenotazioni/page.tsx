@@ -1267,15 +1267,15 @@ function PrenotazioniPageInner() {
         {hasSession && memberId && !bookingLocked && !quotaBlocksBooking && (
         <>
         {!isMusicaInsiemeSession ? (
-          <span
-            className="mb-3 flex min-w-0 max-w-full flex-col gap-1.5 sm:flex-row sm:flex-wrap"
+          <div
+            className="mb-3 grid min-w-0 max-w-full grid-cols-2 gap-2"
             role="group"
             aria-label="Modalità prenotazione"
           >
             <button
               type="button"
               onClick={() => switchWizardMode("time_first")}
-              className={`w-full min-w-0 rounded-full px-3 py-1.5 text-[11px] font-medium uppercase tracking-wide sm:w-auto sm:text-xs ${
+              className={`min-w-0 rounded-xl px-2 py-3 text-center text-[11px] font-semibold uppercase leading-snug tracking-wide sm:text-xs ${
                 wizardMode === "time_first"
                   ? "bg-[var(--brand)] text-white"
                   : "border border-neutral-200 bg-white text-neutral-700"
@@ -1286,7 +1286,7 @@ function PrenotazioniPageInner() {
             <button
               type="button"
               onClick={() => switchWizardMode("room_first")}
-              className={`w-full min-w-0 rounded-full px-3 py-1.5 text-[11px] font-medium uppercase tracking-wide sm:w-auto sm:text-xs ${
+              className={`min-w-0 rounded-xl px-2 py-3 text-center text-[11px] font-semibold uppercase leading-snug tracking-wide sm:text-xs ${
                 wizardMode === "room_first"
                   ? "bg-[var(--brand)] text-white"
                   : "border border-neutral-200 bg-white text-neutral-700"
@@ -1294,7 +1294,7 @@ function PrenotazioniPageInner() {
             >
               Parti dalla sala
             </button>
-          </span>
+          </div>
         ) : null}
         {!isMusicaInsiemeSession ? (
           <LastMinuteQuickPicks
