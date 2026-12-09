@@ -79,6 +79,11 @@ import {
   type LastMinuteQuickPick,
 } from "@/lib/booking/load-last-minute-quick-picks";
 import {
+  clearLastMinuteQuickPicksCache,
+  readLastMinuteQuickPicksCache,
+  writeLastMinuteQuickPicksCache,
+} from "@/lib/booking/last-minute-quick-picks-cache";
+import {
   filterSlotsByFlex,
   roomAvailabilityHint,
   type BookingFlexMinutes,
@@ -708,10 +713,23 @@ function PrenotazioniPageInner() {
     if (!memberId) {
       setLastMinuteOffers([]);
       setLastMinuteError(null);
+      setLastMinuteLoading(false);
       return;
     }
 
-    setLastMinuteLoading(true);
+    const cached = readLastMinuteQuickPicksCache(memberId);
+    const hadVisibleOffers = cached != null;
+    if (cached) {
+      setLastMinuteOffers(cached.offers);
+      setLastMinutePromoEligible(cached.promoPriceEligible);
+      setLastMinuteOverflowTonight(cached.overflowTonight);
+      setLastMinuteOverflowUpcoming(cached.overflowUpcoming);
+      setLastMinuteError(null);
+    }
+
+    if (!hadVisibleOffers) {
+      setLastMinuteLoading(true);
+    }
     setLastMinuteError(null);
 
     const fetchOffers = async (): Promise<Response> =>
@@ -731,7 +749,9 @@ function PrenotazioniPageInner() {
         const body = (await response.json().catch(() => null)) as {
           message?: string;
         } | null;
-        setLastMinuteOffers([]);
+        if (!hadVisibleOffers) {
+          setLastMinuteOffers([]);
+        }
         setLastMinuteError(
           body?.message?.trim() ||
             "Non riesco a caricare le offerte last minute.",
@@ -745,13 +765,23 @@ function PrenotazioniPageInner() {
         overflowTonight?: number;
         overflowUpcoming?: number;
       };
-      setLastMinuteOffers(body.offers ?? []);
+      const offers = body.offers ?? [];
+      setLastMinuteOffers(offers);
       setLastMinutePromoEligible(body.promoPriceEligible !== false);
       setLastMinuteOverflowTonight(body.overflowTonight ?? 0);
       setLastMinuteOverflowUpcoming(body.overflowUpcoming ?? 0);
       setLastMinuteError(null);
+      writeLastMinuteQuickPicksCache({
+        memberId,
+        offers,
+        promoPriceEligible: body.promoPriceEligible !== false,
+        overflowTonight: body.overflowTonight ?? 0,
+        overflowUpcoming: body.overflowUpcoming ?? 0,
+      });
     } catch {
-      setLastMinuteOffers([]);
+      if (!hadVisibleOffers) {
+        setLastMinuteOffers([]);
+      }
       setLastMinuteError("Connessione interrotta. Riprova tra poco.");
     } finally {
       setLastMinuteLoading(false);
@@ -763,6 +793,7 @@ function PrenotazioniPageInner() {
       setLastMinuteOffers([]);
       setLastMinuteError(null);
       setLastMinuteLoading(false);
+      clearLastMinuteQuickPicksCache();
       return;
     }
     void loadLastMinuteOffers();

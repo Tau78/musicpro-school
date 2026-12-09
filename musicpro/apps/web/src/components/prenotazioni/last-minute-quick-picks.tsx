@@ -142,7 +142,9 @@ export function LastMinuteQuickPicks({
   onRetry,
   onSelect,
 }: LastMinuteQuickPicksProps) {
-  if (loading) {
+  const showLoadingShell = loading && offers.length === 0;
+
+  if (showLoadingShell) {
     return (
       <section
         className="mb-3 rounded-xl border border-rose-200/80 bg-rose-50/60 px-3 py-2.5"
@@ -191,7 +193,10 @@ export function LastMinuteQuickPicks({
   const { tonight, upcoming } = splitOffersByUrgency(offers);
 
   return (
-    <section className="mb-3 min-w-0 max-w-full rounded-xl border border-rose-200 bg-rose-50/80 px-3 py-2.5">
+    <section
+      className="mb-3 min-w-0 max-w-full rounded-xl border border-rose-200 bg-rose-50/80 px-3 py-2.5"
+      aria-busy={loading || undefined}
+    >
       <p className="text-xs font-semibold uppercase tracking-wide text-rose-900">
         Last minute
       </p>
