@@ -17,6 +17,9 @@ const FLEX_OPTIONS: { value: BookingFlexMinutes; label: string }[] = [
   { value: 0, label: "Tutto il giorno" },
 ];
 
+const fieldClass =
+  "mt-1 block w-full min-w-0 max-w-full box-border rounded-lg border border-neutral-300 bg-white px-2.5 py-2 text-sm touch-manipulation focus:border-[var(--brand)] focus:outline-none focus:ring-1 focus:ring-[var(--brand)]";
+
 type BookingWhenStepProps = {
   selectedDate: string;
   onDateChange: (date: string) => void;
@@ -47,8 +50,8 @@ export function BookingWhenStep({
   onContinue,
 }: BookingWhenStepProps) {
   return (
-    <section className="glass-card space-y-4 p-4 sm:p-5">
-      <div>
+    <section className="glass-card min-w-0 max-w-full overflow-x-clip space-y-4 p-4 sm:p-5">
+      <div className="min-w-0">
         <h2 className="text-base font-medium text-[var(--brand)] sm:text-lg">
           Quando vuoi suonare?
         </h2>
@@ -58,91 +61,73 @@ export function BookingWhenStep({
         </p>
       </div>
 
-      <div className="grid min-w-0 max-w-full grid-cols-1 gap-3 sm:grid-cols-2">
-        <label className="min-w-0 max-w-full sm:col-span-2">
-          <span className="mb-1 block text-xs font-medium text-neutral-600">
-            Data
-          </span>
+      <div className="grid min-w-0 max-w-full grid-cols-1 gap-3">
+        <label className="block min-w-0 max-w-full">
+          <span className="text-xs font-medium text-neutral-600">Data</span>
           <input
             id="smart-date"
             type="date"
             value={selectedDate}
             min={minDate}
             onChange={(e) => onDateChange(e.target.value)}
-            className="block w-full min-w-0 max-w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-2 text-sm touch-manipulation"
+            className={fieldClass}
           />
           <span className="mt-0.5 block text-xs capitalize text-neutral-500">
             {formatDateItalian(selectedDate)}
           </span>
         </label>
-        <label className="min-w-0 max-w-full sm:max-w-[11rem]">
-          <span className="mb-1 block text-xs font-medium text-neutral-600">
+        <label className="block min-w-0 max-w-full">
+          <span className="text-xs font-medium text-neutral-600">
             Ora desiderata
           </span>
           <input
             type="time"
             value={preferredTime}
             onChange={(e) => onPreferredTimeChange(e.target.value)}
-            className="block w-full min-w-0 max-w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-2 text-sm touch-manipulation"
+            className={fieldClass}
           />
         </label>
       </div>
 
-      <div className="flex min-w-0 max-w-full flex-wrap gap-1.5">
-        <span className="w-full text-xs font-medium text-neutral-600">
-          Flessibilità
-        </span>
-        {FLEX_OPTIONS.map((opt) => {
-          const active = flexMinutes === opt.value;
-          return (
-            <button
-              key={opt.value}
-              type="button"
-              onClick={() => onFlexMinutesChange(opt.value)}
-              className={`rounded-full px-3 py-1.5 text-xs font-medium sm:text-sm ${
-                active
-                  ? "bg-[var(--brand)] text-white"
-                  : "border border-neutral-200 bg-white text-neutral-700"
-              }`}
-            >
+      <label className="block min-w-0 max-w-full">
+        <span className="text-xs font-medium text-neutral-600">Flessibilità</span>
+        <select
+          value={String(flexMinutes)}
+          onChange={(e) =>
+            onFlexMinutesChange(Number(e.target.value) as BookingFlexMinutes)
+          }
+          className={fieldClass}
+        >
+          {FLEX_OPTIONS.map((opt) => (
+            <option key={opt.value} value={String(opt.value)}>
               {opt.label}
-            </button>
-          );
-        })}
-      </div>
+            </option>
+          ))}
+        </select>
+      </label>
 
-      <div>
-        <span className="mb-1.5 block text-xs font-medium text-neutral-600">
-          Durata prova
-        </span>
-        <div className="flex flex-wrap gap-1.5">
-          {durationOptions.map((minutes) => {
-            const active = minutes === durationMinutes;
-            return (
-              <button
-                key={minutes}
-                type="button"
-                onClick={() => onDurationChange(minutes)}
-                className={`rounded-full px-3 py-1.5 text-xs font-medium sm:text-sm ${
-                  active
-                    ? "bg-[var(--brand)] text-white"
-                    : "border border-neutral-200 bg-white/80 text-neutral-700"
-                }`}
-              >
-                {formatDurationLabel(minutes)}
-                {selectedRoom
-                  ? ` · ${formatEuro(calculateBookingPrice(selectedRoom, minutes))}`
-                  : null}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <label className="block min-w-0 max-w-full">
+        <span className="text-xs font-medium text-neutral-600">Durata prova</span>
+        <select
+          value={String(durationMinutes)}
+          onChange={(e) => onDurationChange(Number(e.target.value))}
+          className={fieldClass}
+        >
+          {durationOptions.map((minutes) => (
+            <option key={minutes} value={String(minutes)}>
+              {formatDurationLabel(minutes)}
+              {selectedRoom
+                ? ` · ${formatEuro(calculateBookingPrice(selectedRoom, minutes))}`
+                : ""}
+            </option>
+          ))}
+        </select>
+      </label>
 
       <button
         type="button"
         onClick={onContinue}
-        className="rounded-lg bg-[var(--brand)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--brand)]/90"
+        className="w-full min-w-0 rounded-lg bg-[var(--brand)] px-4 py-2.5 text-sm font-medium text-white hover:bg-[var(--brand)]/90 sm:w-auto"
       >
         Vedi sale libere
       </button>

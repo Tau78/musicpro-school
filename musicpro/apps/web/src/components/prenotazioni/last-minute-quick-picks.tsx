@@ -7,12 +7,16 @@ import type { LastMinuteQuickPick } from "@/lib/booking/load-last-minute-quick-p
 type LastMinuteQuickPicksProps = {
   offers: LastMinuteQuickPick[];
   loading: boolean;
+  error: string | null;
+  onRetry: () => void;
   onSelect: (pick: LastMinuteQuickPick) => void;
 };
 
 export function LastMinuteQuickPicks({
   offers,
   loading,
+  error,
+  onRetry,
   onSelect,
 }: LastMinuteQuickPicksProps) {
   if (loading) {
@@ -29,8 +33,36 @@ export function LastMinuteQuickPicks({
     );
   }
 
+  if (error) {
+    return (
+      <section className="mb-3 min-w-0 max-w-full rounded-xl border border-rose-200 bg-rose-50/80 px-3 py-2.5">
+        <p className="text-xs font-semibold uppercase tracking-wide text-rose-900">
+          Last minute
+        </p>
+        <p className="mt-1 text-xs text-rose-800">{error}</p>
+        <button
+          type="button"
+          onClick={onRetry}
+          className="mt-2 text-xs font-medium text-[var(--brand)] underline"
+        >
+          Riprova
+        </button>
+      </section>
+    );
+  }
+
   if (offers.length === 0) {
-    return null;
+    return (
+      <section className="mb-3 min-w-0 max-w-full rounded-xl border border-rose-100 bg-rose-50/40 px-3 py-2">
+        <p className="text-xs font-semibold uppercase tracking-wide text-rose-900/90">
+          Last minute
+        </p>
+        <p className="mt-0.5 text-[11px] leading-snug text-rose-800/80 sm:text-xs">
+          Nessuna promo nelle prossime 48 ore. Controlla più tardi o prenota a
+          mano sotto.
+        </p>
+      </section>
+    );
   }
 
   return (
