@@ -58,8 +58,8 @@ export function BookingWhenStep({
         </p>
       </div>
 
-      <div className="flex min-w-0 max-w-full flex-wrap items-end gap-3">
-        <label className="min-w-0 flex-1">
+      <div className="grid min-w-0 max-w-full grid-cols-1 gap-3 sm:grid-cols-2">
+        <label className="min-w-0 max-w-full sm:col-span-2">
           <span className="mb-1 block text-xs font-medium text-neutral-600">
             Data
           </span>
@@ -69,13 +69,13 @@ export function BookingWhenStep({
             value={selectedDate}
             min={minDate}
             onChange={(e) => onDateChange(e.target.value)}
-            className="block w-full min-w-0 max-w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-2 text-sm"
+            className="block w-full min-w-0 max-w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-2 text-sm touch-manipulation"
           />
           <span className="mt-0.5 block text-xs capitalize text-neutral-500">
             {formatDateItalian(selectedDate)}
           </span>
         </label>
-        <label className="min-w-0 w-[7.5rem] flex-none sm:w-32">
+        <label className="min-w-0 max-w-full sm:max-w-[11rem]">
           <span className="mb-1 block text-xs font-medium text-neutral-600">
             Ora desiderata
           </span>
@@ -83,7 +83,7 @@ export function BookingWhenStep({
             type="time"
             value={preferredTime}
             onChange={(e) => onPreferredTimeChange(e.target.value)}
-            className="block w-full min-w-0 max-w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-2 text-sm"
+            className="block w-full min-w-0 max-w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-2 text-sm touch-manipulation"
           />
         </label>
       </div>

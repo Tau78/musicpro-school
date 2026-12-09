@@ -1268,14 +1268,14 @@ function PrenotazioniPageInner() {
         <>
         {!isMusicaInsiemeSession ? (
           <span
-            className="mb-3 flex min-w-0 max-w-full flex-wrap gap-1.5"
+            className="mb-3 flex min-w-0 max-w-full flex-col gap-1.5 sm:flex-row sm:flex-wrap"
             role="group"
             aria-label="Modalità prenotazione"
           >
             <button
               type="button"
               onClick={() => switchWizardMode("time_first")}
-              className={`rounded-full px-3 py-1.5 text-xs font-medium uppercase tracking-wide sm:text-sm ${
+              className={`w-full min-w-0 rounded-full px-3 py-1.5 text-[11px] font-medium uppercase tracking-wide sm:w-auto sm:text-xs ${
                 wizardMode === "time_first"
                   ? "bg-[var(--brand)] text-white"
                   : "border border-neutral-200 bg-white text-neutral-700"
@@ -1286,7 +1286,7 @@ function PrenotazioniPageInner() {
             <button
               type="button"
               onClick={() => switchWizardMode("room_first")}
-              className={`rounded-full px-3 py-1.5 text-xs font-medium uppercase tracking-wide sm:text-sm ${
+              className={`w-full min-w-0 rounded-full px-3 py-1.5 text-[11px] font-medium uppercase tracking-wide sm:w-auto sm:text-xs ${
                 wizardMode === "room_first"
                   ? "bg-[var(--brand)] text-white"
                   : "border border-neutral-200 bg-white text-neutral-700"
