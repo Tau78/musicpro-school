@@ -1,7 +1,9 @@
 import {
   type Database,
   getLastMinuteOccupancyWindow,
+  getOperationalBandWindow,
   getOperationalWeekSchedule,
+  romeToday,
   getRomeDayBoundsUtc,
   getRoomAvailability,
   hoursUntilSlotStart,
@@ -102,11 +104,31 @@ export async function syncLastMinuteForDay(
     return progress;
   }
 
-  const occupancy = await getLastMinuteOccupancyWindow(service, dayRome);
-  progress.operationalActive =
-    Boolean(occupancy) && (await isEveningOperationalForDay(service, dayRome));
+  const todayRome = romeToday();
+  const isUpcomingLmDay = dayRome > todayRome;
 
-  if (!progress.operationalActive && cancelIfNotOperational) {
+  const occupancy = await getLastMinuteOccupancyWindow(service, dayRome);
+  const eveningBookingsActive = await isEveningOperationalForDay(
+    service,
+    dayRome,
+  );
+  const bandWindow = getOperationalBandWindow(dayRome, operationalSchedule);
+
+  let occupancyWindow: typeof occupancy;
+  if (isUpcomingLmDay) {
+    // Giorni futuri: tutta la fascia serata (15%/10%), non solo il buco delle prenotazioni diurne.
+    occupancyWindow = bandWindow ?? occupancy;
+    progress.operationalActive = Boolean(occupancyWindow);
+  } else {
+    progress.operationalActive = Boolean(occupancy) && eveningBookingsActive;
+    occupancyWindow = occupancy;
+  }
+
+  if (
+    !progress.operationalActive &&
+    cancelIfNotOperational &&
+    !isUpcomingLmDay
+  ) {
     const { data: cancelledCount, error: cancelError } = await service.rpc(
       "last_minute_cancel_active_for_local_day",
       { p_day: dayRome },
@@ -122,7 +144,7 @@ export async function syncLastMinuteForDay(
     return progress;
   }
 
-  if (!progress.operationalActive || !occupancy) {
+  if (!progress.operationalActive || !occupancyWindow) {
     progress.skipped = true;
     progress.reason = "evening_not_operational";
     if (runDigest) {
@@ -130,8 +152,6 @@ export async function syncLastMinuteForDay(
     }
     return progress;
   }
-
-  const occupancyWindow = occupancy;
 
   const { data: rooms, error: roomsError } = await service
     .from("rooms")

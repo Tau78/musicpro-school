@@ -347,6 +347,7 @@ export {
   lastMinuteCampaignEndAt,
   computeOccupancyWindow,
   getLastMinuteOccupancyWindow,
+  getOperationalBandWindow,
   isSlotInsideOccupancyWindow,
   isLastMinuteDayEnabled,
   isSlotOpenForLastMinute,

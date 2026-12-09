@@ -49,7 +49,8 @@ flowchart LR
 ## Prerequisiti invariati
 
 - Giorno abilitato in impostazioni settimanali LM.
-- Sera **operativa** (`booking_evening_operational_active`: almeno una confirmed in fascia).
+- **Oggi:** sera **operativa** (`booking_evening_operational_active`: almeno una confirmed in fascia).
+- **Domani+ (in finestra 48h):** sync su **tutta la fascia** operativa se non c’è ancora occupazione (chip con **15% / 10%**).
 - Slot dentro finestra occupazione LM e ≤ 48h.
 
 ## Monitoraggio

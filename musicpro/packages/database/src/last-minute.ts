@@ -488,6 +488,65 @@ export function romeWeekdayKeyForInstant(startAtIso: string): WeekdayKey {
   return ROME_WEEKDAY_TO_KEY[label] ?? "mon";
 }
 
+function romeWeekdayKeyFromDate(dayRome: string): WeekdayKey {
+  const [y, m, d] = dayRome.split("-").map(Number);
+  return romeWeekdayKeyForInstant(
+    new Date(Date.UTC(y, m - 1, d, 12, 0, 0)).toISOString(),
+  );
+}
+
+function lmRomeLocalToUtcIso(date: string, hour: number, minute: number): string {
+  const [year, month, day] = date.split("-").map(Number);
+  const guess = Date.UTC(year, month - 1, day, hour, minute);
+
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Europe/Rome",
+    timeZoneName: "shortOffset",
+  });
+
+  const parts = formatter.formatToParts(new Date(guess));
+  const offsetPart = parts.find((p) => p.type === "timeZoneName")?.value ?? "GMT";
+
+  const match = offsetPart.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/);
+  let offsetMinutes = 0;
+
+  if (match) {
+    const sign = match[1] === "+" ? 1 : -1;
+    const hours = Number(match[2]);
+    const minutes = Number(match[3] ?? 0);
+    offsetMinutes = sign * (hours * 60 + minutes);
+  }
+
+  const utcMs = guess - offsetMinutes * 60_000;
+  return new Date(utcMs).toISOString();
+}
+
+/** Fascia serata intera (es. 20:00–24:00) per LM su giorni futuri senza prenotazioni serali. */
+export function getOperationalBandWindow(
+  dayRome: string,
+  schedule: OperationalWeekSchedule,
+): LastMinuteOccupancyWindow | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dayRome)) return null;
+  if (!isLastMinuteDayEnabled(schedule, dayRome)) return null;
+
+  const dayKey = romeWeekdayKeyFromDate(dayRome);
+  const day = schedule[dayKey];
+  if (!day?.enabled) return null;
+
+  const [startH, startM] = day.bandStart.split(":").map(Number);
+  const startAt = lmRomeLocalToUtcIso(dayRome, startH, startM);
+
+  let endAt: string;
+  if (day.bandEnd === "24:00") {
+    endAt = lmRomeLocalToUtcIso(addRomeCalendarDay(dayRome, 1), 0, 0);
+  } else {
+    const [endH, endM] = day.bandEnd.split(":").map(Number);
+    endAt = lmRomeLocalToUtcIso(dayRome, endH, endM);
+  }
+
+  return { startAt, endAt };
+}
+
 /**
  * Inizio slot allineato alla griglia LM nella fascia operativa (es. 20:00 e 22:00, non 21:00).
  */
@@ -630,12 +689,6 @@ function anchorBlockEndIso(
   ).toISOString();
 }
 
-function isoInstantEqual(a: string, b: string): boolean {
-  const am = Date.parse(a);
-  const bm = Date.parse(b);
-  return Number.isFinite(am) && Number.isFinite(bm) && am === bm;
-}
-
 function findCampaignForSlot(
   campaigns: LastMinuteCampaign[],
   slot: Pick<TimeSlot, "startAt" | "endAt">,
@@ -647,8 +700,8 @@ function findCampaignForSlot(
   if (slotMs < anchorMs) return null;
 
   for (const campaign of campaigns) {
-    if (!isoInstantEqual(campaign.start_at, slot.startAt)) continue;
-    if (!isoInstantEqual(campaign.end_at, anchorEnd)) continue;
+    if (!sameInstant(campaign.start_at, slot.startAt)) continue;
+    if (!sameInstant(campaign.end_at, anchorEnd)) continue;
     return campaign;
   }
   return null;
