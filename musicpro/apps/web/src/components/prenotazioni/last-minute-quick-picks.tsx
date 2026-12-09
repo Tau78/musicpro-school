@@ -196,8 +196,7 @@ export function LastMinuteQuickPicks({
         Last minute
       </p>
       <p className="mt-0.5 text-[11px] leading-snug text-rose-800/90 sm:text-xs">
-        Tocca un&apos;offerta: sala e orario già impostati
-        {promoPriceEligible ? " con sconto dinamico" : ""}.
+        Tocca un&apos;offerta: sala e orario già impostati.
       </p>
       {!promoPriceEligible ? (
         <p className="mt-1 text-[11px] leading-snug text-rose-800/85">
