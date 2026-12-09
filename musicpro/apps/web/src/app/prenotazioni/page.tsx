@@ -105,6 +105,8 @@ function PrenotazioniPageInner() {
   const supabase = useMemo(() => createClient(), []);
   const searchParams = useSearchParams();
   const loadRequestId = useRef(0);
+  /** Salti residui per l'effect sulla sala dopo un chip LM (sala ± cambio modalità wizard). */
+  const skipRoomSlotResetRef = useRef(0);
   const dopoPagamentoQuota = searchParams.get("dopoPagamento") === "1";
   const musicaInsiemeEntry =
     searchParams.get("musica_insieme") === "1" ||
@@ -586,17 +588,17 @@ function PrenotazioniPageInner() {
 
   useEffect(() => {
     if (!selectedRoom) return;
-    setSelectedSlot((prev) => {
-      if (prev?.lastMinute?.campaignId) {
-        return prev;
-      }
-      if (wizardMode === "room_first") {
-        setDurationMinutes(selectedRoom.default_duration_minutes);
-      }
-      setProviDaSolo(false);
-      return null;
-    });
-  }, [selectedRoomId, selectedRoom, wizardMode]);
+    if (skipRoomSlotResetRef.current > 0) {
+      skipRoomSlotResetRef.current -= 1;
+      return;
+    }
+    setSelectedSlot(null);
+    if (wizardMode === "room_first") {
+      setDurationMinutes(selectedRoom.default_duration_minutes);
+    }
+    setProviDaSolo(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- switchWizardMode azzera lo slot; qui reagiamo solo al cambio sala
+  }, [selectedRoomId, selectedRoom]);
 
   useEffect(() => {
     if (!selectedRoomId) {
@@ -806,6 +808,7 @@ function PrenotazioniPageInner() {
 
   function applyLastMinuteQuickPick(pick: LastMinuteQuickPick) {
     const slot = quickPickToTimeSlot(pick);
+    skipRoomSlotResetRef.current = wizardMode !== "room_first" ? 2 : 1;
     if (wizardMode !== "room_first") {
       setWizardMode("room_first");
       setSmartSlotsByRoom({});
@@ -818,11 +821,8 @@ function PrenotazioniPageInner() {
     setProviDaSolo(false);
     setError(null);
     setMessage(null);
-    const confirmIndex =
-      (musicaInsiemeNeedsBandStep ? 1 : 0) +
-      // room_first: sala, durata, data/orario, conferma
-      3;
-    goToStepIndex(confirmIndex);
+    const confirmIndex = wizardSteps.findIndex((step) => step.key === "confirm");
+    goToStepIndex(confirmIndex >= 0 ? confirmIndex : wizardSteps.length - 1);
   }
 
   function handleSmartRoomSelect(roomId: string) {
