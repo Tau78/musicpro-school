@@ -7,6 +7,8 @@ import type { LastMinuteQuickPick } from "@/lib/booking/load-last-minute-quick-p
 type LastMinuteQuickPicksProps = {
   offers: LastMinuteQuickPick[];
   promoPriceEligible: boolean;
+  overflowTonight?: number;
+  overflowUpcoming?: number;
   loading: boolean;
   error: string | null;
   onRetry: () => void;
@@ -133,6 +135,8 @@ function ChipRow({
 export function LastMinuteQuickPicks({
   offers,
   promoPriceEligible,
+  overflowTonight = 0,
+  overflowUpcoming = 0,
   loading,
   error,
   onRetry,
@@ -215,6 +219,13 @@ export function LastMinuteQuickPicks({
         promoPriceEligible={promoPriceEligible}
         onSelect={onSelect}
       />
+      {overflowTonight + overflowUpcoming > 0 ? (
+        <p className="mt-2 text-[11px] text-rose-800/85">
+          Altre{" "}
+          {overflowTonight + overflowUpcoming} offerte in app — usa il wizard
+          sotto per orari aggiuntivi.
+        </p>
+      ) : null}
     </section>
   );
 }

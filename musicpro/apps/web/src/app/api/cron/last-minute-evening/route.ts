@@ -2,6 +2,7 @@ import { type Database, romeToday } from "@musicpro/database";
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 
+import { sendLastMinuteExpoPushIfNeeded } from "@/lib/last-minute/send-last-minute-expo-push";
 import { syncLastMinuteForDay } from "@/lib/last-minute/sync-last-minute-day";
 import { publishSchoolLastMinuteDigestStories } from "@/lib/queue-school-lm-story-to-eventi";
 
@@ -65,6 +66,7 @@ export async function GET(request: Request) {
     });
 
     const digest = await publishSchoolLastMinuteDigestStories(service);
+    const push = await sendLastMinuteExpoPushIfNeeded(service, now);
 
     return NextResponse.json({
       success: true,
@@ -80,6 +82,7 @@ export async function GET(request: Request) {
         candidates: tomorrowResult.candidates,
       },
       digest,
+      push,
     });
   } catch (error) {
     const message =

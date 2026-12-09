@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   enrichAvailabilitySlots,
   getActiveCampaignsForRoomDate,
+  getLastMinuteProductSettings,
   getOperationalWeekSchedule,
   getRoomAvailability,
   isMemberPriceEligible,
@@ -10,6 +11,7 @@ import {
   listRooms,
   todayInRome,
   type Database,
+  type LastMinuteProductSettings,
   type TimeSlot,
 } from "@musicpro/database";
 
@@ -49,6 +51,7 @@ async function picksForRoomDate(
   date: string,
   memberPriceEligible: boolean,
   now: Date,
+  productSettings: LastMinuteProductSettings,
 ): Promise<LastMinuteQuickPick[]> {
   const anchorDuration =
     room.default_duration_minutes > 0 ? room.default_duration_minutes : 120;
@@ -72,6 +75,7 @@ async function picksForRoomDate(
       operationalSchedule,
       anchorDurationMinutes: anchorDuration,
       showLastMinuteWithoutPromo: true,
+      productSettings,
     },
   );
 
@@ -107,21 +111,30 @@ async function picksForRoomDate(
 export type LastMinuteQuickPicksResult = {
   offers: LastMinuteQuickPick[];
   promoPriceEligible: boolean;
+  overflowTonight: number;
+  overflowUpcoming: number;
 };
 
 export async function loadLastMinuteQuickPicks(
   client: Client,
   memberId: string,
-  options?: { maxOffers?: number; daySpan?: number },
+  options?: { daySpan?: number },
 ): Promise<LastMinuteQuickPicksResult> {
-  const maxOffers = options?.maxOffers ?? 12;
   const daySpan = options?.daySpan ?? 3;
 
-  const promoPriceEligible = await isMemberPriceEligible(client, memberId);
+  const [promoPriceEligible, productSettings] = await Promise.all([
+    isMemberPriceEligible(client, memberId),
+    getLastMinuteProductSettings(client),
+  ]);
 
   const rooms = await listRooms(client);
   if (rooms.length === 0) {
-    return { offers: [], promoPriceEligible };
+    return {
+      offers: [],
+      promoPriceEligible,
+      overflowTonight: 0,
+      overflowUpcoming: 0,
+    };
   }
 
   const startDay = todayInRome();
@@ -144,17 +157,36 @@ export async function loadLastMinuteQuickPicks(
           date,
           promoPriceEligible,
           now,
+          productSettings,
         ).catch(() => [] as LastMinuteQuickPick[]),
       ),
     ),
   );
 
-  const offers = chunks
-    .flat()
-    .sort((a, b) => a.startAt.localeCompare(b.startAt))
-    .slice(0, maxOffers);
+  const all = chunks.flat().sort((a, b) => a.startAt.localeCompare(b.startAt));
+  const tonight = all.filter((o) => o.date === startDay);
+  const upcoming = all.filter((o) => o.date !== startDay);
 
-  return { offers, promoPriceEligible };
+  const overflowTonight = Math.max(
+    0,
+    tonight.length - productSettings.chipMaxTonight,
+  );
+  const overflowUpcoming = Math.max(
+    0,
+    upcoming.length - productSettings.chipMaxUpcoming,
+  );
+
+  const offers = [
+    ...tonight.slice(0, productSettings.chipMaxTonight),
+    ...upcoming.slice(0, productSettings.chipMaxUpcoming),
+  ];
+
+  return {
+    offers,
+    promoPriceEligible,
+    overflowTonight,
+    overflowUpcoming,
+  };
 }
 
 export function quickPickToTimeSlot(pick: LastMinuteQuickPick): TimeSlot {

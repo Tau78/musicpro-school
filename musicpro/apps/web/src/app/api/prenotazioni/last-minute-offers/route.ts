@@ -52,11 +52,8 @@ export async function GET(request: Request) {
   }
 
   try {
-    const { offers, promoPriceEligible } = await loadLastMinuteQuickPicks(
-      supabase,
-      memberRow.id,
-    );
-    return NextResponse.json({ offers, promoPriceEligible });
+    const result = await loadLastMinuteQuickPicks(supabase, memberRow.id);
+    return NextResponse.json(result);
   } catch (err) {
     const message =
       err instanceof Error

@@ -10,6 +10,10 @@ import { upsertAppSetting } from "./settings";
 import type { Database } from "./types/database";
 
 import {
+  DEFAULT_LAST_MINUTE_PRODUCT_SETTINGS,
+  type LastMinuteProductSettings,
+} from "./last-minute-settings";
+import {
   isLastMinuteDayEnabled,
   isSlotOpenForLastMinute,
   sameInstant,
@@ -649,6 +653,7 @@ export type EnrichLastMinuteOptions = {
   anchorDurationMinutes?: number;
   /** Chip/badge LM anche in cooldown: senza `finalPriceEur` né percentuale. */
   showLastMinuteWithoutPromo?: boolean;
+  productSettings?: LastMinuteProductSettings;
 };
 
 export function hoursUntilSlotStart(slotStartIso: string, now: Date): number {
@@ -666,20 +671,21 @@ export function isWithinLastMinuteWindow(
   return hours > 0 && hours <= LAST_MINUTE_PHASE1_HOURS;
 }
 
-/** Sconto LM per urgenza: oggi 30%, domani 15%, altro entro 48h 10%. */
+/** Sconto LM per urgenza (fasce giorno Roma). */
 export function lastMinuteDiscountPercentForSlotStart(
   slotStartIso: string,
   now: Date = new Date(),
+  settings: LastMinuteProductSettings = DEFAULT_LAST_MINUTE_PRODUCT_SETTINGS,
 ): number {
   if (!isWithinLastMinuteWindow(slotStartIso, now)) return 0;
 
   const todayRome = romeCalendarDay(now.toISOString());
   const slotDay = romeCalendarDay(slotStartIso);
-  if (slotDay === todayRome) return LAST_MINUTE_DISCOUNT_TODAY_PERCENT;
+  if (slotDay === todayRome) return settings.discountTodayPercent;
   if (slotDay === addRomeCalendarDay(todayRome, 1)) {
-    return LAST_MINUTE_DISCOUNT_TOMORROW_PERCENT;
+    return settings.discountTomorrowPercent;
   }
-  return LAST_MINUTE_DISCOUNT_LATER_PERCENT;
+  return settings.discountLaterPercent;
 }
 
 /**
@@ -731,6 +737,7 @@ export function enrichAvailabilitySlots<T extends TimeSlot>(
         const discountPercent = lastMinuteDiscountPercentForSlotStart(
           slot.startAt,
           now,
+          options?.productSettings,
         );
         offer.discountPercent = discountPercent;
         offer.finalPriceEur = computeLastMinuteTotalPriceEurWithPercent(

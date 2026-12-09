@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import {
+  lastMinuteDiscountPercentForSlotStart,
   listLastMinuteAttributedBookings,
   todayInRome,
   type LastMinuteSaleRow,
@@ -71,12 +72,30 @@ export function LastMinuteSalesReport() {
     [rows],
   );
 
+  const tierCounts = useMemo(() => {
+    const counts = { today: 0, tomorrow: 0, later: 0 };
+    for (const row of rows) {
+      const pct = lastMinuteDiscountPercentForSlotStart(
+        row.start_at,
+        new Date(row.created_at),
+      );
+      if (pct >= 30) counts.today += 1;
+      else if (pct >= 15) counts.tomorrow += 1;
+      else if (pct > 0) counts.later += 1;
+    }
+    return counts;
+  }, [rows]);
+
   return (
     <div className="space-y-3">
       <p className="text-xs text-neutral-500">
         Prenotazioni collegate a una campagna last minute attiva (fase 1 o 2)
         al momento della creazione. Report da migration 136 — nessun dato
         storico prima del deploy.
+      </p>
+      <p className="text-xs text-neutral-700">
+        Per fascia sconto slot: stasera {tierCounts.today} · domani{" "}
+        {tierCounts.tomorrow} · entro 48h {tierCounts.later}
       </p>
 
       <div className="flex min-w-0 max-w-full flex-wrap items-end gap-2">

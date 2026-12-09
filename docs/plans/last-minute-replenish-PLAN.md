@@ -57,6 +57,10 @@ flowchart LR
 - Log Vercel: `[lm-sync-hook]`, `[lm-sync-release]`, `[cron/last-minute-evening]`.
 - Email report giornaliero cron (fase1 create, digest).
 
+## Cooldown post-acquisto
+
+Migration **151**: alla conferma con `last_minute_campaign_id`, `price_blocked_until = now() + cooldownDays` (default **14**, modificabile in admin). Vedi `docs/plans/last-minute-phase2-PLAN.md`.
+
 ## Fuori scope (fase 2)
 
 - Webhook Supabase su `bookings` update (elimina doppio hook email).

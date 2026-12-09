@@ -1,6 +1,8 @@
 import {
   type Database,
   getAppSettingValue,
+  getLastMinuteProductSettings,
+  romeToday,
   upsertAppSetting,
 } from "@musicpro/database";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -401,6 +403,26 @@ export async function publishSchoolLastMinuteDigestStories(
     return { success: true, days: dayResults };
   }
 
+  const productSettings = await getLastMinuteProductSettings(school);
+  const todayRome = romeToday();
+  const [y, m, d] = todayRome.split("-").map(Number);
+  const tomorrowRome = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Rome",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(Date.UTC(y, m - 1, d + 1, 12, 0, 0)));
+
+  function tierHintForDay(dayRome: string): string {
+    if (dayRome === todayRome) {
+      return `Più conveniente stasera — fino al ${productSettings.discountTodayPercent}% in app`;
+    }
+    if (dayRome === tomorrowRome) {
+      return `Domani in app fino al ${productSettings.discountTomorrowPercent}%`;
+    }
+    return `Entro 48 ore — fino al ${productSettings.discountLaterPercent}%`;
+  }
+
   for (const bundle of bundles) {
     if (bundle.slots.length === 0) {
       dayResults.push({ dayRome: bundle.dayRome, action: "skipped_no_slots" });
@@ -433,6 +455,7 @@ export async function publishSchoolLastMinuteDigestStories(
         dayRome: bundle.dayRome,
         slotsLiberi: bundle.slots.length,
         occupancyEndAt,
+        tierHint: tierHintForDay(bundle.dayRome),
       });
 
       const queued = await queueDigestDayToEventi(eventi, bundle.dayRome, png);
