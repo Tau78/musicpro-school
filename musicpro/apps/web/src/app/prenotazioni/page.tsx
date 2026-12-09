@@ -1213,7 +1213,6 @@ function PrenotazioniPageInner() {
                 {
                   href: "/prenotazioni/mie",
                   label: "Le mie prenotazioni",
-                  mobileLabel: "Le mie",
                 },
               ]
             : []

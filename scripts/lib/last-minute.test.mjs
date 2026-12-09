@@ -67,6 +67,32 @@ test("enrichAvailabilitySlots phase1 badge when eligible", () => {
   assert.equal(enriched[0].lastMinute?.finalPriceEur, 28);
 });
 
+test("enrichAvailabilitySlots matches campaign when Postgres uses +00:00 offset", () => {
+  const now = new Date("2026-12-09T11:00:00.000Z");
+  const slots = [
+    {
+      startAt: "2026-12-09T19:30:00.000Z",
+      endAt: "2026-12-09T21:30:00.000Z",
+      label: "20:30",
+      available: true,
+      priceEur: 26,
+    },
+  ];
+  const campaigns = [
+    {
+      id: "camp-offset",
+      room_id: "room-a",
+      start_at: "2026-12-09T19:30:00+00:00",
+      end_at: "2026-12-09T21:30:00+00:00",
+      phase: "phase2",
+    },
+  ];
+
+  const enriched = enrichAvailabilitySlots(slots, campaigns, true, now);
+  assert.equal(enriched[0].lastMinute?.campaignId, "camp-offset");
+  assert.equal(enriched[0].lastMinute?.phase, 2);
+});
+
 test("enrichAvailabilitySlots phase2 adds finalPriceEur when eligible", () => {
   const now = new Date("2026-10-26T04:00:00.000Z");
   const slots = [
