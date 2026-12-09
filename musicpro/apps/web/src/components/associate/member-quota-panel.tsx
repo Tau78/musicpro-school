@@ -12,7 +12,12 @@ import type { MembershipStatus } from "@/lib/membership";
 
 type MemberQuotaPanelProps = Pick<
   MembershipStatus,
-  "fiscalYear" | "formCompleted" | "canPayQuota" | "quotaPaid" | "quotaAmountEur"
+  | "fiscalYear"
+  | "formCompleted"
+  | "canPayQuota"
+  | "quotaPaid"
+  | "quotaAmountEur"
+  | "canSkipOwnQuota"
 > & {
   quotas: MemberAnnualQuota[];
   quotaSettings: AnnualQuotaSetting[];
@@ -26,6 +31,7 @@ export function MemberQuotaPanel({
   canPayQuota,
   quotaPaid,
   quotaAmountEur,
+  canSkipOwnQuota = false,
   quotas,
   quotaSettings,
   enrolledAt,
@@ -92,7 +98,17 @@ export function MemberQuotaPanel({
                   </span>
                 ) : null}
               </p>
-              <QuotaPayButton />
+              <div className="flex flex-wrap items-center gap-2">
+                {canSkipOwnQuota ? (
+                  <Link
+                    href="/dashboard"
+                    className="inline-flex rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold text-[var(--brand)]"
+                  >
+                    Salta quota (tutore)
+                  </Link>
+                ) : null}
+                <QuotaPayButton />
+              </div>
             </div>
           )}
         </div>

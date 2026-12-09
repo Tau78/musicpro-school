@@ -9,6 +9,7 @@ type MemberQuotaAlertProps = Pick<
   MembershipStatus,
   "fiscalYear" | "formCompleted" | "canPayQuota" | "quotaPaid" | "quotaAmountEur"
 > & {
+  canSkipOwnQuota?: boolean;
   returnPath?: string;
 };
 
@@ -18,9 +19,10 @@ export function MemberQuotaAlert({
   canPayQuota,
   quotaPaid,
   quotaAmountEur,
+  canSkipOwnQuota = false,
   returnPath,
 }: MemberQuotaAlertProps) {
-  if (quotaPaid) {
+  if (quotaPaid || canSkipOwnQuota) {
     return null;
   }
 
