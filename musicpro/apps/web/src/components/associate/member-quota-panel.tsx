@@ -8,6 +8,10 @@ import {
 
 import { MemberQuotaSummary } from "@/components/admin/member-quota-summary";
 import { QuotaPayButton } from "@/components/onboarding/quota-pay-button";
+import {
+  AssociatoUpgradeNotice,
+  TutorDashboardCta,
+} from "@/components/onboarding/tutor-onboarding-ctas";
 import type { MembershipStatus } from "@/lib/membership";
 
 type MemberQuotaPanelProps = Pick<
@@ -73,7 +77,35 @@ export function MemberQuotaPanel({
         />
       </div>
 
-      {!quotaPaid ? (
+      {!quotaPaid && canSkipOwnQuota ? (
+        <div className="mt-4 space-y-3 rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-3">
+          <TutorDashboardCta />
+          <AssociatoUpgradeNotice />
+        </div>
+      ) : null}
+
+      {!quotaPaid && canSkipOwnQuota ? (
+        <div className="mt-4 rounded-lg border border-dashed border-neutral-300 bg-white px-4 py-3">
+          {!canPayQuota ? (
+            <p className="text-sm text-neutral-700">
+              <Link href="/onboarding/form" className="font-medium underline">
+                Completa l&apos;anagrafica
+              </Link>{" "}
+              per versare la quota associativa.
+            </p>
+          ) : (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <p className="text-sm text-neutral-700">
+                Quota {fiscalYear}:{" "}
+                <span className="font-semibold">{amountLabel}</span>
+              </p>
+              <QuotaPayButton />
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {!quotaPaid && !canSkipOwnQuota ? (
         <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
           {!canPayQuota ? (
             <p className="text-sm text-amber-900">
@@ -98,17 +130,7 @@ export function MemberQuotaPanel({
                   </span>
                 ) : null}
               </p>
-              <div className="flex flex-wrap items-center gap-2">
-                {canSkipOwnQuota ? (
-                  <Link
-                    href="/dashboard"
-                    className="inline-flex rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold text-[var(--brand)]"
-                  >
-                    Salta quota (tutore)
-                  </Link>
-                ) : null}
-                <QuotaPayButton />
-              </div>
+              <QuotaPayButton />
             </div>
           )}
         </div>

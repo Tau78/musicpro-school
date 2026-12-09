@@ -155,7 +155,9 @@ export async function updateSession(request: NextRequest) {
 
         if (!gate.onboardingComplete) {
           const onboardingUrl = request.nextUrl.clone();
-          onboardingUrl.pathname = "/onboarding";
+          onboardingUrl.pathname = gate.hasTutorWards
+            ? "/onboarding/tutore"
+            : "/onboarding";
           onboardingUrl.search = "";
           return NextResponse.redirect(onboardingUrl);
         }

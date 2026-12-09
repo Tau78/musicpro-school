@@ -33,27 +33,34 @@ export async function OnboardingProfileSection({
   firstName,
   lastName,
   showPdfLink = false,
+  tutorAccessMode = false,
 }: {
   supabase: ServerClient;
   memberId: string;
   firstName: string;
   lastName: string;
   showPdfLink?: boolean;
+  /** Flusso tutore: contatti + privacy, senza CF obbligatorio. */
+  tutorAccessMode?: boolean;
 }) {
   const detail = await getMemberById(supabase, memberId);
   const requireGdprConsent = Boolean(
     detail && !detail.gdprConsent && !detail.enrolledAt,
   );
-  const requireTaxCode = !String(detail?.taxCode ?? "").trim();
+  const requireTaxCode =
+    !tutorAccessMode && !String(detail?.taxCode ?? "").trim();
 
   return (
     <section className="rounded-xl border border-neutral-200 bg-white p-6">
       <h2 className="text-lg font-medium text-[var(--brand)]">
-        Per proseguire, abbiamo bisogno di completare la tua anagrafica.
+        {tutorAccessMode
+          ? "Contatti e privacy"
+          : "Per proseguire, abbiamo bisogno di completare la tua anagrafica."}
       </h2>
       <p className="mt-2 text-sm text-neutral-600">
-        Compila i campi sotto (solo quelli ancora mancanti). Controlliamo formato
-        e coerenza prima del salvataggio.
+        {tutorAccessMode
+          ? "Compila i campi mancanti per accedere come tutore ai tutorati collegati."
+          : "Compila i campi sotto (solo quelli ancora mancanti). Controlliamo formato e coerenza prima del salvataggio."}
       </p>
       <OnboardingAnagraficaForm
         initial={toProfileInitial(memberId, detail, { firstName, lastName })}

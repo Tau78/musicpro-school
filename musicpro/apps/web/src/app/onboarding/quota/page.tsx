@@ -9,6 +9,10 @@ import { APP_NAME } from "@musicpro/shared";
 
 import { AssociateHeaderNav } from "@/components/dashboard/associate-header-nav";
 import { QuotaPayButton } from "@/components/onboarding/quota-pay-button";
+import {
+  AssociatoUpgradeNotice,
+  TutorDashboardCta,
+} from "@/components/onboarding/tutor-onboarding-ctas";
 import { getMembershipStatus } from "@/lib/membership";
 import { createClient } from "@/lib/supabase/server";
 
@@ -32,10 +36,16 @@ export default async function OnboardingQuotaPage({ searchParams }: QuotaPagePro
     redirect("/dashboard");
   }
 
+  if (status.hasTutorWards && status.canSkipOwnQuota && !status.formCompleted) {
+    redirect("/onboarding/tutore");
+  }
+
   const amountLabel =
     status.quotaAmountEur != null
       ? formatQuotaEuro(status.quotaAmountEur)
       : "—";
+
+  const tutorQuotaView = status.canSkipOwnQuota;
 
   return (
     <main className="min-h-screen">
@@ -80,34 +90,26 @@ export default async function OnboardingQuotaPage({ searchParams }: QuotaPagePro
           </div>
         ) : null}
 
-        {status.canSkipOwnQuota ? (
-          <div className="mb-6 rounded-lg border border-[var(--brand)]/20 bg-neutral-50 px-4 py-3 text-sm text-neutral-800">
-            <p className="font-medium text-[var(--brand)]">
-              Sei collegato come tutore
-            </p>
-            <p className="mt-1">
-              Puoi accedere ai dati dei tutorati senza versare la tua quota.
-              La quota associativa serve solo se vuoi prenotare sale prova o
-              partecipare alle band in proprio.
-            </p>
-            <Link
-              href="/dashboard"
-              className="mt-3 inline-flex rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold text-[var(--brand)]"
-            >
-              Salta quota — vai alla dashboard
-            </Link>
+        {tutorQuotaView ? (
+          <div className="mb-6 space-y-4 rounded-xl border border-neutral-200 bg-white p-6">
+            <TutorDashboardCta />
+            <AssociatoUpgradeNotice />
           </div>
         ) : null}
 
-        <section className="rounded-xl border border-neutral-200 bg-white p-6">
+        <section
+          className={
+            tutorQuotaView
+              ? "rounded-xl border border-dashed border-neutral-300 bg-neutral-50/80 p-6"
+              : "rounded-xl border border-neutral-200 bg-white p-6"
+          }
+        >
           <h2 className="text-lg font-medium text-[var(--brand)]">
-            {status.canSkipOwnQuota
-              ? "Versa la tua quota (opzionale)"
-              : "Versa la quota associativa"}
+            Versa la quota associativa
           </h2>
           <p className="mt-2 text-sm text-neutral-600">
             La quota annuale è obbligatoria per prenotare le sale prova e
-            partecipare alle band in proprio.
+            partecipare alle band.
           </p>
 
           <dl className="mt-6 space-y-3 text-sm">
