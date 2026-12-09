@@ -146,7 +146,7 @@ function PrenotazioniPageInner() {
   const [musicaInsiemeGuests, setMusicaInsiemeGuests] = useState<
     PayingGuestRow[]
   >([]);
-  const [wizardMode, setWizardMode] = useState<BookingWizardMode>("time_first");
+  const [wizardMode, setWizardMode] = useState<BookingWizardMode>("room_first");
   const [preferredTime, setPreferredTime] = useState("18:00");
   const [flexMinutes, setFlexMinutes] = useState<BookingFlexMinutes>(60);
   const [smartRoomLoading, setSmartRoomLoading] = useState(false);
@@ -157,6 +157,7 @@ function PrenotazioniPageInner() {
     LastMinuteQuickPick[]
   >([]);
   const [lastMinuteLoading, setLastMinuteLoading] = useState(false);
+  const [lastMinuteError, setLastMinuteError] = useState<string | null>(null);
 
   const selectedRoom = useMemo(
     () => rooms.find((r) => r.id === selectedRoomId) ?? null,
@@ -696,24 +697,46 @@ function PrenotazioniPageInner() {
   const loadLastMinuteOffers = useCallback(async () => {
     if (!memberId) {
       setLastMinuteOffers([]);
+      setLastMinuteError(null);
       return;
     }
 
     setLastMinuteLoading(true);
-    try {
-      const response = await fetch("/api/prenotazioni/last-minute-offers", {
+    setLastMinuteError(null);
+
+    const fetchOffers = async (): Promise<Response> =>
+      fetch("/api/prenotazioni/last-minute-offers", {
         cache: "no-store",
+        credentials: "same-origin",
       });
+
+    try {
+      let response = await fetchOffers();
+      if (response.status === 401) {
+        await new Promise((resolve) => window.setTimeout(resolve, 400));
+        response = await fetchOffers();
+      }
+
       if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as {
+          message?: string;
+        } | null;
         setLastMinuteOffers([]);
+        setLastMinuteError(
+          body?.message?.trim() ||
+            "Non riesco a caricare le offerte last minute.",
+        );
         return;
       }
+
       const body = (await response.json()) as {
         offers?: LastMinuteQuickPick[];
       };
       setLastMinuteOffers(body.offers ?? []);
+      setLastMinuteError(null);
     } catch {
       setLastMinuteOffers([]);
+      setLastMinuteError("Connessione interrotta. Riprova tra poco.");
     } finally {
       setLastMinuteLoading(false);
     }
@@ -722,6 +745,8 @@ function PrenotazioniPageInner() {
   useEffect(() => {
     if (!memberId || quotaBlocksBooking || bookingLocked) {
       setLastMinuteOffers([]);
+      setLastMinuteError(null);
+      setLastMinuteLoading(false);
       return;
     }
     void loadLastMinuteOffers();
@@ -1300,6 +1325,8 @@ function PrenotazioniPageInner() {
           <LastMinuteQuickPicks
             offers={lastMinuteOffers}
             loading={lastMinuteLoading}
+            error={lastMinuteError}
+            onRetry={() => void loadLastMinuteOffers()}
             onSelect={applyLastMinuteQuickPick}
           />
         ) : null}
