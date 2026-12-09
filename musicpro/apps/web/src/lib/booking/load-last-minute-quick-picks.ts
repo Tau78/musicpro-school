@@ -189,6 +189,18 @@ export async function loadLastMinuteQuickPicks(
   };
 }
 
+export function lastMinuteQuickPickKey(pick: LastMinuteQuickPick): string {
+  return `${pick.campaignId}|${pick.startAt}`;
+}
+
+export function lastMinuteSlotPickKey(
+  slot: Pick<TimeSlot, "startAt" | "lastMinute">,
+): string | null {
+  const campaignId = slot.lastMinute?.campaignId;
+  if (!campaignId) return null;
+  return `${campaignId}|${slot.startAt}`;
+}
+
 export function quickPickToTimeSlot(pick: LastMinuteQuickPick): TimeSlot {
   return {
     startAt: pick.startAt,
