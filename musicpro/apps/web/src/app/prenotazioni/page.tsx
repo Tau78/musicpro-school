@@ -1275,24 +1275,24 @@ function PrenotazioniPageInner() {
             <button
               type="button"
               onClick={() => switchWizardMode("time_first")}
-              className={`rounded-full px-3 py-1.5 text-xs font-medium sm:text-sm ${
+              className={`rounded-full px-3 py-1.5 text-xs font-medium uppercase tracking-wide sm:text-sm ${
                 wizardMode === "time_first"
                   ? "bg-[var(--brand)] text-white"
                   : "border border-neutral-200 bg-white text-neutral-700"
               }`}
             >
-              Prima quando
+              Parti dal giorno
             </button>
             <button
               type="button"
               onClick={() => switchWizardMode("room_first")}
-              className={`rounded-full px-3 py-1.5 text-xs font-medium sm:text-sm ${
+              className={`rounded-full px-3 py-1.5 text-xs font-medium uppercase tracking-wide sm:text-sm ${
                 wizardMode === "room_first"
                   ? "bg-[var(--brand)] text-white"
                   : "border border-neutral-200 bg-white text-neutral-700"
               }`}
             >
-              Prima la sala
+              Parti dalla sala
             </button>
           </span>
         ) : null}
