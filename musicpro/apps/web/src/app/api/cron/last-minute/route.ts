@@ -116,6 +116,7 @@ export async function GET(request: Request) {
     const todayResult = await syncLastMinuteForDay(service, dayRome, {
       runDigest: false,
       cancelIfNotOperational: true,
+      includeDynamicSlots: true,
       now,
     });
 
@@ -126,6 +127,7 @@ export async function GET(request: Request) {
     const tomorrowResult = await syncLastMinuteForDay(service, tomorrowRome, {
       runDigest: false,
       cancelIfNotOperational: true,
+      includeDynamicSlots: true,
       now,
     });
 

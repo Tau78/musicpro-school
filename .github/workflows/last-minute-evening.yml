@@ -3,7 +3,8 @@ name: Last minute evening refresh
 
 on:
   schedule:
-    - cron: "*/15 16-21 * * *"
+    # 09–22 ora di Roma (UTC+1): chip visibili anche prima della fascia serale stretta 17–22.
+    - cron: "*/30 8-21 * * *"
   workflow_dispatch:
 
 permissions:
