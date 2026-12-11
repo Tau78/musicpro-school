@@ -2,6 +2,7 @@ import {
   type Database,
   getAppSettingValue,
   getLastMinuteProductSettings,
+  lastMinuteDigestPublishAtUtc,
   romeToday,
   upsertAppSetting,
 } from "@musicpro/database";
@@ -244,17 +245,13 @@ async function findPublishedSchoolLmForDay(
   return { planId: row.plan_id as string, slotId: row.id as string };
 }
 
-function scheduledAtUtcPlusTwoMinutes(): string {
-  return new Date(Date.now() + 2 * 60 * 1000).toISOString();
-}
-
 async function queueDigestDayToEventi(
   eventi: EventiClient,
   dayRome: string,
   png: Buffer,
 ): Promise<{ planId: string; slotId: string; imageUrl: string }> {
   const storagePath = `images/${EVENTI_MUSICPROEVENTI_SLUG}/LM-${dayRome}-digest-auto.png`;
-  const scheduledAt = scheduledAtUtcPlusTwoMinutes();
+  const scheduledAt = lastMinuteDigestPublishAtUtc(dayRome);
 
   const { error: upErr } = await eventi.storage.from(BUCKET).upload(storagePath, png, {
     contentType: "image/png",
