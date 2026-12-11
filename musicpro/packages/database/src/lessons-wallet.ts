@@ -591,13 +591,6 @@ async function sendFeeReminder(
     dueOn: fee.dueOn,
   });
 
-  if (!process.env.RESEND_API_KEY?.trim()) {
-    return {
-      sent: false,
-      warning: "RESEND_API_KEY assente: sollecito non inviato.",
-    };
-  }
-
   const trimmedPayUrl = payUrl?.trim() ?? "";
   const emailTitle =
     fee.kind === "quota" ? "Sollecito quota associativa" : "Sollecito retta";
@@ -1540,9 +1533,6 @@ export async function sendFeeDunning(
     sentCount += 1;
   }
 
-  if (sentCount === 0 && warnings.length > 0 && !process.env.RESEND_API_KEY?.trim()) {
-    return ok(undefined, warnings);
-  }
   return ok(undefined, warnings);
 }
 

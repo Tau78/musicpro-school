@@ -626,10 +626,6 @@ export async function notifyPackPaymentLink(
 export async function sendDueLessonReminders(
   client: NotifyClient,
 ): Promise<{ sent: number; skipped: number; errors: string[] }> {
-  if (!process.env.RESEND_API_KEY?.trim()) {
-    return { sent: 0, skipped: 0, errors: [] };
-  }
-
   const errors: string[] = [];
   let sent = 0;
   let skipped = 0;
