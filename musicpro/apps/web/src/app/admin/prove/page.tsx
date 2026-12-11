@@ -17,12 +17,17 @@ export default async function AdminProvePage({ searchParams }: PageProps) {
     redirect("/admin/associati");
   }
 
+  // Compat bookmark: Tutte → Passate
+  if (lista === "tutte") {
+    redirect("/admin/prove?lista=passate");
+  }
+
   const parsed = parsePrenotazioniLista(lista);
   const filter =
     parsed === "prossime"
       ? "upcoming"
-      : parsed === "tutte"
-        ? "all"
+      : parsed === "passate"
+        ? "past"
         : parsed === "cestino"
           ? "cancelled"
           : "pending_approval";
@@ -30,24 +35,24 @@ export default async function AdminProvePage({ searchParams }: PageProps) {
   const title =
     parsed === "prossime"
       ? "Prossime prove"
-      : parsed === "tutte"
-        ? "Tutte le prove"
+      : parsed === "passate"
+        ? "Prove passate"
         : parsed === "cestino"
           ? "Cestino"
           : "Da approvare";
 
   const subtitle =
     parsed === "da-approvare"
-      ? "Approva o rifiuta le richieste in fascia 6–12 ore e consulta le prenotazioni future."
+      ? "Approva o rifiuta le richieste in fascia 6–12 ore."
       : parsed === "prossime"
-        ? "Prenotazioni confermate o in attesa con data futura."
+        ? "Prenotazioni sala prove confermate (o in pagamento) con data futura. Le lezioni non compaiono qui."
         : parsed === "cestino"
           ? "Prenotazioni annullate. Restano in elenco, non si cancellano dal database."
-          : "Elenco completo delle prenotazioni sale.";
+          : "Prenotazioni sala prove già svolte, dalla più recente. Le lezioni non compaiono qui.";
 
   return (
-    <div className="space-y-4">
-      <div>
+    <div className="min-w-0 max-w-full space-y-4">
+      <div className="min-w-0 max-w-full">
         <h2 className="text-xl font-semibold text-[var(--brand)] sm:text-2xl">
           {title}
         </h2>

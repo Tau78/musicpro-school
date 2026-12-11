@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import {
+  ADMIN_BOOKINGS_PAGE_SIZE,
   type AdminBookingFilter,
   type AdminBookingListItem,
   bookingPaymentMethodLabel,
@@ -63,7 +64,9 @@ export function BookingsAdminPanel({
 
   const filter = initialFilter;
   const [bookings, setBookings] = useState<AdminBookingListItem[]>([]);
+  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [actingId, setActingId] = useState<string | null>(null);
   const [rejectNotes, setRejectNotes] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
@@ -74,8 +77,12 @@ export function BookingsAdminPanel({
     setError(null);
 
     try {
-      const list = await listAdminBookings(supabase, filter);
-      setBookings(list);
+      const result = await listAdminBookings(supabase, filter, {
+        offset: 0,
+        limit: ADMIN_BOOKINGS_PAGE_SIZE,
+      });
+      setBookings(result.items);
+      setHasMore(result.hasMore);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Errore nel caricamento prenotazioni",
@@ -88,6 +95,26 @@ export function BookingsAdminPanel({
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  async function handleLoadMore() {
+    if (loadingMore || !hasMore || filter !== "past") return;
+    setLoadingMore(true);
+    setError(null);
+    try {
+      const result = await listAdminBookings(supabase, filter, {
+        offset: bookings.length,
+        limit: ADMIN_BOOKINGS_PAGE_SIZE,
+      });
+      setBookings((prev) => [...prev, ...result.items]);
+      setHasMore(result.hasMore);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Errore nel caricamento prenotazioni",
+      );
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   async function handleReview(
     booking: AdminBookingListItem,
@@ -146,8 +173,17 @@ export function BookingsAdminPanel({
     await loadData();
   }
 
+  const emptyLabel =
+    filter === "pending_approval"
+      ? "Nessuna prenotazione in attesa di approvazione."
+      : filter === "past"
+        ? "Nessuna prova passata in elenco."
+        : filter === "upcoming"
+          ? "Nessuna prova futura in elenco."
+          : "Nessuna prenotazione in questo elenco.";
+
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 max-w-full space-y-6">
       {filter === "pending_approval" ? (
         <p className="text-sm text-neutral-600">
           Fascia 6–12 ore prima. Approva per confermare o rifiuta per annullare.
@@ -172,13 +208,11 @@ export function BookingsAdminPanel({
 
       {!loading && bookings.length === 0 && (
         <p className="rounded-xl border border-dashed border-neutral-300 bg-neutral-50 px-6 py-10 text-center text-sm text-neutral-600">
-          {filter === "pending_approval"
-            ? "Nessuna prenotazione in attesa di approvazione."
-            : "Nessuna prenotazione in questo elenco."}
+          {emptyLabel}
         </p>
       )}
 
-      <ul className="space-y-4">
+      <ul className="min-w-0 max-w-full space-y-4">
         {bookings.map((booking) => {
           const memberName = booking.member
             ? `${booking.member.first_name} ${booking.member.last_name}`.trim()
@@ -188,9 +222,9 @@ export function BookingsAdminPanel({
           return (
             <li
               key={booking.id}
-              className="rounded-xl border border-neutral-200 bg-white p-5"
+              className="min-w-0 max-w-full rounded-xl border border-neutral-200 bg-white p-5"
             >
-              <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex min-w-0 max-w-full flex-wrap items-start justify-between gap-4">
                 <div className="min-w-0 flex-1">
                   <Link
                     href={`/admin/prenotazioni/${booking.id}`}
@@ -228,7 +262,7 @@ export function BookingsAdminPanel({
                     ) : null}
                     <BookingPaymentDetails booking={booking} />
                   </Link>
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <div className="mt-3 flex min-w-0 max-w-full flex-wrap items-center gap-2">
                     <Link
                       href={`/admin/prenotazioni/${booking.id}`}
                       className="text-xs font-medium text-[var(--brand)] hover:underline"
@@ -266,11 +300,11 @@ export function BookingsAdminPanel({
                           [booking.id]: e.target.value,
                         }))
                       }
-                      className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
+                      className="mt-1 w-full min-w-0 max-w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
                       placeholder="Motivo rifiuto o nota approvazione"
                     />
                   </label>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex min-w-0 max-w-full flex-wrap gap-2">
                     <button
                       type="button"
                       disabled={actingId === booking.id}
@@ -294,6 +328,19 @@ export function BookingsAdminPanel({
           );
         })}
       </ul>
+
+      {filter === "past" && hasMore ? (
+        <div className="flex min-w-0 max-w-full justify-center">
+          <button
+            type="button"
+            disabled={loadingMore}
+            onClick={() => void handleLoadMore()}
+            className="w-full max-w-sm rounded-lg bg-[var(--brand)] px-4 py-2.5 text-sm font-medium text-white hover:bg-[var(--brand)]/90 disabled:opacity-60 sm:w-auto"
+          >
+            {loadingMore ? "Caricamento…" : "CARICA ALTRO"}
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

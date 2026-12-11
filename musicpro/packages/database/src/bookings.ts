@@ -372,8 +372,16 @@ export interface UpdateBookingExtrasResult {
 export type AdminBookingFilter =
   | "pending_approval"
   | "upcoming"
-  | "all"
+  | "past"
   | "cancelled";
+
+/** Page size for admin Prove → Passate («CARICA ALTRO»). */
+export const ADMIN_BOOKINGS_PAGE_SIZE = 20;
+
+export type ListAdminBookingsResult = {
+  items: AdminBookingListItem[];
+  hasMore: boolean;
+};
 
 type BookingsClient = SupabaseClient<Database>;
 
@@ -1620,20 +1628,34 @@ export async function listMyBookings(
 export async function listAdminBookings(
   client: BookingsClient,
   filter: AdminBookingFilter = "pending_approval",
-): Promise<AdminBookingListItem[]> {
+  options?: { offset?: number; limit?: number },
+): Promise<ListAdminBookingsResult> {
   await releaseExpiredPendingBookings(client);
   const now = new Date().toISOString();
+  const offset = Math.max(0, options?.offset ?? 0);
+  const pageSize =
+    filter === "past"
+      ? Math.max(1, options?.limit ?? ADMIN_BOOKINGS_PAGE_SIZE)
+      : undefined;
+  // Fetch one extra row to know if «CARICA ALTRO» should show.
+  const fetchLimit = pageSize != null ? pageSize + 1 : undefined;
 
-  let query = client.from("bookings").select(BOOKING_SELECT);
+  let query = client
+    .from("bookings")
+    .select(BOOKING_SELECT)
+    // Occupazione sala da lezione → area Scuola, non Prove.
+    .neq("source", "lesson");
 
   if (filter === "pending_approval") {
     query = query
       .eq("status", "pending_approval")
       .order("start_at", { ascending: true });
   } else if (filter === "upcoming") {
+    // Solo prove future; in attesa di approvazione resta in «Da approvare».
     query = query
       .gte("start_at", now)
       .neq("status", "cancelled")
+      .neq("status", "pending_approval")
       .order("start_at", { ascending: true });
   } else if (filter === "cancelled") {
     query = query
@@ -1641,7 +1663,13 @@ export async function listAdminBookings(
       .order("cancelled_at", { ascending: false })
       .limit(200);
   } else {
-    query = query.order("start_at", { ascending: false }).limit(100);
+    // past — prove passate, dalla più recente; annullate → Cestino.
+    query = query
+      .lt("start_at", now)
+      .neq("status", "cancelled")
+      .neq("status", "pending_approval")
+      .order("start_at", { ascending: false })
+      .range(offset, offset + (fetchLimit ?? ADMIN_BOOKINGS_PAGE_SIZE) - 1);
   }
 
   const { data, error } = await query;
@@ -1650,8 +1678,10 @@ export async function listAdminBookings(
     throw new Error(`Impossibile caricare le prenotazioni: ${error.message}`);
   }
 
-  const bookings = (data ?? []) as Booking[];
-  if (bookings.length === 0) return [];
+  const raw = (data ?? []) as Booking[];
+  const hasMore = pageSize != null ? raw.length > pageSize : false;
+  const bookings = hasMore && pageSize != null ? raw.slice(0, pageSize) : raw;
+  if (bookings.length === 0) return { items: [], hasMore: false };
 
   const roomIds = [...new Set(bookings.map((b) => b.room_id))];
   const memberIds = [...new Set(bookings.map((b) => b.member_id))];
@@ -1683,11 +1713,14 @@ export async function listAdminBookings(
   );
   const memberById = new Map((members ?? []).map((m) => [m.id, m]));
 
-  return bookings.map((booking) => ({
-    ...booking,
-    room: roomById.get(booking.room_id) ?? null,
-    member: memberById.get(booking.member_id) ?? null,
-  }));
+  return {
+    items: bookings.map((booking) => ({
+      ...booking,
+      room: roomById.get(booking.room_id) ?? null,
+      member: memberById.get(booking.member_id) ?? null,
+    })),
+    hasMore,
+  };
 }
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;

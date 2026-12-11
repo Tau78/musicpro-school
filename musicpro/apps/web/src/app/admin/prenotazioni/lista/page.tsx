@@ -7,8 +7,12 @@ export default async function AdminPrenotazioniListaRedirectPage({
   searchParams: Promise<{ lista?: string }>;
 }) {
   const { lista } = await searchParams;
-  if (lista === "prossime" || lista === "tutte" || lista === "cestino") {
+  if (lista === "prossime" || lista === "cestino" || lista === "passate") {
     redirect(`/admin/prove?lista=${lista}`);
+  }
+  // Compat: Tutte → Passate
+  if (lista === "tutte") {
+    redirect("/admin/prove?lista=passate");
   }
   redirect("/admin/prove");
 }

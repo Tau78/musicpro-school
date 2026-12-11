@@ -17,7 +17,7 @@ export const ADMIN_PROVE_NAV: readonly AdminWorkspaceNavGroup[] = [
     items: [
       { href: PROVE_BASE, label: "Da approvare" },
       { href: `${PROVE_BASE}?lista=prossime`, label: "Prossime" },
-      { href: `${PROVE_BASE}?lista=tutte`, label: "Tutte" },
+      { href: `${PROVE_BASE}?lista=passate`, label: "Passate" },
       { href: `${PROVE_BASE}?lista=cestino`, label: "Cestino" },
     ],
   },
@@ -81,7 +81,7 @@ function IconTrash({ className = "h-3.5 w-3.5" }: { className?: string }) {
 const ITEM_ICONS: Record<string, ReactNode> = {
   "Da approvare": <IconInbox />,
   Prossime: <IconList />,
-  Tutte: <IconList />,
+  Passate: <IconList />,
   Cestino: <IconTrash />,
 };
 
