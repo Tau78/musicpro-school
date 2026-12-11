@@ -1,15 +1,16 @@
 import {
   type Database,
   getLastMinuteOccupancyWindow,
+  getOperationalBandWindow,
+  getOperationalWeekSchedule,
   getRoomAvailability,
   isSlotInsideOccupancyWindow,
   isSlotOpenForLastMinute,
   sameInstant,
+  type LastMinuteOccupancyWindow,
 } from "@musicpro/database";
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-
-import { isEveningOperationalForDay } from "@/lib/last-minute/evening-operational";
 
 /** Allineato a `LAST_MINUTE_PHASE1_HOURS` in @musicpro/database. */
 const LAST_MINUTE_WINDOW_HOURS = 48;
@@ -174,6 +175,16 @@ async function slotStillAvailable(
   }
 }
 
+/** Allineato a `syncLastMinuteForDay`: fascia serata intera se configurata, altrimenti occupazione confirmed. */
+export function resolveLastMinuteDigestWindow(
+  dayRome: string,
+  operationalSchedule: Awaited<ReturnType<typeof getOperationalWeekSchedule>>,
+  occupancy: LastMinuteOccupancyWindow | null,
+): LastMinuteOccupancyWindow | null {
+  const bandWindow = getOperationalBandWindow(dayRome, operationalSchedule);
+  return bandWindow ?? occupancy;
+}
+
 export function parseLastMinuteIgDigestSetting(
   raw: string | null,
 ): LastMinuteIgDigestSetting {
@@ -283,19 +294,23 @@ export async function loadLastMinuteDigestDays(
     });
   }
 
+  const operationalSchedule = await getOperationalWeekSchedule(service);
   const byDay = groupSlotsByDay(rows);
   const bundles: DigestDayBundle[] = [];
 
   for (const [dayRome, daySlots] of byDay) {
     const occupancy = await getLastMinuteOccupancyWindow(service, dayRome);
-    if (!occupancy) continue;
+    const effectiveWindow = resolveLastMinuteDigestWindow(
+      dayRome,
+      operationalSchedule,
+      occupancy,
+    );
+    if (!effectiveWindow) continue;
     const inWindow = daySlots.filter((slot) =>
-      isSlotInsideOccupancyWindow(slot.startAt, slot.endAt, occupancy),
+      isSlotInsideOccupancyWindow(slot.startAt, slot.endAt, effectiveWindow),
     );
     const sorted = sortSlots(inWindow);
     if (sorted.length === 0) continue;
-    const eveningOpen = await isEveningOperationalForDay(service, dayRome);
-    if (!eveningOpen) continue;
     bundles.push({
       dayRome,
       slots: sorted,
