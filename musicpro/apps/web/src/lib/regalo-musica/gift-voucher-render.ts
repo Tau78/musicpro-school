@@ -160,9 +160,9 @@ export function stackLineBaselines(lines: LineSpec[]): LineSpec[] {
     const spec = lines[i]!;
     let y = spec.y;
     if (i > 0) {
-      // Alfa Slab: ascent alto + ombra → serve più aria tra baseline
+      // Alfa Slab One: ascent tipografico > em (cap height ~1.15–1.2×fs)
       const minY = Math.round(
-        prevBaseline + prevFontSize * 0.35 + spec.fontSize * 1.05 + 24,
+        prevBaseline + prevFontSize * 0.28 + spec.fontSize * 1.22 + 40,
       );
       y = Math.max(y, minY);
     }

@@ -12,7 +12,7 @@ describe("stackLineBaselines", () => {
       { key: "lezioni", y: 1490, fontSize: 138 },
       { key: "strumento", y: 1645, fontSize: 72 },
     ]);
-    expect(stacked[1]!.y - stacked[0]!.y).toBeGreaterThan(160);
+    expect(stacked[1]!.y - stacked[0]!.y).toBeGreaterThan(200);
     expect(stacked[2]!.y).toBeGreaterThan(stacked[1]!.y);
   });
 });
