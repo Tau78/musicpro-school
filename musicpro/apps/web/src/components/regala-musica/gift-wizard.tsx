@@ -297,17 +297,21 @@ export function GiftWizard() {
   }
 
   return (
-    <div className="mx-auto flex min-w-0 max-w-lg flex-col gap-4">
-      <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-neutral-600">
+    <div className="relative mx-auto flex min-w-0 max-w-lg flex-col gap-4 overflow-hidden rounded-2xl border border-neutral-200/90 bg-white p-5 shadow-md">
+      <div
+        className="absolute inset-x-0 top-0 h-1.5 w-full bg-gradient-to-r from-[#1e3a5f] via-[#c9a227] to-[#9d0400]"
+        aria-hidden
+      />
+      <div className="flex min-w-0 flex-wrap items-center gap-2 pt-1 text-xs text-neutral-600">
         {STEP_LABELS.map((label, index) => (
           <span
             key={label}
-            className={`rounded-full px-2 py-0.5 ${
+            className={`rounded-full border px-2 py-0.5 transition-colors ${
               index === step
-                ? "bg-[var(--brand)] text-white"
+                ? "border-transparent bg-[var(--brand)] text-white shadow-xs"
                 : index < step
-                  ? "bg-neutral-200 text-neutral-800"
-                  : "bg-neutral-100"
+                  ? "border-[#1e3a5f]/15 bg-[#1e3a5f]/10 font-medium text-[#1e3a5f]"
+                  : "border-neutral-200/80 bg-neutral-100"
             }`}
           >
             {index + 1}. {label}
@@ -471,11 +475,13 @@ export function GiftWizard() {
           {previewLoading ? (
             <p className="text-sm text-neutral-600">Generazione anteprima…</p>
           ) : previewUrl ? (
-            <img
-              src={previewUrl}
-              alt="Anteprima buono regalo"
-              className="max-h-[420px] w-full max-w-full rounded-lg border object-contain"
-            />
+            <div className="rounded-xl border-2 border-[#c9a227]/50 bg-gradient-to-b from-amber-50/40 to-white p-1.5 shadow-lg">
+              <img
+                src={previewUrl}
+                alt="Anteprima buono regalo"
+                className="max-h-[420px] w-full max-w-full rounded-lg object-contain"
+              />
+            </div>
           ) : (
             <button
               type="button"
