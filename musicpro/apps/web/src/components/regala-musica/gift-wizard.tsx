@@ -9,6 +9,8 @@ import { isGiftMusicSandboxBuyerEmail } from "@/lib/regalo-musica/sandbox-demo";
 type PricingInfo = {
   fiscalYear: number;
   quotaCents: number;
+  catalogQuotaCents?: number;
+  quotaAlreadyPaid?: boolean;
   packCents: number;
   packHours: number;
   maxPacks: number;
@@ -96,26 +98,43 @@ export function GiftWizard() {
   const [payLoading, setPayLoading] = useState(false);
   const sandboxDemo = isGiftMusicSandboxBuyerEmail(data.buyerEmail);
 
+  const applyPricing = useCallback((json: PricingInfo) => {
+    setPricing(json);
+    setData((prev) =>
+      prev.instrumentSlug
+        ? prev
+        : {
+            ...prev,
+            instrumentSlug: (json.instruments?.[0]?.slug ??
+              "") as GiftInstrumentSlug,
+          },
+    );
+  }, []);
+
+  const refreshPricing = useCallback(
+    async (recipientEmail?: string) => {
+      const q = recipientEmail?.trim()
+        ? `?email=${encodeURIComponent(recipientEmail.trim())}`
+        : "";
+      const res = await fetch(`/api/regalo-musica/quota-2027${q}`);
+      const json = (await res.json()) as PricingInfo & {
+        success?: boolean;
+        message?: string;
+      };
+      if (!res.ok || json.success === false) {
+        throw new Error(json.message || "Impossibile caricare i prezzi.");
+      }
+      applyPricing(json);
+      return json;
+    },
+    [applyPricing],
+  );
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch("/api/regalo-musica/quota-2027");
-        const json = (await res.json()) as PricingInfo & {
-          success?: boolean;
-        };
-        if (!cancelled && res.ok && json.success !== false) {
-          setPricing(json);
-          setData((prev) =>
-            prev.instrumentSlug
-              ? prev
-              : {
-                  ...prev,
-                  instrumentSlug: (json.instruments?.[0]?.slug ??
-                    "") as GiftInstrumentSlug,
-                },
-          );
-        }
+        await refreshPricing();
       } catch {
         if (!cancelled) setError("Impossibile caricare prezzi e strumenti.");
       } finally {
@@ -125,7 +144,7 @@ export function GiftWizard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [refreshPricing]);
 
   const totals = useMemo(() => {
     if (!pricing) return null;
@@ -135,6 +154,7 @@ export function GiftWizard() {
       packs,
       total: pricing.quotaCents + packs,
       lessons: data.packCount * pricing.packHours,
+      quotaAlreadyPaid: Boolean(pricing.quotaAlreadyPaid),
     };
   }, [data.packCount, pricing]);
 
@@ -220,13 +240,21 @@ export function GiftWizard() {
       setError(stepError);
       return;
     }
+    if (step === 1) {
+      try {
+        await refreshPricing(data.recipientEmail);
+      } catch {
+        setError("Impossibile verificare la quota del destinatario.");
+        return;
+      }
+    }
     if (step === 3) {
       setStep(4);
       await loadPreview();
       return;
     }
     setStep((s) => Math.min(s + 1, STEP_LABELS.length - 1));
-  }, [loadPreview, step, validateStep]);
+  }, [data.recipientEmail, loadPreview, refreshPricing, step, validateStep]);
 
   const goBack = () => {
     setError(null);
@@ -442,11 +470,32 @@ export function GiftWizard() {
             </select>
           </label>
           {totals ? (
-            <p className="text-sm text-neutral-700">
-              Sul buono: <strong>{totals.lessons} lezioni</strong> — quota {pricing.fiscalYear}{" "}
-              {formatEuro(totals.quota)} + pacchetti {formatEuro(totals.packs)} ={" "}
-              <strong>{formatEuro(totals.total)}</strong>
-            </p>
+            <div className="flex min-w-0 flex-col gap-1 text-sm text-neutral-700">
+              <p>
+                Sul buono: <strong>{totals.lessons} lezioni</strong>
+                {totals.quotaAlreadyPaid ? (
+                  <>
+                    {" "}
+                    — quota {pricing.fiscalYear} già versata (non addebitata) +
+                    pacchetti {formatEuro(totals.packs)} ={" "}
+                    <strong>{formatEuro(totals.total)}</strong>
+                  </>
+                ) : (
+                  <>
+                    {" "}
+                    — quota {pricing.fiscalYear} {formatEuro(totals.quota)} +
+                    pacchetti {formatEuro(totals.packs)} ={" "}
+                    <strong>{formatEuro(totals.total)}</strong>
+                  </>
+                )}
+              </p>
+              {totals.quotaAlreadyPaid ? (
+                <p className="text-xs text-emerald-800">
+                  L&apos;email del destinatario risulta associata con quota{" "}
+                  {pricing.fiscalYear} già pagata: non la riaddebitiamo.
+                </p>
+              ) : null}
+            </div>
           ) : null}
         </fieldset>
       ) : null}
@@ -571,9 +620,15 @@ export function GiftWizard() {
         <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-4 text-sm">
           <p className="font-semibold text-[var(--brand)]">Riepilogo pagamento</p>
           <ul className="space-y-1 text-neutral-800">
-            <li>Quota associativa {pricing.fiscalYear}: {formatEuro(totals.quota)}</li>
             <li>
-              {data.packCount} pacchetto/i da {pricing.packHours}h: {formatEuro(totals.packs)}
+              Quota associativa {pricing.fiscalYear}:{" "}
+              {totals.quotaAlreadyPaid
+                ? "già versata (0,00 €)"
+                : formatEuro(totals.quota)}
+            </li>
+            <li>
+              {data.packCount} pacchetto/i da {pricing.packHours}h:{" "}
+              {formatEuro(totals.packs)}
             </li>
             <li className="font-semibold">Totale: {formatEuro(totals.total)}</li>
           </ul>

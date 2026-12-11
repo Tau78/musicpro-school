@@ -30,6 +30,7 @@ import {
   GIFT_MUSIC_DEMO_BUYER_EMAIL,
   isGiftMusicSandboxBuyerEmail,
 } from "./src/lib/regalo-musica/sandbox-demo.ts";
+import { giftQuotaChargeCents } from "./src/lib/regalo-musica/quota-charge.ts";
 
 const m1 = normalizeGiftDeliveryMode("pickup");
 if (m1 !== "musicpro_print") throw new Error("pickup→musicpro_print");
@@ -78,6 +79,13 @@ if (!isGiftMusicSandboxBuyerEmail("Mauro.Andreoni@gmail.com")) {
 if (isGiftMusicSandboxBuyerEmail("altro@example.com")) {
   throw new Error("non-demo email must not be sandbox");
 }
+
+if (giftQuotaChargeCents(1500, true) !== 0) {
+  throw new Error("quota già versata deve essere 0");
+}
+if (giftQuotaChargeCents(1500, false) !== 1500) {
+  throw new Error("quota non versata deve restare catalogo");
+}
 `;
 
 const run = spawnSync(
@@ -89,5 +97,5 @@ const run = spawnSync(
 if (run.status !== 0) {
   fail(run.stderr || run.stdout || "import smoke exited non-zero");
 } else {
-  ok("validators + delivery-mode + gift-order-admin-map");
+  ok("validators + delivery-mode + gift-order-admin-map + quota-charge");
 }
