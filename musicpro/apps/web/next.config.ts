@@ -60,7 +60,7 @@ const nextConfig: NextConfig = {
       "assets/regalo-natale/fonts/**/*",
     ],
   },
-  serverExternalPackages: ["nodemailer", "sharp"],
+  serverExternalPackages: ["nodemailer", "sharp", "@resvg/resvg-js"],
   // Evita HTML “stale” che punta a CSS/_next già purgati dopo un deploy.
   async headers() {
     // Ordine conta: la prima regola che matcha vince.
