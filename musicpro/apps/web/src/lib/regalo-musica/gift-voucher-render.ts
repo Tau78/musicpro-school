@@ -149,6 +149,31 @@ export type RenderGiftVoucherInput = {
 };
 
 /**
+ * Evita sovrapposizione BUONO DA / N LEZIONI: Alfa Slab ha ascent alto,
+ * il gap tra baseline nel JSON può essere troppo stretto per Resvg.
+ */
+export function stackLineBaselines(lines: LineSpec[]): LineSpec[] {
+  const out: LineSpec[] = [];
+  let prevBaseline = 0;
+  let prevFontSize = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const spec = lines[i]!;
+    let y = spec.y;
+    if (i > 0) {
+      // Alfa Slab: ascent alto + ombra → serve più aria tra baseline
+      const minY = Math.round(
+        prevBaseline + prevFontSize * 0.35 + spec.fontSize * 1.05 + 24,
+      );
+      y = Math.max(y, minY);
+    }
+    out.push({ ...spec, y });
+    prevBaseline = y;
+    prevFontSize = spec.fontSize;
+  }
+  return out;
+}
+
+/**
  * Overlay testo → PNG con Resvg (carica il TTF Alfa Slab).
  * Su Vercel lo sharp/librsvg ignora @font-face data-URI → testo invisibile.
  */
@@ -176,7 +201,8 @@ export async function renderGiftVoucherJpeg(
   const height = layoutFile.canvas.height;
   const centerX = Math.round(width / 2);
 
-  const textNodes = profile.lines
+  const stacked = stackLineBaselines(profile.lines);
+  const textNodes = stacked
     .map((spec) => {
       const label = escapeSvg(
         lineDisplayText(spec, input.lessonCount, input.instrumentLine),
@@ -186,9 +212,15 @@ export async function renderGiftVoucherJpeg(
     .join("\n");
 
   const message = (input.personalMessage ?? "").trim();
-  const auguriFont = profile.auguri?.fontSize ?? 38;
-  const auguriY0 = profile.auguri?.y ?? 1785;
-  const auguriLineHeight = Math.round(auguriFont * 1.25);
+  const auguriFont = profile.auguri?.fontSize ?? 40;
+  const lastStacked = stacked[stacked.length - 1];
+  const auguriY0 = Math.max(
+    profile.auguri?.y ?? 1785,
+    lastStacked
+      ? Math.round(lastStacked.y + lastStacked.fontSize * 0.35 + auguriFont + 28)
+      : 1785,
+  );
+  const auguriLineHeight = Math.round(auguriFont * 1.28);
   const auguriLines = profile.auguri
     ? wrapAuguriMessage(message, auguriFont)
     : [];
@@ -207,7 +239,7 @@ export async function renderGiftVoucherJpeg(
 <svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <filter id="redShadow" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="4" dy="10" stdDeviation="6" flood-color="#000000" flood-opacity="0.35"/>
+      <feDropShadow dx="3" dy="6" stdDeviation="4" flood-color="#000000" flood-opacity="0.28"/>
     </filter>
   </defs>
   ${textNodes}

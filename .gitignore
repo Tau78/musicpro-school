@@ -14,6 +14,8 @@ musicpro/*-*.json
 !tsconfig*.json
 !**/vercel.json
 !assets/regalo-natale/voucher-layout.json
+!**/assets/regalo-natale/voucher-layout.json
+!musicpro/apps/web/assets/regalo-natale/voucher-layout.json
 
 # Dependencies
 node_modules/
