@@ -3,27 +3,35 @@ import fs from "node:fs";
 import sharp from "sharp";
 
 import {
+  regaloAssetRoot,
   templateFileForDelivery,
   voucherLayoutPath,
 } from "./asset-paths";
 
-type LayoutSpec = {
-  canvasWidth: number;
-  canvasHeight: number;
-  lessonCount: { y: number; fontSize: number; fill: string; fontWeight: number };
-  instrument: { y: number; fontSize: number; fill: string; fontWeight: number };
-  message: {
-    y: number;
-    fontSize: number;
-    fill: string;
-    maxWidth: number;
-    lineHeight: number;
-  };
+type LineSpec = {
+  key: string;
+  prefix?: string;
+  suffix?: string;
+  y: number;
+  fontSize: number;
+  shadow?: number;
 };
 
-function loadLayout(): LayoutSpec {
+type LayoutProfile = {
+  template: string;
+  lines: LineSpec[];
+  auguri?: { y: number; fontSize: number };
+};
+
+type VoucherLayoutFile = {
+  canvas: { width: number; height: number };
+  profiles: { email: LayoutProfile; sede: LayoutProfile };
+  fontFile: string;
+};
+
+function loadLayoutFile(): VoucherLayoutFile {
   const raw = fs.readFileSync(voucherLayoutPath(), "utf8");
-  return JSON.parse(raw) as LayoutSpec;
+  return JSON.parse(raw) as VoucherLayoutFile;
 }
 
 function escapeSvg(text: string): string {
@@ -34,22 +42,30 @@ function escapeSvg(text: string): string {
     .replace(/"/g, "&quot;");
 }
 
-function wrapMessageLines(text: string, maxCharsPerLine: number, maxLines: number) {
-  const words = text.trim().split(/\s+/).filter(Boolean);
-  const lines: string[] = [];
-  let current = "";
-  for (const word of words) {
-    const candidate = current ? `${current} ${word}` : word;
-    if (candidate.length > maxCharsPerLine && current) {
-      lines.push(current);
-      current = word;
-    } else {
-      current = candidate;
-    }
-    if (lines.length >= maxLines) break;
+function lineDisplayText(
+  spec: LineSpec,
+  lessonCount: number,
+  instrumentLine: string,
+): string {
+  if (spec.key === "buono") {
+    return (spec.prefix ?? "BUONO DA").trim();
   }
-  if (current && lines.length < maxLines) lines.push(current);
-  return lines.slice(0, maxLines);
+  if (spec.key === "lezioni") {
+    return `${lessonCount}${spec.suffix ?? " LEZIONI"}`;
+  }
+  if (spec.key === "strumento") {
+    const upper = instrumentLine.toUpperCase();
+    if (spec.prefix && !upper.startsWith(spec.prefix.trim().toUpperCase())) {
+      return `${spec.prefix}${upper}`;
+    }
+    return upper;
+  }
+  return "";
+}
+
+function fontBase64(): string {
+  const path = `${regaloAssetRoot()}/assets/regalo-natale/fonts/AlfaSlabOne-Regular.ttf`;
+  return fs.readFileSync(path).toString("base64");
 }
 
 export type RenderGiftVoucherInput = {
@@ -63,57 +79,58 @@ export type RenderGiftVoucherInput = {
 export async function renderGiftVoucherJpeg(
   input: RenderGiftVoucherInput,
 ): Promise<Buffer> {
-  const layout = loadLayout();
+  const layoutFile = loadLayoutFile();
+  const profile =
+    input.deliveryMode === "pickup"
+      ? layoutFile.profiles.sede
+      : layoutFile.profiles.email;
   const basePath = templateFileForDelivery(input.deliveryMode);
-  const width = layout.canvasWidth;
-  const height = layout.canvasHeight;
+  const width = layoutFile.canvas.width;
+  const height = layoutFile.canvas.height;
   const centerX = Math.round(width / 2);
+  const fontData = fontBase64();
 
-  const lessonText = escapeSvg(`${input.lessonCount} LEZIONI`);
-  const instrumentText = escapeSvg(input.instrumentLine.toUpperCase());
-  const message = (input.personalMessage ?? "").trim();
-  const messageLines = message
-    ? wrapMessageLines(message, 42, 4).map((line) => escapeSvg(line))
-    : [];
-
-  const messageTspans = messageLines
-    .map((line, index) => {
-      const dy = index === 0 ? 0 : layout.message.fontSize * layout.message.lineHeight;
-      return `<tspan x="${centerX}" dy="${index === 0 ? 0 : dy}">${line}</tspan>`;
+  const textNodes = profile.lines
+    .map((spec) => {
+      const label = escapeSvg(
+        lineDisplayText(spec, input.lessonCount, input.instrumentLine),
+      );
+      return `<text x="${centerX}" y="${spec.y}" text-anchor="middle" font-family="AlfaSlab" font-size="${spec.fontSize}" font-weight="400" fill="#9d0400" filter="url(#redShadow)" style="letter-spacing:0.02em">${label}</text>`;
     })
-    .join("");
+    .join("\n");
+
+  const message = (input.personalMessage ?? "").trim();
+  const auguri =
+    message && profile.auguri
+      ? `<text x="${centerX}" y="${profile.auguri.y}" text-anchor="middle" font-family="Georgia, serif" font-size="${profile.auguri.fontSize}" fill="#2d2d2d">${escapeSvg(message)}</text>`
+      : "";
 
   const previewOverlay = input.preview
-    ? `
-  <text x="50%" y="52%" text-anchor="middle" font-size="220" font-weight="800"
-    fill="rgba(157,4,0,0.22)" transform="rotate(-28 ${centerX} ${Math.round(height * 0.52)})"
-    font-family="system-ui, sans-serif">ANTEPRIMA</text>
-`
+    ? `<text x="${centerX}" y="${Math.round(height * 0.52)}" text-anchor="middle" font-size="200" font-weight="800" fill="rgba(157,4,0,0.22)" transform="rotate(-28 ${centerX} ${Math.round(height * 0.52)})" font-family="system-ui,sans-serif">ANTEPRIMA</text>`
     : "";
 
   const svg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
-  <style>
-    .lesson { font-family: Georgia, 'Times New Roman', serif; }
-    .inst { font-family: Georgia, 'Times New Roman', serif; }
-    .msg { font-family: 'Segoe Script', 'Apple Chancery', cursive; }
-  </style>
-  <text class="lesson" x="${centerX}" y="${layout.lessonCount.y}" text-anchor="middle"
-    font-size="${layout.lessonCount.fontSize}" font-weight="${layout.lessonCount.fontWeight}"
-    fill="${layout.lessonCount.fill}">${lessonText}</text>
-  <text class="inst" x="${centerX}" y="${layout.instrument.y}" text-anchor="middle"
-    font-size="${layout.instrument.fontSize}" font-weight="${layout.instrument.fontWeight}"
-    fill="${layout.instrument.fill}">${instrumentText}</text>
-  ${
-    messageTspans
-      ? `<text class="msg" x="${centerX}" y="${layout.message.y}" text-anchor="middle" font-size="${layout.message.fontSize}" fill="${layout.message.fill}">${messageTspans}</text>`
-      : ""
-  }
+  <defs>
+    <style>
+      @font-face {
+        font-family: 'AlfaSlab';
+        src: url('data:font/ttf;base64,${fontData}') format('truetype');
+        font-weight: normal;
+        font-style: normal;
+      }
+    </style>
+    <filter id="redShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="4" dy="10" stdDeviation="6" flood-color="#000000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  ${textNodes}
+  ${auguri}
   ${previewOverlay}
 </svg>`;
 
   return sharp(basePath)
-    .jpeg({ quality: 88, mozjpeg: true })
+    .jpeg({ quality: 90, mozjpeg: true })
     .composite([{ input: Buffer.from(svg), top: 0, left: 0 }])
     .toBuffer();
 }

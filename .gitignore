@@ -13,6 +13,7 @@ musicpro/*-*.json
 !package-lock.json
 !tsconfig*.json
 !**/vercel.json
+!assets/regalo-natale/voucher-layout.json
 
 # Dependencies
 node_modules/

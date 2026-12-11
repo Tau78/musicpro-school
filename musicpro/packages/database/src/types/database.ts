@@ -2360,7 +2360,10 @@ export interface Database {
           instrument_slug: string;
           instrument_label: string;
           personal_message: string | null;
-          delivery_mode: "email" | "pickup";
+          delivery_mode:
+            | "musicpro_print"
+            | "buyer_print"
+            | "email_recipient";
           fiscal_year: number;
           quota_centesimi: number;
           packs_centesimi: number;
@@ -2369,6 +2372,13 @@ export interface Database {
           nexi_cod_trans: string | null;
           paid_at: string | null;
           emails_sent_at: string | null;
+          beneficiary_notify_scheduled_at: string | null;
+          beneficiary_notify_sent_at: string | null;
+          beneficiary_notify_error: string | null;
+          buyer_email_sent_at: string | null;
+          staff_email_sent_at: string | null;
+          quota_fiscal_receipt_id: string | null;
+          pack_fiscal_receipt_id: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -2390,7 +2400,10 @@ export interface Database {
           instrument_slug: string;
           instrument_label: string;
           personal_message?: string | null;
-          delivery_mode: "email" | "pickup";
+          delivery_mode:
+            | "musicpro_print"
+            | "buyer_print"
+            | "email_recipient";
           fiscal_year: number;
           quota_centesimi: number;
           packs_centesimi: number;
@@ -2399,6 +2412,13 @@ export interface Database {
           nexi_cod_trans?: string | null;
           paid_at?: string | null;
           emails_sent_at?: string | null;
+          beneficiary_notify_scheduled_at?: string | null;
+          beneficiary_notify_sent_at?: string | null;
+          beneficiary_notify_error?: string | null;
+          buyer_email_sent_at?: string | null;
+          staff_email_sent_at?: string | null;
+          quota_fiscal_receipt_id?: string | null;
+          pack_fiscal_receipt_id?: string | null;
           created_at?: string;
           updated_at?: string;
         };

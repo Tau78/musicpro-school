@@ -5,6 +5,7 @@ import { buildGiftReturnUrl } from "@/lib/nexi/return-urls";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 
 import { findOrCreateGiftBeneficiaryMember } from "./beneficiary-member";
+import { normalizeGiftDeliveryMode } from "./delivery-mode";
 import {
   giftFiscalYear,
   giftPackHours,
@@ -81,12 +82,14 @@ export async function createMusicGiftCheckout(
     instrument_slug: instrument.slug,
     instrument_label: instrument.voucherLine,
     personal_message: payload.personalMessage || null,
-    delivery_mode: payload.deliveryMode,
+    delivery_mode:
+      normalizeGiftDeliveryMode(payload.deliveryMode) ?? "buyer_print",
     fiscal_year: fiscalYear,
     quota_centesimi: quotaCents,
     packs_centesimi: packsCents,
     total_centesimi: totalCents,
     pending_pack_count: payload.packCount,
+    beneficiary_notify_scheduled_at: payload.beneficiaryNotifyScheduledAt,
     updated_at: now,
   };
 
