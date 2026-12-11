@@ -8,36 +8,43 @@ import { giftDeliveryUsesSedeTemplate } from "./delivery-mode";
 const libDir = path.dirname(fileURLToPath(import.meta.url));
 
 /**
- * Repo root (MusicPro School) — allineato a outputFileTracingRoot in next.config.
- * Cerca voucher-layout.json (6 livelli da lib/, cwd, …) per non rompere anteprima in dev/Vercel.
+ * Directory `…/regalo-natale` con voucher-layout.json + templates + fonts.
+ * Preferisce la copia sotto `apps/web/assets` (dentro rootDirectory Vercel);
+ * fallback alla copia in root repo per script locali.
  */
-export function regaloAssetRoot(): string {
+export function regaloNataleDir(): string {
   const candidates = [
-    path.resolve(libDir, "../../../../../../"),
-    path.resolve(libDir, "../../../../../"),
-    process.cwd(),
-    path.resolve(process.cwd(), ".."),
-    path.resolve(process.cwd(), "../.."),
-    path.resolve(process.cwd(), "../../.."),
+    // apps/web/assets/regalo-natale (da src/lib/regalo-musica)
+    path.resolve(libDir, "../../../../assets/regalo-natale"),
+    path.join(process.cwd(), "assets/regalo-natale"),
+    // repo root assets/regalo-natale (dev / script)
+    path.resolve(libDir, "../../../../../../assets/regalo-natale"),
+    path.resolve(process.cwd(), "../../assets/regalo-natale"),
+    path.resolve(process.cwd(), "../../../assets/regalo-natale"),
   ];
-  for (const root of candidates) {
-    if (
-      fs.existsSync(
-        path.join(root, "assets/regalo-natale/voucher-layout.json"),
-      )
-    ) {
-      return root;
+  for (const dir of candidates) {
+    if (fs.existsSync(path.join(dir, "voucher-layout.json"))) {
+      return dir;
     }
   }
-  return path.resolve(libDir, "../../../../../../");
+  return path.resolve(libDir, "../../../../assets/regalo-natale");
+}
+
+/** @deprecated Prefer `regaloNataleDir()` — root parent of the bundle. */
+export function regaloAssetRoot(): string {
+  return path.dirname(regaloNataleDir());
 }
 
 export function regaloTemplatesDir(): string {
-  return path.join(regaloAssetRoot(), "assets/regalo-natale/templates");
+  return path.join(regaloNataleDir(), "templates");
 }
 
 export function voucherLayoutPath(): string {
-  return path.join(regaloAssetRoot(), "assets/regalo-natale/voucher-layout.json");
+  return path.join(regaloNataleDir(), "voucher-layout.json");
+}
+
+export function voucherFontPath(): string {
+  return path.join(regaloNataleDir(), "fonts/AlfaSlabOne-Regular.ttf");
 }
 
 export function templateFileForDelivery(deliveryMode: GiftDeliveryMode): string {

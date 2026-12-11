@@ -98,7 +98,7 @@ if (!piano || piano.label !== "Pianoforte e Tastiere") {
   throw new Error("label pianoforte attesa: Pianoforte e Tastiere");
 }
 if (!fs.existsSync(voucherLayoutPath())) {
-  throw new Error("voucher-layout.json non risolto da regaloAssetRoot");
+  throw new Error("voucher-layout.json non risolto (apps/web/assets o repo assets)");
 }
 `;
 

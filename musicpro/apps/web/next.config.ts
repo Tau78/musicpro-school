@@ -52,6 +52,9 @@ const nextConfig: NextConfig = {
       "musicpro/node_modules/next/dist/compiled/**/*",
       "musicpro/node_modules/next/dist/server/**/*",
       "musicpro/apps/web/src/lib/reimbursements/assets/**/*",
+      // Copia sotto rootDirectory Vercel (apps/web) — obbligatoria per anteprima Sharp
+      "musicpro/apps/web/assets/regalo-natale/**/*",
+      // Fallback repo root (script / tracing ampio)
       "assets/regalo-natale/templates/**/*",
       "assets/regalo-natale/voucher-layout.json",
       "assets/regalo-natale/fonts/**/*",
