@@ -26,6 +26,9 @@ export default async function RegalaMusicaGraziePage({
 
   const order = orderId ? await loadMusicGiftOrder(orderId) : null;
   const paid = order?.status === "paid";
+  const sandboxDemo = Boolean(
+    order?.nexi_cod_trans?.startsWith("SANDBOX-DEMO-"),
+  );
   const deliveryMode = order?.delivery_mode
     ? normalizeGiftDeliveryMode(order.delivery_mode)
     : null;
@@ -43,12 +46,23 @@ export default async function RegalaMusicaGraziePage({
 
       <div className="mx-auto max-w-lg min-w-0 px-4 py-10 sm:px-6">
         <h1 className="text-2xl font-bold text-[var(--brand)]">
-          {paid ? "Grazie per il regalo!" : "Pagamento in elaborazione"}
+          {paid
+            ? sandboxDemo
+              ? "Demo conclusa"
+              : "Grazie per il regalo!"
+            : "Pagamento in elaborazione"}
         </h1>
 
         {codice ? (
           <p className="mt-2 text-sm text-neutral-700">
             Codice ordine: <strong>{codice}</strong>
+          </p>
+        ) : null}
+
+        {paid && sandboxDemo ? (
+          <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+            Ordine sandbox: nessun addebito reale. Ricevute in sezionale TEST se
+            il beneficiario è account test.
           </p>
         ) : null}
 

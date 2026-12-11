@@ -26,6 +26,10 @@ import {
 } from "./src/lib/regalo-musica/delivery-mode.ts";
 import { validateGiftWizardPayload } from "./src/lib/regalo-musica/validators.ts";
 import { mapGiftOrderAdminRow, deliveryModeForRow } from "./src/lib/regalo-musica/gift-order-admin-map.ts";
+import {
+  GIFT_MUSIC_DEMO_BUYER_EMAIL,
+  isGiftMusicSandboxBuyerEmail,
+} from "./src/lib/regalo-musica/sandbox-demo.ts";
 
 const m1 = normalizeGiftDeliveryMode("pickup");
 if (m1 !== "musicpro_print") throw new Error("pickup→musicpro_print");
@@ -64,6 +68,16 @@ const dto = mapGiftOrderAdminRow(
   new Map(),
 );
 if (dto.delivery_mode_label !== "Lo stampi tu") throw new Error("admin map label");
+
+if (!isGiftMusicSandboxBuyerEmail(GIFT_MUSIC_DEMO_BUYER_EMAIL)) {
+  throw new Error("demo buyer email should be sandbox");
+}
+if (!isGiftMusicSandboxBuyerEmail("Mauro.Andreoni@gmail.com")) {
+  throw new Error("demo buyer email case-insensitive");
+}
+if (isGiftMusicSandboxBuyerEmail("altro@example.com")) {
+  throw new Error("non-demo email must not be sandbox");
+}
 `;
 
 const run = spawnSync(

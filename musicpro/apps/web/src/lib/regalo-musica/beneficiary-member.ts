@@ -24,6 +24,8 @@ export async function findOrCreateGiftBeneficiaryMember(input: {
   lastName: string;
   email: string;
   phone: string;
+  /** Demo/sandbox: non riusare associati reali; bozze marcate is_test_account. */
+  sandboxDemo?: boolean;
 }): Promise<MemberRow> {
   const email = input.email.trim().toLowerCase();
   if (!EMAIL_RE.test(email)) {
@@ -33,8 +35,14 @@ export async function findOrCreateGiftBeneficiaryMember(input: {
   const db = createServiceRoleClient();
   const existing = await findMemberByEmail(db, email);
   const phone = input.phone.trim() || null;
+  const sandboxDemo = Boolean(input.sandboxDemo);
 
   if (existing) {
+    if (sandboxDemo && !existing.is_test_account) {
+      throw new Error(
+        "In modalità demo usa un'email fittizia per chi riceve il regalo (non un associato reale).",
+      );
+    }
     const patch: Database["public"]["Tables"]["members"]["Update"] = {
       first_name: input.firstName.trim() || existing.first_name,
       last_name: input.lastName.trim() || existing.last_name,
@@ -66,6 +74,7 @@ export async function findOrCreateGiftBeneficiaryMember(input: {
       member_number: null,
       draft_expires_at: new Date(Date.now() + MAGIC_LINK_TTL_MS).toISOString(),
       is_active: true,
+      is_test_account: sandboxDemo,
     })
     .select("*")
     .single();
