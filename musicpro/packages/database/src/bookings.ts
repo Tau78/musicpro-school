@@ -2586,6 +2586,9 @@ export interface AdminBookingUpdateInput {
   notes?: string | null;
   microphoneCount?: number;
   settlementMethod?: SettlementMethod;
+  proviDaSolo?: boolean;
+  /** Se valorizzato, la segreteria imposta il totale (non solo la tariffa calcolata). */
+  totalPriceOverrideEur?: number | null;
 }
 
 export interface AdminBookingUpdateResult {
@@ -2693,6 +2696,8 @@ export async function adminUpdateBooking(
     p_duration_minutes: durationMinutes,
     p_notes: input.notes?.trim() || null,
     p_settlement_method: input.settlementMethod ?? null,
+    p_provi_da_solo: input.proviDaSolo ?? null,
+    p_total_price_override: input.totalPriceOverrideEur ?? null,
   });
 
   if (error) {

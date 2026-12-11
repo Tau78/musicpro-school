@@ -35,6 +35,10 @@ import {
   type SettlementMethod,
 } from "@musicpro/database";
 
+import {
+  AdminBookingProviPriceFields,
+  parseAdminTotalPriceEur,
+} from "@/components/admin/admin-booking-provi-price-fields";
 import { BookingEmailLogPanel } from "@/components/admin/booking-email-log-panel";
 import { SettlementMethodPicker } from "@/components/admin/settlement-method-picker";
 import { requestBookingCalendarSync } from "@/lib/calendar/sync-booking";
@@ -121,6 +125,8 @@ export function BookingCalendarDialog({
   );
   const [notes, setNotes] = useState("");
   const [microphoneCount, setMicrophoneCount] = useState(0);
+  const [proviDaSolo, setProviDaSolo] = useState(false);
+  const [totalPriceEur, setTotalPriceEur] = useState("");
   const [settlementMethod, setSettlementMethod] =
     useState<SettlementMethod | null>(null);
   const [sendEmail, setSendEmail] = useState(true);
@@ -162,6 +168,8 @@ export function BookingCalendarDialog({
         );
         setNotes(row.notes ?? "");
         setMicrophoneCount(row.microphone_count ?? 0);
+        setProviDaSolo(Boolean(row.provi_da_solo));
+        setTotalPriceEur(String(row.total_price_eur ?? ""));
       })
       .catch((err) => {
         if (!cancelled) {
@@ -233,7 +241,7 @@ export function BookingCalendarDialog({
   const computedPrice = useMemo(() => {
     if (!selectedRoom) return booking?.total_price_eur ?? 0;
     let price = calculateBookingPrice(selectedRoom, durationMinutes);
-    if (booking?.provi_da_solo && selectedRoom.provi_da_solo_discount_eur > 0) {
+    if (proviDaSolo && selectedRoom.provi_da_solo_discount_eur > 0) {
       price = Math.max(
         0,
         price -
@@ -244,14 +252,18 @@ export function BookingCalendarDialog({
       );
     }
     return price;
-  }, [booking?.provi_da_solo, booking?.total_price_eur, durationMinutes, selectedRoom]);
+  }, [booking?.total_price_eur, durationMinutes, proviDaSolo, selectedRoom]);
 
+  const parsedTotalPrice = parseAdminTotalPriceEur(totalPriceEur);
   const priceChanged =
     mode === "edit" &&
     booking != null &&
-    Math.abs(computedPrice - (booking.total_price_eur ?? 0)) > 0.009;
+    parsedTotalPrice != null &&
+    Math.abs(parsedTotalPrice - (booking.total_price_eur ?? 0)) > 0.009;
   const priceIncrease =
-    priceChanged && computedPrice > (booking?.total_price_eur ?? 0);
+    priceChanged &&
+    parsedTotalPrice != null &&
+    parsedTotalPrice > (booking?.total_price_eur ?? 0);
   const creditCost = creditsForBookingPrice(computedPrice);
   const creditsToApply =
     creditAvailable == null
@@ -262,6 +274,11 @@ export function BookingCalendarDialog({
 
   const isMusicaInsiemeCreate =
     mode === "create" && bookingKind === "musica_insieme";
+
+  useEffect(() => {
+    if (mode !== "create" || isMusicaInsiemeCreate) return;
+    setTotalPriceEur(computedPrice.toFixed(2));
+  }, [computedPrice, isMusicaInsiemeCreate, mode]);
 
   useEffect(() => {
     if (!priceChanged) {
@@ -345,6 +362,7 @@ export function BookingCalendarDialog({
           endAt,
           notes,
           microphoneCount,
+          proviDaSolo,
         });
         if (!result.success) {
           setError(result.errorMessage ?? "Creazione non riuscita.");
@@ -353,6 +371,33 @@ export function BookingCalendarDialog({
         if (!result.bookingId) {
           setError("Prenotazione creata ma ID non disponibile.");
           return;
+        }
+
+        const createTotal = parseAdminTotalPriceEur(totalPriceEur);
+        if (
+          createTotal != null &&
+          Math.abs(createTotal - (result.totalPriceEur ?? computedPrice)) >
+            0.009
+        ) {
+          const pricePatch = await adminUpdateBooking(
+            supabase,
+            result.bookingId,
+            {
+              roomId,
+              startAt,
+              endAt,
+              notes,
+              proviDaSolo,
+              totalPriceOverrideEur: createTotal,
+            },
+          );
+          if (!pricePatch.success) {
+            setError(
+              pricePatch.errorMessage ??
+                "Prenotazione creata ma importo personalizzato non salvato.",
+            );
+            return;
+          }
         }
 
         await requestBookingCalendarSync(result.bookingId);
@@ -415,6 +460,11 @@ export function BookingCalendarDialog({
 
       if (!booking) return;
 
+      if (parsedTotalPrice == null) {
+        setError("Inserisci un importo totale valido.");
+        return;
+      }
+
       if (priceChanged && !settlementMethod) {
         setError("Seleziona come saldare la differenza di prezzo.");
         return;
@@ -426,6 +476,8 @@ export function BookingCalendarDialog({
         endAt,
         notes,
         microphoneCount,
+        proviDaSolo,
+        totalPriceOverrideEur: parsedTotalPrice,
         settlementMethod: priceChanged ? settlementMethod ?? undefined : undefined,
       });
 
@@ -874,27 +926,32 @@ export function BookingCalendarDialog({
               />
             </div>
 
-            <p className="text-sm text-neutral-600">
-              {isMusicaInsiemeCreate ? (
-                <>
-                  Host:{" "}
-                  <span className="font-semibold text-neutral-900">
-                    {formatEuro(0)}
-                  </span>
-                  <span className="mt-0.5 block text-xs text-neutral-500">
-                    Tariffa sala stimata {formatEuro(computedPrice)} — ripartita
-                    tra i partecipanti paganti.
-                  </span>
-                </>
-              ) : (
-                <>
-                  Totale stimato:{" "}
-                  <span className="font-semibold text-neutral-900">
-                    {formatEuro(computedPrice)}
-                  </span>
-                </>
-              )}
-            </p>
+            {!isMusicaInsiemeCreate ? (
+              <AdminBookingProviPriceFields
+                idPrefix="calendar-dialog"
+                selectedRoom={selectedRoom}
+                durationMinutes={durationMinutes}
+                computedPrice={computedPrice}
+                proviDaSolo={proviDaSolo}
+                onProviDaSoloChange={setProviDaSolo}
+                totalPriceEur={totalPriceEur}
+                onTotalPriceEurChange={setTotalPriceEur}
+                onApplyComputedPrice={() =>
+                  setTotalPriceEur(computedPrice.toFixed(2))
+                }
+              />
+            ) : (
+              <p className="text-sm text-neutral-600">
+                Host:{" "}
+                <span className="font-semibold text-neutral-900">
+                  {formatEuro(0)}
+                </span>
+                <span className="mt-0.5 block text-xs text-neutral-500">
+                  Tariffa sala stimata {formatEuro(computedPrice)} — ripartita
+                  tra i partecipanti paganti.
+                </span>
+              </p>
+            )}
 
             {priceChanged ? (
               <SettlementMethodPicker

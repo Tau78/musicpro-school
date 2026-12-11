@@ -27,6 +27,10 @@ import {
   utcIsoToRomeLocalInput,
 } from "@musicpro/database";
 
+import {
+  AdminBookingProviPriceFields,
+  parseAdminTotalPriceEur,
+} from "@/components/admin/admin-booking-provi-price-fields";
 import { BookingEmailLogPanel } from "@/components/admin/booking-email-log-panel";
 import { SettlementMethodPicker } from "@/components/admin/settlement-method-picker";
 import { requestBookingCalendarSync } from "@/lib/calendar/sync-booking";
@@ -103,6 +107,10 @@ export function BookingAdminDetail({ booking, rooms }: BookingAdminDetailProps) 
       ),
   );
   const [notes, setNotes] = useState(booking.notes ?? "");
+  const [proviDaSolo, setProviDaSolo] = useState(Boolean(booking.provi_da_solo));
+  const [totalPriceEur, setTotalPriceEur] = useState(() =>
+    String(booking.total_price_eur ?? ""),
+  );
   const [settlementMethod, setSettlementMethod] =
     useState<SettlementMethod | null>(null);
   const [auditLog, setAuditLog] = useState<BookingAuditLogEntry[]>([]);
@@ -138,10 +146,7 @@ export function BookingAdminDetail({ booking, rooms }: BookingAdminDetailProps) 
   const computedPrice = useMemo(() => {
     if (!selectedRoom) return booking.total_price_eur ?? 0;
     let price = calculateBookingPrice(selectedRoom, durationMinutes);
-    if (
-      booking.provi_da_solo &&
-      selectedRoom.provi_da_solo_discount_eur > 0
-    ) {
+    if (proviDaSolo && selectedRoom.provi_da_solo_discount_eur > 0) {
       price = Math.max(
         0,
         price -
@@ -152,12 +157,16 @@ export function BookingAdminDetail({ booking, rooms }: BookingAdminDetailProps) 
       );
     }
     return price;
-  }, [selectedRoom, durationMinutes, booking.provi_da_solo, booking.total_price_eur]);
+  }, [selectedRoom, durationMinutes, proviDaSolo, booking.total_price_eur]);
 
+  const parsedTotalPrice = parseAdminTotalPriceEur(totalPriceEur);
   const priceChanged =
-    Math.abs(computedPrice - (booking.total_price_eur ?? 0)) > 0.009;
+    parsedTotalPrice != null &&
+    Math.abs(parsedTotalPrice - (booking.total_price_eur ?? 0)) > 0.009;
   const priceIncrease =
-    priceChanged && computedPrice > (booking.total_price_eur ?? 0);
+    priceChanged &&
+    parsedTotalPrice != null &&
+    parsedTotalPrice > (booking.total_price_eur ?? 0);
 
   useEffect(() => {
     let cancelled = false;
@@ -209,6 +218,12 @@ export function BookingAdminDetail({ booking, rooms }: BookingAdminDetailProps) 
     setError(null);
     setSuccess(null);
 
+    if (parsedTotalPrice == null) {
+      setSaving(false);
+      setError("Inserisci un importo totale valido.");
+      return;
+    }
+
     if (priceChanged && !settlementMethod) {
       setSaving(false);
       setError("Seleziona come saldare la differenza di prezzo.");
@@ -224,6 +239,8 @@ export function BookingAdminDetail({ booking, rooms }: BookingAdminDetailProps) 
         startAt,
         endAt,
         notes,
+        proviDaSolo,
+        totalPriceOverrideEur: parsedTotalPrice,
         settlementMethod: priceChanged ? settlementMethod ?? undefined : undefined,
       });
 
@@ -605,6 +622,20 @@ export function BookingAdminDetail({ booking, rooms }: BookingAdminDetailProps) 
           </div>
         </div>
 
+        <AdminBookingProviPriceFields
+          idPrefix={`detail-${booking.id}`}
+          selectedRoom={selectedRoom}
+          durationMinutes={durationMinutes}
+          computedPrice={computedPrice}
+          proviDaSolo={proviDaSolo}
+          onProviDaSoloChange={setProviDaSolo}
+          totalPriceEur={totalPriceEur}
+          onTotalPriceEurChange={setTotalPriceEur}
+          onApplyComputedPrice={() =>
+            setTotalPriceEur(computedPrice.toFixed(2))
+          }
+        />
+
         <div>
           <label htmlFor="notes" className="block text-sm font-medium text-neutral-700">
             Note interne
@@ -617,15 +648,6 @@ export function BookingAdminDetail({ booking, rooms }: BookingAdminDetailProps) 
             className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
             placeholder="Note visibili in anagrafica prenotazione"
           />
-        </div>
-
-        <div className="rounded-lg border border-neutral-100 bg-neutral-50 px-4 py-3 text-sm">
-          <p className="text-neutral-600">
-            Nuovo totale stimato:{" "}
-            <span className="font-semibold text-neutral-900">
-              {formatEuro(computedPrice)}
-            </span>
-          </p>
         </div>
 
         {priceChanged && (
