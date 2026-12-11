@@ -13,6 +13,7 @@ import {
   instrumentBySlug,
 } from "./config";
 import { quotaCentsForGiftYear } from "./quota-amount";
+import { isGiftMusicSandboxBuyerEmail } from "./sandbox-demo";
 import type { GiftWizardPayload } from "./validators";
 import { generateVoucherCode } from "./voucher-code";
 
@@ -45,6 +46,8 @@ export async function createMusicGiftCheckout(
   const totalCents = quotaCents + packsCents;
   const lessonCount = payload.packCount * giftPackHours();
 
+  const sandboxDemo = isGiftMusicSandboxBuyerEmail(payload.buyerEmail);
+
   let beneficiary;
   try {
     beneficiary = await findOrCreateGiftBeneficiaryMember({
@@ -52,6 +55,7 @@ export async function createMusicGiftCheckout(
       lastName: payload.recipientLastName,
       email: payload.recipientEmail,
       phone: payload.recipientPhone,
+      sandboxDemo,
     });
   } catch (err) {
     return {
@@ -111,6 +115,16 @@ export async function createMusicGiftCheckout(
     codice: voucherCode,
   });
 
+  if (sandboxDemo) {
+    return completeSandboxMusicGiftCheckout({
+      service,
+      orderId: order.id,
+      voucherCode,
+      amountCents: totalCents,
+      grazieUrl: returnUrl,
+    });
+  }
+
   const mint = await mintNexiPayment({
     flow: "music_gift",
     amountCents: totalCents,
@@ -152,6 +166,72 @@ export async function createMusicGiftCheckout(
     paymentUrl: mint.url,
     orderId: order.id,
     voucherCode,
+  };
+}
+
+async function completeSandboxMusicGiftCheckout(input: {
+  service: ReturnType<typeof createServiceRoleClient>;
+  orderId: string;
+  voucherCode: string;
+  amountCents: number;
+  grazieUrl: string;
+}): Promise<
+  | { success: true; paymentUrl: string; orderId: string; voucherCode: string }
+  | { success: false; message: string }
+> {
+  const sandboxCodTrans = `SANDBOX-DEMO-${input.voucherCode}`.slice(0, 30);
+
+  const { data: rpcRaw, error: rpcError } = await input.service.rpc(
+    "apply_music_gift_payment" as never,
+    {
+      p_gift_order_id: input.orderId,
+      p_amount_cents: input.amountCents,
+    } as never,
+  );
+
+  const rpc =
+    rpcRaw && typeof rpcRaw === "object" && !Array.isArray(rpcRaw)
+      ? (rpcRaw as { success?: boolean; message?: string })
+      : null;
+  const ok = !rpcError && rpc?.success === true;
+
+  if (!ok) {
+    const message =
+      rpcError?.message ||
+      (typeof rpc?.message === "string" ? rpc.message : null) ||
+      "Impossibile chiudere l'ordine demo.";
+    await input.service
+      .from("music_gift_orders")
+      .update({
+        status: "cancelled",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", input.orderId);
+    return { success: false, message };
+  }
+
+  await input.service
+    .from("music_gift_orders")
+    .update({
+      nexi_cod_trans: sandboxCodTrans,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", input.orderId);
+
+  // Best-effort: ricevute TEST + email acquirente; non bloccare la grazie page.
+  // Dynamic import evita ciclo gift-order-service ↔ gift-email.
+  try {
+    const { completeMusicGiftOrderEmails } = await import("./gift-email");
+    await completeMusicGiftOrderEmails(input.orderId);
+  } catch {
+    /* ignore — ordine già paid */
+  }
+
+  return {
+    success: true,
+    paymentUrl: input.grazieUrl,
+    orderId: input.orderId,
+    voucherCode: input.voucherCode,
   };
 }
 

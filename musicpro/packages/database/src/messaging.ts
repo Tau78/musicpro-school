@@ -171,6 +171,28 @@ export type EmailAttachment = {
   contentBase64: string;
 };
 
+export type RegisteredEmailDeliverFn = (params: {
+  from: string;
+  to: string;
+  cc?: string[];
+  subject: string;
+  body: string;
+  html?: string;
+  attachments?: EmailAttachment[];
+}) => Promise<EmailSendOutcome>;
+
+/**
+ * Trasporto server (es. Google SMTP da `@musicpro/web`) — niente nodemailer
+ * nel package database (evita bundle client/edge).
+ */
+let registeredEmailDeliverer: RegisteredEmailDeliverFn | null = null;
+
+export function registerEmailDeliverer(
+  fn: RegisteredEmailDeliverFn | null,
+): void {
+  registeredEmailDeliverer = fn;
+}
+
 async function sendEmailViaResend(params: {
   from: string;
   to: string;
@@ -224,6 +246,48 @@ async function sendEmailViaResend(params: {
   return { ok: true };
 }
 
+/**
+ * Resend se configurato, altrimenti trasporto registrato (Google SMTP dal web).
+ * Non fallisce con «RESEND_API_KEY non configurata» se il fallback funziona.
+ */
+async function deliverSingleEmail(params: {
+  from: string;
+  to: string;
+  cc?: string[];
+  subject: string;
+  body: string;
+  html?: string;
+  attachments?: EmailAttachment[];
+}): Promise<{ ok: true } | { ok: false; error: string; skipped?: boolean }> {
+  const hasResend = resendConfigured();
+  const fallback = registeredEmailDeliverer;
+
+  if (hasResend) {
+    const resend = await sendEmailViaResend(params);
+    if (resend.ok) return resend;
+    if (fallback) {
+      const alt = await fallback(params);
+      if (alt.ok) return alt;
+      return {
+        ok: false,
+        error: `${resend.error}; ${"error" in alt ? alt.error : "fallback fail"}`,
+      };
+    }
+    return resend;
+  }
+
+  if (fallback) {
+    return fallback(params);
+  }
+
+  return {
+    ok: false,
+    skipped: true,
+    error:
+      "Nessun trasporto email. Configura GOOGLE_SMTP_USER / GOOGLE_SMTP_APP_PASSWORD (già usati per l'iscrizione) oppure RESEND_API_KEY.",
+  };
+}
+
 type EmailBatchItem = {
   memberId: string;
   to: string;
@@ -251,26 +315,25 @@ async function deliverEmails(
   const apiKey = process.env.RESEND_API_KEY?.trim();
 
   if (!apiKey) {
-    if (!fallback) {
-      for (const item of items) {
-        outcomes.set(item.memberId, {
-          ok: false,
-          skipped: true,
-          error: "Nessun trasporto email configurato",
-        });
-      }
-      return { outcomes, pendingIds };
-    }
+    const deliverOne =
+      fallback ??
+      (async (item: { to: string; subject: string; body: string }) =>
+        deliverSingleEmail({
+          from,
+          to: item.to,
+          subject: item.subject,
+          body: item.body,
+        }));
 
     for (let i = 0; i < items.length; i++) {
       if (Date.now() >= deadlineMs) {
-        pendingIds.push(...items.slice(i).map((item) => item.memberId));
+        pendingIds.push(...items.slice(i).map((row) => row.memberId));
         break;
       }
       const item = items[i]!;
       outcomes.set(
         item.memberId,
-        await fallback({
+        await deliverOne({
           to: item.to,
           subject: item.subject,
           body: item.body,
@@ -409,7 +472,7 @@ export type SendSingleEmailResult =
   | { ok: false; error: string; skipped?: boolean };
 
 /**
- * Invio email singolo via Resend (niente campagna). Se manca la chiave, skipped.
+ * Invio email singolo (Resend se presente, altrimenti Google SMTP).
  */
 export async function sendSingleEmail(
   client: MessagingClient,
@@ -423,7 +486,7 @@ export async function sendSingleEmail(
   const cc = (input.cc ?? [])
     .map((address) => address.trim().toLowerCase())
     .filter((address) => address.length > 0 && address !== to.toLowerCase());
-  return sendEmailViaResend({
+  return deliverSingleEmail({
     from,
     to,
     cc,

@@ -6,6 +6,7 @@ import {
 } from "@musicpro/database";
 
 import { canManageBookings } from "@/lib/admin/roles";
+import { ensureGoogleSmtpEmailDeliverer } from "@/lib/email/register-google-smtp-deliverer";
 import { issueAndEmailReceiptForRoomBooking } from "@/lib/lezioni/issue-receipt-copy";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
@@ -17,6 +18,7 @@ type RouteContext = {
 };
 
 export async function POST(_request: NextRequest, context: RouteContext) {
+  ensureGoogleSmtpEmailDeliverer();
   const { bookingId } = await context.params;
 
   if (!bookingId) {

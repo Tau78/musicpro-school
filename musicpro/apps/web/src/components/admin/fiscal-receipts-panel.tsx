@@ -3,10 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
-  emailFiscalReceiptCopy,
   fiscalReceiptsCsv,
   formatEuro,
-  getFiscalReceipt,
   FISCAL_RECEIPT_SECTION_CODES,
   fiscalReceiptSectionFilterCodes,
   fiscalReceiptSectionLabel,
@@ -22,7 +20,6 @@ import {
   updateFiscalReceiptFields,
 } from "@/lib/admin/fiscal-receipt-mutations";
 import { SettingsPageHeader } from "@/components/admin/settings-page-chrome";
-import { generateFiscalReceiptPdf } from "@/lib/lezioni/fiscal-receipt-pdf";
 import { createClient } from "@/lib/supabase/client";
 
 type ReceiptStatus = FiscalReceiptRow["status"] | "annullata";
@@ -135,15 +132,6 @@ function statusLabel(status: ReceiptStatus): string {
 
 function receiptSection(row: FiscalReceiptRow): string {
   return row.section?.trim() || row.code.split("/")[0]?.trim() || "SCH";
-}
-
-function bytesToBase64(bytes: Uint8Array): string {
-  const chunkSize = 0x8000;
-  const chunks: string[] = [];
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    chunks.push(String.fromCharCode(...bytes.subarray(i, i + chunkSize)));
-  }
-  return btoa(chunks.join(""));
 }
 
 function downloadTextFile(filename: string, contents: string, type: string) {
@@ -272,29 +260,28 @@ export function FiscalReceiptsPanel({
     setError(null);
     setNotice(null);
     try {
-      const pdf = await generateFiscalReceiptPdf(row);
-      const result = await emailFiscalReceiptCopy(supabase, {
-        receiptId: row.id,
-        attachments: [
-          {
-            filename: pdf.filename,
-            contentBase64: bytesToBase64(pdf.bytes),
-          },
-        ],
-      });
-      if (!result.success) {
-        setError(result.errorMessage ?? "Impossibile inviare la copia.");
+      const res = await fetch(
+        `/api/admin/fiscal-receipts/${encodeURIComponent(row.id)}/email`,
+        { method: "POST" },
+      );
+      const payload = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        message?: string;
+        warnings?: string[];
+      };
+      if (!res.ok || !payload.success) {
+        setError(payload.message ?? "Impossibile inviare la copia.");
         return;
       }
       const extra =
-        result.warnings && result.warnings.length > 0
-          ? ` ${result.warnings.join(" ")}`
+        payload.warnings && payload.warnings.length > 0
+          ? ` ${payload.warnings.join(" ")}`
           : "";
       setNotice(`Copia di ${row.code} inviata alla famiglia.${extra}`);
       await loadRows();
     } catch (err: unknown) {
       setError(
-        err instanceof Error ? err.message : "Impossibile generare il PDF.",
+        err instanceof Error ? err.message : "Impossibile inviare la copia.",
       );
     } finally {
       setBusyId(null);
@@ -317,22 +304,17 @@ export function FiscalReceiptsPanel({
 
     let emailed = false;
     try {
-      const fresh = await getFiscalReceipt(supabase, replaced.id);
-      if (fresh) {
-        const pdf = await generateFiscalReceiptPdf(fresh);
-        const mailed = await emailFiscalReceiptCopy(supabase, {
-          receiptId: fresh.id,
-          attachments: [
-            {
-              filename: pdf.filename,
-              contentBase64: bytesToBase64(pdf.bytes),
-            },
-          ],
-        });
-        emailed = mailed.success;
-        if (!mailed.success && mailed.errorMessage) {
-          setError(mailed.errorMessage);
-        }
+      const res = await fetch(
+        `/api/admin/fiscal-receipts/${encodeURIComponent(replaced.id)}/email`,
+        { method: "POST" },
+      );
+      const payload = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        message?: string;
+      };
+      emailed = Boolean(res.ok && payload.success);
+      if (!emailed && payload.message) {
+        setError(payload.message);
       }
     } catch (err: unknown) {
       setError(

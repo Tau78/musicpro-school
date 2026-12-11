@@ -471,6 +471,7 @@ export type {
 } from "./templates";
 export {
   applyMessagePlaceholders,
+  registerEmailDeliverer,
   sendBulkMessages,
   sendLessonFamilyEmail,
   sendSingleEmail,
@@ -479,6 +480,7 @@ export type {
   EmailAttachment,
   MessageChannel,
   PlaceholderContext,
+  RegisteredEmailDeliverFn,
   SendBulkMessageInput,
   SendBulkMessageResult,
   SendSingleEmailInput,

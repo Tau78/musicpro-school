@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type { GiftInstrumentSlug } from "@/lib/regalo-musica/config";
 import type { GiftDeliveryMode } from "@/lib/regalo-musica/delivery-mode";
+import { isGiftMusicSandboxBuyerEmail } from "@/lib/regalo-musica/sandbox-demo";
 
 type PricingInfo = {
   fiscalYear: number;
@@ -93,6 +94,7 @@ export function GiftWizard() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [payLoading, setPayLoading] = useState(false);
+  const sandboxDemo = isGiftMusicSandboxBuyerEmail(data.buyerEmail);
 
   useEffect(() => {
     let cancelled = false;
@@ -569,9 +571,18 @@ export function GiftWizard() {
             </li>
             <li className="font-semibold">Totale: {formatEuro(totals.total)}</li>
           </ul>
-          <p className="text-xs text-neutral-600">
-            Pagamento sicuro con carta (Nexi). Dopo il pagamento ricevi conferma via email.
-          </p>
+          {sandboxDemo ? (
+            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+              Account demo: conclusione in sandbox con dati fittizi, senza
+              pagamento reale. Usa un&apos;email inventata per chi riceve il
+              regalo.
+            </p>
+          ) : (
+            <p className="text-xs text-neutral-600">
+              Pagamento sicuro con carta (Nexi). Dopo il pagamento ricevi conferma
+              via email.
+            </p>
+          )}
         </div>
       ) : null}
 
@@ -623,7 +634,13 @@ export function GiftWizard() {
             disabled={payLoading}
             onClick={() => void startPayment()}
           >
-            {payLoading ? "Reindirizzamento…" : "Paga con carta"}
+            {payLoading
+              ? sandboxDemo
+                ? "Chiusura demo…"
+                : "Reindirizzamento…"
+              : sandboxDemo
+                ? "Concludi in sandbox"
+                : "Paga con carta"}
           </button>
         )}
       </div>
