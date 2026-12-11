@@ -83,7 +83,13 @@ function bookingDayRome(startAt: string): string {
   }).format(new Date(startAt));
 }
 
+/** Stats sale: solo prenotazioni con pagamento effettivamente registrato. */
+function isPaidBookingForStats(booking: AdminBookingListItem): boolean {
+  return booking.payment_status === "paid";
+}
+
 function bookingRevenueEur(booking: AdminBookingListItem): number {
+  if (!isPaidBookingForStats(booking)) return 0;
   const price = Number(booking.total_price_eur ?? 0);
   if (price > 0) return price;
   const used = Number(booking.credits_used ?? 0);
@@ -234,6 +240,7 @@ function buildColumnStats(
     let count = 0;
     let eur = 0;
     for (const booking of bookings) {
+      if (!isPaidBookingForStats(booking)) continue;
       const name = booking.room?.name ?? "";
       if (!col.match(name)) continue;
       count += 1;
@@ -411,15 +418,23 @@ export function AdminStatsDashboard() {
     };
   }, [supabase, range.from, range.to, prev.from, prev.to]);
 
-  const currentCount = bookings.length;
-  const previousCount = prevBookings.length;
-  const currentEur = useMemo(
-    () => bookings.reduce((sum, row) => sum + bookingRevenueEur(row), 0),
+  const paidBookings = useMemo(
+    () => bookings.filter(isPaidBookingForStats),
     [bookings],
   );
-  const previousEur = useMemo(
-    () => prevBookings.reduce((sum, row) => sum + bookingRevenueEur(row), 0),
+  const paidPrevBookings = useMemo(
+    () => prevBookings.filter(isPaidBookingForStats),
     [prevBookings],
+  );
+  const currentCount = paidBookings.length;
+  const previousCount = paidPrevBookings.length;
+  const currentEur = useMemo(
+    () => paidBookings.reduce((sum, row) => sum + bookingRevenueEur(row), 0),
+    [paidBookings],
+  );
+  const previousEur = useMemo(
+    () => paidPrevBookings.reduce((sum, row) => sum + bookingRevenueEur(row), 0),
+    [paidPrevBookings],
   );
 
   const days = useMemo(() => {
@@ -446,27 +461,27 @@ export function AdminStatsDashboard() {
   }
 
   const byDay = useMemo(
-    () => countsByDay(bookings, days),
-    [bookings, days],
+    () => countsByDay(paidBookings, days),
+    [paidBookings, days],
   );
 
   const prevByDay = useMemo(() => {
-    const full = countsByDay(prevBookings, prevDaysFull);
+    const full = countsByDay(paidPrevBookings, prevDaysFull);
     if (full.length === days.length) return full;
     if (full.length > days.length) {
       return full.slice(full.length - days.length);
     }
     return [...Array(days.length - full.length).fill(0), ...full];
-  }, [prevBookings, prevDaysFull, days.length]);
+  }, [paidPrevBookings, prevDaysFull, days.length]);
 
   const columns = useMemo(
-    () => buildColumnStats(bookings, enrollments),
-    [bookings, enrollments],
+    () => buildColumnStats(paidBookings, enrollments),
+    [paidBookings, enrollments],
   );
 
   const prevColumns = useMemo(
-    () => buildColumnStats(prevBookings, prevEnrollments),
-    [prevBookings, prevEnrollments],
+    () => buildColumnStats(paidPrevBookings, prevEnrollments),
+    [paidPrevBookings, prevEnrollments],
   );
 
   const prevColumnByKey = useMemo(
@@ -563,7 +578,7 @@ export function AdminStatsDashboard() {
         <>
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
             <KpiCard
-              title="Prenotazioni"
+              title="Prenotazioni pagate"
               value={currentCount}
               previous={previousCount}
               format={(n) => String(n)}

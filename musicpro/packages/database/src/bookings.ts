@@ -2916,9 +2916,98 @@ export function bookingAuditActionLabel(action: string): string {
   switch (action) {
     case "admin_update":
       return "Modifica admin";
+    case "cash_paid":
+      return "Incasso contanti";
     default:
       return action;
   }
+}
+
+export type MarkRoomBookingCashPaidResult = {
+  success: boolean;
+  bookingId?: string;
+  alreadyPaid?: boolean;
+  errorMessage?: string;
+};
+
+/**
+ * Staff: segna prenotazione sala come pagata in contanti (paid_at + method cash).
+ * Non emette la ricevuta — lo fa il chiamante dopo il successo.
+ */
+export async function markRoomBookingCashPaid(
+  client: BookingsClient,
+  bookingId: string,
+  actorMemberId?: string | null,
+): Promise<MarkRoomBookingCashPaidResult> {
+  const id = bookingId.trim();
+  if (!id) {
+    return { success: false, errorMessage: "ID prenotazione mancante." };
+  }
+
+  const { data: booking, error } = await client
+    .from("bookings")
+    .select("id, status, payment_status, payment_method, total_price_eur, paid_at")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) {
+    return { success: false, errorMessage: error.message };
+  }
+  if (!booking) {
+    return { success: false, errorMessage: "Prenotazione non trovata." };
+  }
+  if (booking.status === "cancelled") {
+    return { success: false, errorMessage: "Prenotazione annullata." };
+  }
+  if (booking.payment_status === "paid") {
+    return { success: true, bookingId: booking.id, alreadyPaid: true };
+  }
+  if (booking.payment_status === "refunded") {
+    return {
+      success: false,
+      errorMessage: "Prenotazione rimborsata — non si può registrare un incasso.",
+    };
+  }
+
+  const amount = Number(booking.total_price_eur ?? 0);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return {
+      success: false,
+      errorMessage: "Importo non valido per l'incasso contanti.",
+    };
+  }
+
+  const paidAt = new Date().toISOString();
+  const { error: updateError } = await client
+    .from("bookings")
+    .update({
+      status: "confirmed",
+      payment_status: "paid",
+      payment_method: "cash",
+      paid_at: paidAt,
+      payment_link_url: null,
+      payment_link_id: null,
+      updated_at: paidAt,
+    } as never)
+    .eq("id", id)
+    .neq("payment_status", "paid");
+
+  if (updateError) {
+    return { success: false, errorMessage: updateError.message };
+  }
+
+  await client.from("booking_audit_log").insert({
+    booking_id: id,
+    actor_member_id: actorMemberId ?? null,
+    action: "cash_paid",
+    changes: {
+      payment_status: { old: booking.payment_status, new: "paid" },
+      payment_method: { old: booking.payment_method, new: "cash" },
+      paid_at: { old: booking.paid_at, new: paidAt },
+    },
+  } as never);
+
+  return { success: true, bookingId: id };
 }
 
 /** Converte datetime-local (Europe/Rome) in ISO UTC. */
