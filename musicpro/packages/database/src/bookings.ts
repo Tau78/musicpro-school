@@ -2857,6 +2857,26 @@ export async function listBookingEmailLog(
   }));
 }
 
+/** Destinatari To da `recipient_email` in log (può essere `a@x.it (cc: b@y.it)`). */
+export function parseBookingEmailLogRecipients(recipientEmail: string): string[] {
+  const withoutCc = recipientEmail
+    .trim()
+    .replace(/\s*\(cc:[^)]*\)\s*$/i, "")
+    .trim();
+  return withoutCc
+    .split(",")
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+function bookingEmailLogTargetsMember(
+  recipientEmail: string,
+  member: string,
+): boolean {
+  if (!member) return false;
+  return parseBookingEmailLogRecipients(recipientEmail).includes(member);
+}
+
 /** Riga sintetica per admin: ultimo invio al socio (se email nota). */
 export function summarizeMemberBookingEmail(
   entries: BookingEmailLogEntry[],
@@ -2870,8 +2890,8 @@ export function summarizeMemberBookingEmail(
     .trim()
     .toLowerCase();
   const memberRows = member
-    ? entries.filter(
-        (row) => row.recipientEmail.trim().toLowerCase() === member,
+    ? entries.filter((row) =>
+        bookingEmailLogTargetsMember(row.recipientEmail, member),
       )
     : entries.filter((row) => !row.subject.startsWith("Nuova prenotazione"));
 
