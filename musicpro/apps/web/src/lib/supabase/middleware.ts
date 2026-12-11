@@ -14,6 +14,7 @@ const PUBLIC_PATHS = [
   "/auth/callback",
   "/auth/confirm",
   "/prenotazioni",
+  "/regala-musica",
 ];
 const AUTH_PATHS = ["/login", "/signup"];
 const PROTECTED_PREFIXES = ["/dashboard", "/admin"];
@@ -21,6 +22,9 @@ const ONBOARDING_PATHS = ["/onboarding", "/invite"];
 
 function isPublicPath(pathname: string): boolean {
   if (PUBLIC_PATHS.includes(pathname)) {
+    return true;
+  }
+  if (pathname.startsWith("/regala-musica/")) {
     return true;
   }
 

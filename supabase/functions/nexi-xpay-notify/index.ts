@@ -47,6 +47,56 @@ function completaInvioUrl(): string {
   return DEFAULT_ISCRIZIONE_COMPLETA_URL;
 }
 
+function completaRegaloMusicaUrl(): string {
+  const origin = internalAppUrl(edgeUrlEnvFromDeno()).replace(/\/$/, '');
+  if (origin) return `${origin}/api/regalo-musica/completa`;
+  return 'https://school.musicproeventi.it/api/regalo-musica/completa';
+}
+
+function triggerCompletaRegaloMusica(orderId: string): boolean {
+  const id = orderId.trim();
+  if (!id) return false;
+  const secret = iscrizioneInternalSecret();
+  if (!secret) {
+    console.error('[nexi-xpay-notify] regalo musica skip: secret assente');
+    return false;
+  }
+  const url = completaRegaloMusicaUrl();
+  const run = async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12_000);
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${secret}`,
+          'x-iscrizione-internal-secret': secret,
+        },
+        body: JSON.stringify({ orderId: id }),
+        signal: controller.signal,
+      });
+      if (!res.ok) {
+        console.error('[nexi-xpay-notify] regalo musica HTTP', res.status, await res.text());
+      }
+    } catch (err) {
+      console.error(
+        '[nexi-xpay-notify] regalo musica',
+        err instanceof Error ? err.message : String(err),
+      );
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  const pending = run();
+  try {
+    EdgeRuntime.waitUntil(pending);
+  } catch {
+    void pending;
+  }
+  return true;
+}
+
 function triggerCompletaInvioIscrizione(enrollmentId: string): boolean {
   const id = enrollmentId.trim();
   if (!id) return false;
@@ -313,6 +363,23 @@ Deno.serve(async (req) => {
     if (paymentId) triggerLessonPackReceipt(paymentId);
     const iscrizioneId = String(result.enrollment_id ?? '').trim();
     if (iscrizioneId) triggerCompletaInvioIscrizione(iscrizioneId);
+  }
+
+  if (flow === 'music_gift' && !duplicate) {
+    const giftOrderId = String(result.music_gift_order_id ?? '').trim();
+    if (giftOrderId) {
+      triggerCompletaRegaloMusica(giftOrderId);
+    } else {
+      const { data: orderRow } = await service
+        .from('nexi_payment_orders')
+        .select('metadata')
+        .eq('provider_payment_id', codTrans)
+        .maybeSingle();
+      const fromMeta = String(
+        (orderRow?.metadata as Record<string, unknown> | null)?.music_gift_order_id ?? '',
+      ).trim();
+      if (fromMeta) triggerCompletaRegaloMusica(fromMeta);
+    }
   }
 
   return ackOk(duplicate ? 'duplicate' : 'paid');
