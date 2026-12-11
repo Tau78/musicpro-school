@@ -3,8 +3,8 @@ import fs from "node:fs";
 import sharp from "sharp";
 
 import {
-  regaloAssetRoot,
   templateFileForDelivery,
+  voucherFontPath,
   voucherLayoutPath,
 } from "./asset-paths";
 import type { GiftDeliveryMode } from "./delivery-mode";
@@ -66,8 +66,7 @@ function lineDisplayText(
 }
 
 function fontBase64(): string {
-  const path = `${regaloAssetRoot()}/assets/regalo-natale/fonts/AlfaSlabOne-Regular.ttf`;
-  return fs.readFileSync(path).toString("base64");
+  return fs.readFileSync(voucherFontPath()).toString("base64");
 }
 
 export type RenderGiftVoucherInput = {
