@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type { GiftInstrumentSlug } from "@/lib/regalo-musica/config";
+import type { GiftDeliveryMode } from "@/lib/regalo-musica/delivery-mode";
 
 type PricingInfo = {
   fiscalYear: number;
@@ -10,8 +11,23 @@ type PricingInfo = {
   packCents: number;
   packHours: number;
   maxPacks: number;
+  scheduleMaxIso?: string;
   instruments: Array<{ slug: string; label: string }>;
 };
+
+function buildNotifyIso(date: string, time: string): string {
+  if (!date.trim()) return "";
+  const t = time.trim() || "09:00";
+  return new Date(`${date}T${t}:00`).toISOString();
+}
+
+function localDateMaxFromIso(iso?: string): string | undefined {
+  if (!iso) return undefined;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return undefined;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
 
 type WizardState = {
   buyerFirstName: string;
@@ -25,7 +41,9 @@ type WizardState = {
   packCount: number;
   instrumentSlug: GiftInstrumentSlug | "";
   personalMessage: string;
-  deliveryMode: "email" | "pickup" | "";
+  deliveryMode: GiftDeliveryMode | "";
+  notifyDate: string;
+  notifyTime: string;
 };
 
 const inputClass =
@@ -38,6 +56,7 @@ const STEP_LABELS = [
   "Messaggio",
   "Anteprima",
   "Consegna",
+  "Data email",
   "Pagamento",
 ];
 
@@ -61,6 +80,8 @@ const initialState: WizardState = {
   instrumentSlug: "",
   personalMessage: "",
   deliveryMode: "",
+  notifyDate: "",
+  notifyTime: "09:00",
 };
 
 export function GiftWizard() {
@@ -140,8 +161,20 @@ export function GiftWizard() {
       }
     }
     if (step === 5) {
-      if (data.deliveryMode !== "email" && data.deliveryMode !== "pickup") {
+      if (
+        data.deliveryMode !== "musicpro_print" &&
+        data.deliveryMode !== "buyer_print" &&
+        data.deliveryMode !== "email_recipient"
+      ) {
         return "Scegli come consegnare il buono.";
+      }
+    }
+    if (step === 6) {
+      if (!data.notifyDate.trim()) {
+        return "Scegli la data per l'email al destinatario.";
+      }
+      if (!buildNotifyIso(data.notifyDate, data.notifyTime)) {
+        return "Data o ora non valida.";
       }
     }
     return null;
@@ -159,7 +192,7 @@ export function GiftWizard() {
           packCount: data.packCount,
           instrumentSlug: data.instrumentSlug,
           personalMessage: data.personalMessage,
-          deliveryMode: data.deliveryMode === "pickup" ? "pickup" : "email",
+          deliveryMode: data.deliveryMode || "buyer_print",
         }),
       });
       const json = (await res.json()) as {
@@ -204,19 +237,38 @@ export function GiftWizard() {
       setError(stepError);
       return;
     }
-    if (data.deliveryMode !== "email" && data.deliveryMode !== "pickup") {
-      setError("Scegli la consegna del buono.");
+    if (
+      data.deliveryMode !== "musicpro_print" &&
+      data.deliveryMode !== "buyer_print" &&
+      data.deliveryMode !== "email_recipient"
+    ) {
+      setError("Scegli come consegnare il buono.");
       return;
     }
     setPayLoading(true);
     setError(null);
+    const beneficiaryNotifyScheduledAt = buildNotifyIso(
+      data.notifyDate,
+      data.notifyTime,
+    );
     try {
       const res = await fetch("/api/regalo-musica/checkout", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          ...data,
+          buyerFirstName: data.buyerFirstName,
+          buyerLastName: data.buyerLastName,
+          buyerEmail: data.buyerEmail,
+          buyerPhone: data.buyerPhone,
+          recipientFirstName: data.recipientFirstName,
+          recipientLastName: data.recipientLastName,
+          recipientEmail: data.recipientEmail,
+          recipientPhone: data.recipientPhone,
+          packCount: data.packCount,
+          instrumentSlug: data.instrumentSlug,
+          personalMessage: data.personalMessage,
           deliveryMode: data.deliveryMode,
+          beneficiaryNotifyScheduledAt,
         }),
       });
       const json = (await res.json()) as {
@@ -412,7 +464,7 @@ export function GiftWizard() {
       {step === 4 ? (
         <div className="flex min-w-0 flex-col gap-3">
           <p className="text-sm text-neutral-700">
-            Anteprima con filigrana. Se ti piace, conferma e scegli come consegnarlo.
+            Anteprima con filigrana PREVIEW. Se ti piace, conferma e scegli come consegnarlo.
           </p>
           {previewLoading ? (
             <p className="text-sm text-neutral-600">Generazione anteprima…</p>
@@ -440,35 +492,74 @@ export function GiftWizard() {
       {step === 5 ? (
         <fieldset className="flex min-w-0 flex-col gap-2">
           <legend className="text-sm font-semibold text-[var(--brand)]">
-            Come consegnare il buono
+            Come consegni il buono?
           </legend>
           <label className="flex min-w-0 cursor-pointer gap-2 rounded-lg border p-3">
             <input
               type="radio"
               name="delivery"
-              checked={data.deliveryMode === "pickup"}
-              onChange={() => patch({ deliveryMode: "pickup" })}
+              checked={data.deliveryMode === "musicpro_print"}
+              onChange={() => patch({ deliveryMode: "musicpro_print" })}
             />
-            <span className="text-sm">
-              <strong>Ritiro in sede</strong> — stampa su pergamena MusicPro
-            </span>
+            <span className="text-sm font-medium">Lo stampa MusicPro</span>
           </label>
           <label className="flex min-w-0 cursor-pointer gap-2 rounded-lg border p-3">
             <input
               type="radio"
               name="delivery"
-              checked={data.deliveryMode === "email"}
-              onChange={() => patch({ deliveryMode: "email" })}
+              checked={data.deliveryMode === "buyer_print"}
+              onChange={() => patch({ deliveryMode: "buyer_print" })}
             />
-            <span className="text-sm">
-              <strong>Ricevilo via email</strong> — all&apos;indirizzo{" "}
-              <strong>tuo</strong>, per regalarlo quando vuoi (non spediamo al beneficiario).
-            </span>
+            <span className="text-sm font-medium">Lo stampi tu</span>
           </label>
+          <label className="flex min-w-0 cursor-pointer gap-2 rounded-lg border p-3">
+            <input
+              type="radio"
+              name="delivery"
+              checked={data.deliveryMode === "email_recipient"}
+              onChange={() => patch({ deliveryMode: "email_recipient" })}
+            />
+            <span className="text-sm font-medium">Lo invii via email</span>
+          </label>
+          <p className="text-xs leading-relaxed text-neutral-600">
+            L&apos;iscrizione a {data.recipientFirstName || "chi riceve il regalo"} parte
+            il giorno che scegli dopo.
+          </p>
         </fieldset>
       ) : null}
 
-      {step === 6 && totals && pricing ? (
+      {step === 6 ? (
+        <fieldset className="flex min-w-0 flex-col gap-2">
+          <legend className="text-sm font-semibold text-[var(--brand)]">
+            Quando inviamo l&apos;email a {data.recipientFirstName || "chi riceve il regalo"}?
+          </legend>
+          <p className="text-xs leading-relaxed text-neutral-600">
+            In quella data invieremo a {data.recipientFirstName || "il destinatario"} l&apos;invito
+            a completare l&apos;iscrizione
+            {data.deliveryMode === "email_recipient"
+              ? " (con il buono digitale)."
+              : " (solo link iscrizione, senza buono allegato)."}
+          </p>
+          <div className="flex min-w-0 flex-wrap gap-2">
+            <input
+              type="date"
+              className={`${inputClass} min-w-0 flex-1`}
+              value={data.notifyDate}
+              min={new Date().toISOString().slice(0, 10)}
+              max={localDateMaxFromIso(pricing?.scheduleMaxIso)}
+              onChange={(e) => patch({ notifyDate: e.target.value })}
+            />
+            <input
+              type="time"
+              className={`${inputClass} w-full min-w-0 sm:w-32`}
+              value={data.notifyTime}
+              onChange={(e) => patch({ notifyTime: e.target.value })}
+            />
+          </div>
+        </fieldset>
+      ) : null}
+
+      {step === 7 && totals && pricing ? (
         <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-4 text-sm">
           <p className="font-semibold text-[var(--brand)]">Riepilogo pagamento</p>
           <ul className="space-y-1 text-neutral-800">
@@ -494,7 +585,30 @@ export function GiftWizard() {
             Indietro
           </button>
         ) : null}
-        {step < STEP_LABELS.length - 1 ? (
+        {step === 4 ? (
+          <>
+            <button
+              type="button"
+              className="rounded-lg border border-[var(--brand)] px-4 py-2 text-sm font-medium text-[var(--brand)]"
+              onClick={() => {
+                setError(null);
+                setStep(3);
+              }}
+            >
+              Modifica messaggio
+            </button>
+            <button
+              type="button"
+              className="btn-brand flex-1 text-white"
+              onClick={() => {
+                setError(null);
+                setStep(5);
+              }}
+            >
+              Va bene
+            </button>
+          </>
+        ) : step < STEP_LABELS.length - 1 ? (
           <button
             type="button"
             className="btn-brand flex-1 text-white"

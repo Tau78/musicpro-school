@@ -54,6 +54,7 @@ const nextConfig: NextConfig = {
       "musicpro/apps/web/src/lib/reimbursements/assets/**/*",
       "assets/regalo-natale/templates/**/*",
       "assets/regalo-natale/voucher-layout.json",
+      "assets/regalo-natale/fonts/**/*",
     ],
   },
   serverExternalPackages: ["nodemailer", "sharp"],

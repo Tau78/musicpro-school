@@ -817,6 +817,60 @@ export async function emitFiscalReceiptForQuotaPayment(
   return ok(created.id);
 }
 
+export async function emitFiscalReceiptForMusicGiftPacks(
+  client: ReceiptsClient,
+  input: {
+    orderId: string;
+    memberId: string;
+    payeeName: string;
+    payeeEmail: string | null;
+    payeeTaxCode?: string | null;
+    amountEur: number;
+    packCount: number;
+    hoursPerPack: number;
+    issuedOn: string;
+    actorMemberId?: string | null;
+    pdfBase64?: string | null;
+  },
+): Promise<CourseMutationResult> {
+  const orderId = input.orderId.trim();
+  if (!orderId) return fail("Manca l'ordine regalo.");
+
+  const existingId = await findEmessaFiscalReceiptId(client, {
+    sourceType: "lesson_pack",
+    sourceId: orderId,
+  });
+  if (existingId) return ok(existingId);
+
+  const amountEur = toEur(input.amountEur);
+  if (amountEur <= 0) {
+    return fail("Importo pacchetti non valido per la ricevuta.");
+  }
+
+  const created = await insertReceiptWithLines(client, {
+    issuedOn: input.issuedOn,
+    paymentId: null,
+    sourceType: "lesson_pack",
+    sourceId: orderId,
+    memberId: input.memberId.trim(),
+    payeeName: input.payeeName.trim(),
+    payeeTaxCode: input.payeeTaxCode?.trim() || null,
+    payeeEmail: input.payeeEmail?.trim() || null,
+    amountEur,
+    method: "nexi",
+    lines: [
+      {
+        description: `Pacchetti lezioni regalo (${input.packCount} × ${input.hoursPerPack} ore)`,
+        amountEur,
+      },
+    ],
+    createdBy: input.actorMemberId ?? null,
+    pdfBase64: input.pdfBase64 ?? null,
+  });
+  if ("error" in created) return fail(created.error);
+  return ok(created.id);
+}
+
 export async function emitFiscalReceiptForCreditPurchase(
   client: ReceiptsClient,
   input: {

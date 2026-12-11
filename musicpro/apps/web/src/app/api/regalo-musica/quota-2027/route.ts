@@ -9,6 +9,7 @@ import {
   isGiftMusicCampaignEnabled,
 } from "@/lib/regalo-musica/config";
 import { quotaCentsForGiftYear } from "@/lib/regalo-musica/quota-amount";
+import { giftCampaignScheduleMaxDate } from "@/lib/regalo-musica/rome-schedule";
 
 export const runtime = "nodejs";
 
@@ -34,5 +35,6 @@ export async function GET() {
       slug: row.slug,
       label: row.label,
     })),
+    scheduleMaxIso: giftCampaignScheduleMaxDate().toISOString(),
   });
 }

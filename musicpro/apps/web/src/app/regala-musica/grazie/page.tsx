@@ -1,7 +1,12 @@
 import Link from "next/link";
 
 import { BrandLogo } from "@/components/brand/brand-logo";
+import {
+  giftDeliveryUsesSedeTemplate,
+  normalizeGiftDeliveryMode,
+} from "@/lib/regalo-musica/delivery-mode";
 import { loadMusicGiftOrder } from "@/lib/regalo-musica/gift-order-service";
+import { formatScheduleDateItalian } from "@/lib/regalo-musica/rome-schedule";
 
 type GraziePageProps = {
   searchParams: Promise<{
@@ -21,7 +26,12 @@ export default async function RegalaMusicaGraziePage({
 
   const order = orderId ? await loadMusicGiftOrder(orderId) : null;
   const paid = order?.status === "paid";
-  const pickup = order?.delivery_mode === "pickup";
+  const deliveryMode = order?.delivery_mode
+    ? normalizeGiftDeliveryMode(order.delivery_mode)
+    : null;
+  const pickup = deliveryMode
+    ? giftDeliveryUsesSedeTemplate(deliveryMode)
+    : false;
 
   return (
     <main className="min-h-screen bg-white">
@@ -62,6 +72,19 @@ export default async function RegalaMusicaGraziePage({
                 indirizzo, così puoi regalarlo quando vuoi.
               </p>
             )}
+            {order?.beneficiary_notify_scheduled_at ? (
+              <p>
+                Invieremo a{" "}
+                <strong>
+                  {order.recipient_first_name} {order.recipient_last_name}
+                </strong>{" "}
+                l&apos;email il{" "}
+                <strong>
+                  {formatScheduleDateItalian(order.beneficiary_notify_scheduled_at)}
+                </strong>
+                .
+              </p>
+            ) : null}
             <p>
               Il beneficiario dovrà completare l&apos;iscrizione associativa prima di
               usare le ore in scuola.

@@ -1,0 +1,109 @@
+{
+  "canvas": {
+    "width": 2480,
+    "height": 3508
+  },
+  "calibratedFrom": "Demo.jpg + gap scan before mic art",
+  "profiles": {
+    "email": {
+      "template": "pieno-per-email.jpg",
+      "whiteBand": [
+        1390,
+        1897
+      ],
+      "lines": [
+        {
+          "key": "buono",
+          "prefix": "BUONO DA",
+          "y": 1410,
+          "fontSize": 70,
+          "shadow": 3
+        },
+        {
+          "key": "lezioni",
+          "suffix": " LEZIONI",
+          "y": 1490,
+          "fontSize": 138,
+          "shadow": 5
+        },
+        {
+          "key": "strumento",
+          "prefix": "DI ",
+          "y": 1645,
+          "fontSize": 72,
+          "shadow": 3
+        }
+      ],
+      "auguri": {
+        "y": 1785,
+        "fontSize": 38
+      }
+    },
+    "sede": {
+      "template": "vuoto-per-sede.jpg",
+      "whiteBand": [
+        1390,
+        1961
+      ],
+      "lines": [
+        {
+          "key": "buono",
+          "prefix": "BUONO DA",
+          "y": 1420,
+          "fontSize": 70,
+          "shadow": 3
+        },
+        {
+          "key": "lezioni",
+          "suffix": " LEZIONI",
+          "y": 1500,
+          "fontSize": 148,
+          "shadow": 5
+        },
+        {
+          "key": "strumento",
+          "prefix": "DI ",
+          "y": 1665,
+          "fontSize": 72,
+          "shadow": 3
+        }
+      ],
+      "auguri": {
+        "y": 1805,
+        "fontSize": 38
+      }
+    }
+  },
+  "fontFamily": "Alfa Slab One",
+  "fontFile": "fonts/AlfaSlabOne-Regular.ttf",
+  "photoshopLayerStyle": {
+    "referenceLayer": "4 LEZIONI",
+    "gradientOverlay": {
+      "blendMode": "darkerColor",
+      "opacity": 24,
+      "style": "radial",
+      "reverse": true,
+      "scale": 150
+    },
+    "patternOverlay": {
+      "blendMode": "multiply",
+      "opacity": 100,
+      "scale": 71
+    },
+    "outerGlow": {
+      "blendMode": "normal",
+      "opacity": 15,
+      "sizePx": 33,
+      "technique": "softer"
+    },
+    "dropShadow": {
+      "blendMode": "normal",
+      "opacity": 43,
+      "angleDeg": 70,
+      "distancePx": 17,
+      "spreadPercent": 9,
+      "sizePx": 16
+    }
+  },
+  "linesStyle": "allRedLinesUseSameStack"
+}

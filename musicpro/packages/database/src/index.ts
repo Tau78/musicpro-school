@@ -823,6 +823,7 @@ export {
   emitFiscalReceiptForQuotaPayment,
   emitFiscalReceiptForCreditPurchase,
   emitFiscalReceiptForRoomBooking,
+  emitFiscalReceiptForMusicGiftPacks,
   fiscalReceiptsCsv,
   fiscalReceiptsXls,
   getFiscalReceipt,

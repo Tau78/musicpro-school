@@ -4,6 +4,11 @@ import {
   instrumentBySlug,
   type GiftInstrumentSlug,
 } from "./config";
+import {
+  normalizeGiftDeliveryMode,
+  type GiftDeliveryMode,
+} from "./delivery-mode";
+import { parseBeneficiaryNotifyAt } from "./rome-schedule";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/i;
 const PHONE_RE = /^[\d+\s()./-]{8,20}$/;
@@ -20,7 +25,8 @@ export type GiftWizardPayload = {
   packCount: number;
   instrumentSlug: GiftInstrumentSlug;
   personalMessage: string;
-  deliveryMode: "email" | "pickup";
+  deliveryMode: GiftDeliveryMode;
+  beneficiaryNotifyScheduledAt: string;
 };
 
 function cleanText(value: unknown, maxLen: number): string {
@@ -47,7 +53,7 @@ export function validateGiftWizardPayload(
   const recipientPhone = cleanText(raw.recipientPhone, 32);
   const instrumentSlug = cleanText(raw.instrumentSlug, 40);
   const personalMessage = cleanText(raw.personalMessage, 280);
-  const deliveryRaw = cleanText(raw.deliveryMode, 16);
+  const deliveryRaw = cleanText(raw.deliveryMode, 24);
   const packCount = Number(raw.packCount);
 
   if (!buyerFirstName || !buyerLastName) {
@@ -80,8 +86,14 @@ export function validateGiftWizardPayload(
     return { ok: false, message: "Scegli uno strumento per il buono." };
   }
 
-  if (deliveryRaw !== "email" && deliveryRaw !== "pickup") {
+  const deliveryMode = normalizeGiftDeliveryMode(deliveryRaw);
+  if (!deliveryMode) {
     return { ok: false, message: "Scegli come consegnare il buono." };
+  }
+
+  const schedule = parseBeneficiaryNotifyAt(raw.beneficiaryNotifyScheduledAt);
+  if (!schedule.ok) {
+    return { ok: false, message: schedule.message };
   }
 
   void giftPackHours();
@@ -100,7 +112,8 @@ export function validateGiftWizardPayload(
       packCount,
       instrumentSlug: instrument.slug,
       personalMessage,
-      deliveryMode: deliveryRaw,
+      deliveryMode,
+      beneficiaryNotifyScheduledAt: schedule.iso,
     },
   };
 }

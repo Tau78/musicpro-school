@@ -4,6 +4,16 @@ Voci recenti in cima. Marca `✓ letto YYYY-MM-DD` dopo lettura.
 
 ---
 
+## 2026-12-11 — [REGALO MUSICA] Consolidato su main
+
+**Da:** agente regalo musica (sessione archiviata)  
+**Per:** agenti successivi / Mauro  
+**Stato:** chiuso — feature **ATTIVA** su `main` (mig. 153–155, cron, wizard pubblico)
+
+Campagna **Regala musica**: tre modalità consegna (`musicpro_print` \| `buyer_print` \| `email_recipient`), cron `regalo-musica-scheduled`, staff **`/admin/regalo-musica`**. Skill map aggiornate (`school-web` / `school-data` / `school-api`); gate `npm run smoke:regalo-musica`. Nessun follow-up aperto su questo thread.
+
+---
+
 ## 2026-12-03 — [PLAY] Production — proseguire in Console
 
 **Da:** agente cloud Play upload  
