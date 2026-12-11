@@ -148,7 +148,7 @@ Ponte (solo coda, non publish da School):
 1. PNG compose → `docs/assets/school/storie-last-minute/`
 2. Upload bucket pubblico Eventi `social-story-media` (`images/musicproeventi/…`)
 3. Insert piano + slot con `instagram_account_id` di **@musicproeventi** (slug `musicproeventi`)
-4. Il cron Eventi pubblica a `scheduled_at`
+4. Il cron Eventi pubblica a `scheduled_at` (digest automatico: **12:00 Europe/Rome** sul giorno promo; aggiornamenti dopo pranzo → ~2 min)
 
 Script: `scripts/queue-lm-story-to-eventi.mjs` (default `--dry-run`).
 
@@ -162,7 +162,7 @@ node scripts/queue-lm-story-to-eventi.mjs \
 
 `--scheduled-at` senza timezone = Europe/Rome. `--apply` solo se esplicito (OK Mauro + secret Eventi). Prima release / compose `--draft`: **NON** chiamare il ponte `--apply`.
 
-**Automatico in produzione:** hook dopo `/api/cron/last-minute` (16:00 UTC, un giro al giorno; Hobby Vercel non accetta cron orari). Route `/api/cron/last-minute-stories` resta per trigger manuale con `CRON_SECRET`. Compone **una storia fumosa per giorno Roma** (niente griglia sale/orari/prezzi): LAST MINUTE + payoff STASERA/DOMANI + CTA «Corri a prendertela!» + calce «Slot ancora liberi: N», pill IN APP, URL, logo MusicPro. Campagne da `last_minute_campaigns` (Rossa/Verde/Arancio, 48h), fingerprint in `app_settings.last_minute_ig_digest`, accoda su @musicproeventi. Se lo hash è uguale: skip. Se i slot cambiano: cancella pending/failed/partial dello stesso giorno e ne inserisce una. Se c’è già una storia **pubblicata** per quel giorno e non c’è fingerprint: non accodare un’altra copia (bootstrap). Serve `EVENTI_SUPABASE_URL` + `EVENTI_SUPABASE_SERVICE_ROLE_KEY` su Vercel; senza, il cron campagne resta 200 e salta le storie.
+**Automatico in produzione:** hook dopo `/api/cron/last-minute` (16:00 UTC, un giro al giorno; Hobby Vercel non accetta cron orari). Lo slot Eventi è fissato al **pranzo (12:00 Roma)** del giorno della promo; GHA ogni 30 min (09–22 Roma) accoda/aggiorna prima del publish. Route `/api/cron/last-minute-stories` resta per trigger manuale con `CRON_SECRET`. Compone **una storia fumosa per giorno Roma** (niente griglia sale/orari/prezzi): LAST MINUTE + payoff STASERA/DOMANI + CTA «Corri a prendertela!» + calce «Slot ancora liberi: N», pill IN APP, URL, logo MusicPro. Campagne da `last_minute_campaigns` (Rossa/Verde/Arancio, 48h), fingerprint in `app_settings.last_minute_ig_digest`, accoda su @musicproeventi. Se lo hash è uguale: skip. Se i slot cambiano: cancella pending/failed/partial dello stesso giorno e ne inserisce una. Se c’è già una storia **pubblicata** per quel giorno e non c’è fingerprint: non accodare un’altra copia (bootstrap). Serve `EVENTI_SUPABASE_URL` + `EVENTI_SUPABASE_SERVICE_ROLE_KEY` su Vercel; senza, il cron campagne resta 200 e salta le storie.
 
 **Una coda, non una per ritocco.** Ritocco layout/colori/copy a mano = solo PNG locale. Non `--apply` di nuovo. CLI: `--replace-pending-day` è il default. Token Meta scaduto: gli slot restano pending e poi partono **tutti insieme** — non accodare un altro giro sopra.
 
