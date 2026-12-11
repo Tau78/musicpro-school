@@ -15,28 +15,28 @@
         {
           "key": "buono",
           "prefix": "BUONO DA",
-          "y": 1440,
-          "fontSize": 64,
+          "y": 1435,
+          "fontSize": 60,
           "shadow": 3
         },
         {
           "key": "lezioni",
           "suffix": " LEZIONI",
-          "y": 1620,
-          "fontSize": 118,
+          "y": 1660,
+          "fontSize": 108,
           "shadow": 5
         },
         {
           "key": "strumento",
           "prefix": "DI ",
-          "y": 1760,
-          "fontSize": 66,
+          "y": 1800,
+          "fontSize": 62,
           "shadow": 3
         }
       ],
       "auguri": {
-        "y": 1865,
-        "fontSize": 40
+        "y": 1895,
+        "fontSize": 38
       }
     },
     "sede": {
@@ -49,28 +49,28 @@
         {
           "key": "buono",
           "prefix": "BUONO DA",
-          "y": 1450,
-          "fontSize": 64,
+          "y": 1445,
+          "fontSize": 60,
           "shadow": 3
         },
         {
           "key": "lezioni",
           "suffix": " LEZIONI",
-          "y": 1635,
-          "fontSize": 122,
+          "y": 1675,
+          "fontSize": 112,
           "shadow": 5
         },
         {
           "key": "strumento",
           "prefix": "DI ",
-          "y": 1780,
-          "fontSize": 66,
+          "y": 1820,
+          "fontSize": 62,
           "shadow": 3
         }
       ],
       "auguri": {
-        "y": 1885,
-        "fontSize": 40
+        "y": 1910,
+        "fontSize": 38
       }
     }
   },
