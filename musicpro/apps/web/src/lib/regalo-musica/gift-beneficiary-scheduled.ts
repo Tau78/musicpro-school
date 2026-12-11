@@ -5,7 +5,6 @@ import { createServiceRoleClient } from "@/lib/supabase/service-role";
 
 import {
   attachVoucherToBeneficiaryScheduled,
-  giftDeliveryUsesSedeTemplate,
   normalizeGiftDeliveryMode,
 } from "./delivery-mode";
 import type { MusicGiftOrderRow } from "./gift-order-service";
@@ -51,9 +50,7 @@ export async function sendBeneficiaryScheduledGiftEmail(
       lessonCount: order.lesson_count,
       instrumentLine: order.instrument_label,
       personalMessage: order.personal_message ?? undefined,
-      deliveryMode: giftDeliveryUsesSedeTemplate(deliveryMode)
-        ? "pickup"
-        : "email",
+      deliveryMode,
       preview: false,
     });
     attachments = [

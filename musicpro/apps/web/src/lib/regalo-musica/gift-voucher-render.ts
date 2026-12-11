@@ -7,6 +7,8 @@ import {
   templateFileForDelivery,
   voucherLayoutPath,
 } from "./asset-paths";
+import type { GiftDeliveryMode } from "./delivery-mode";
+import { giftDeliveryUsesSedeTemplate } from "./delivery-mode";
 
 type LineSpec = {
   key: string;
@@ -72,7 +74,7 @@ export type RenderGiftVoucherInput = {
   lessonCount: number;
   instrumentLine: string;
   personalMessage?: string;
-  deliveryMode: "email" | "pickup";
+  deliveryMode: GiftDeliveryMode;
   preview?: boolean;
 };
 
@@ -80,10 +82,9 @@ export async function renderGiftVoucherJpeg(
   input: RenderGiftVoucherInput,
 ): Promise<Buffer> {
   const layoutFile = loadLayoutFile();
-  const profile =
-    input.deliveryMode === "pickup"
-      ? layoutFile.profiles.sede
-      : layoutFile.profiles.email;
+  const profile = giftDeliveryUsesSedeTemplate(input.deliveryMode)
+    ? layoutFile.profiles.sede
+    : layoutFile.profiles.email;
   const basePath = templateFileForDelivery(input.deliveryMode);
   const width = layoutFile.canvas.width;
   const height = layoutFile.canvas.height;

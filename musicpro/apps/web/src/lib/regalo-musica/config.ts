@@ -3,11 +3,10 @@ export const GIFT_INSTRUMENTS = [
   { slug: "batteria", label: "Batteria", voucherLine: "DI BATTERIA" },
   { slug: "basso", label: "Basso", voucherLine: "DI BASSO" },
   { slug: "chitarra", label: "Chitarra", voucherLine: "DI CHITARRA" },
-  { slug: "piano", label: "Piano e tastiere", voucherLine: "DI PIANOFORTE" },
   {
-    slug: "propedeutica",
-    label: "Propedeutica",
-    voucherLine: "DI PROPEDEUTICA MUSICALE",
+    slug: "piano",
+    label: "Pianoforte e Tastiere",
+    voucherLine: "DI PIANOFORTE",
   },
 ] as const;
 

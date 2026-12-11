@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 
-import { giftPackHours, instrumentBySlug, isGiftMusicCampaignEnabled } from "@/lib/regalo-musica/config";
+import {
+  giftPackHours,
+  instrumentBySlug,
+  isGiftMusicCampaignEnabled,
+} from "@/lib/regalo-musica/config";
+import { normalizeGiftDeliveryMode } from "@/lib/regalo-musica/delivery-mode";
 import { renderGiftVoucherJpeg } from "@/lib/regalo-musica/gift-voucher-render";
 
 export const runtime = "nodejs";
@@ -27,8 +32,8 @@ export async function POST(request: Request) {
   const packCount = Number(raw.packCount);
   const instrumentSlug = String(raw.instrumentSlug ?? "").trim();
   const personalMessage = String(raw.personalMessage ?? "").trim();
-  const deliveryModeRaw = String(raw.deliveryMode ?? "email").trim();
-  const deliveryMode = deliveryModeRaw === "pickup" ? "pickup" : "email";
+  const deliveryMode =
+    normalizeGiftDeliveryMode(String(raw.deliveryMode ?? "")) ?? "buyer_print";
 
   if (!Number.isInteger(packCount) || packCount < 1 || packCount > 10) {
     return NextResponse.json(

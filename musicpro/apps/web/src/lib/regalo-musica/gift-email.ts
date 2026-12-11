@@ -66,17 +66,13 @@ function resolveMode(order: MusicGiftOrderRow): GiftDeliveryMode {
   return normalizeGiftDeliveryMode(order.delivery_mode) ?? "buyer_print";
 }
 
-function voucherTemplateMode(mode: GiftDeliveryMode): "email" | "pickup" {
-  return giftDeliveryUsesSedeTemplate(mode) ? "pickup" : "email";
-}
-
 async function renderVoucherForOrder(order: MusicGiftOrderRow) {
   const mode = resolveMode(order);
   const voucherJpeg = await renderGiftVoucherJpeg({
     lessonCount: order.lesson_count,
     instrumentLine: order.instrument_label,
     personalMessage: order.personal_message ?? undefined,
-    deliveryMode: voucherTemplateMode(mode),
+    deliveryMode: mode,
     preview: false,
   });
   const voucherBase64 = voucherJpeg.toString("base64");

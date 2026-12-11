@@ -31,6 +31,9 @@ import {
   isGiftMusicSandboxBuyerEmail,
 } from "./src/lib/regalo-musica/sandbox-demo.ts";
 import { giftQuotaChargeCents } from "./src/lib/regalo-musica/quota-charge.ts";
+import { GIFT_INSTRUMENTS } from "./src/lib/regalo-musica/config.ts";
+import { voucherLayoutPath } from "./src/lib/regalo-musica/asset-paths.ts";
+import fs from "node:fs";
 
 const m1 = normalizeGiftDeliveryMode("pickup");
 if (m1 !== "musicpro_print") throw new Error("pickup→musicpro_print");
@@ -85,6 +88,17 @@ if (giftQuotaChargeCents(1500, true) !== 0) {
 }
 if (giftQuotaChargeCents(1500, false) !== 1500) {
   throw new Error("quota non versata deve restare catalogo");
+}
+
+if (GIFT_INSTRUMENTS.some((r) => r.slug === "propedeutica")) {
+  throw new Error("propedeutica non deve essere nel dropdown");
+}
+const piano = GIFT_INSTRUMENTS.find((r) => r.slug === "piano");
+if (!piano || piano.label !== "Pianoforte e Tastiere") {
+  throw new Error("label pianoforte attesa: Pianoforte e Tastiere");
+}
+if (!fs.existsSync(voucherLayoutPath())) {
+  throw new Error("voucher-layout.json non risolto da regaloAssetRoot");
 }
 `;
 
