@@ -578,10 +578,6 @@ export function GiftWizard() {
             />
             <span className="text-sm font-medium">Lo invii via email</span>
           </label>
-          <p className="text-xs leading-relaxed text-neutral-600">
-            L&apos;iscrizione a {data.recipientFirstName || "chi riceve il regalo"} parte
-            il giorno che scegli dopo.
-          </p>
         </fieldset>
       ) : null}
 
