@@ -2341,6 +2341,72 @@ export interface Database {
         >;
         Relationships: [];
       };
+      music_gift_orders: {
+        Row: {
+          id: string;
+          voucher_code: string;
+          status: "pending_payment" | "paid" | "cancelled";
+          buyer_first_name: string;
+          buyer_last_name: string;
+          buyer_email: string;
+          buyer_phone: string;
+          recipient_first_name: string;
+          recipient_last_name: string;
+          recipient_email: string;
+          recipient_phone: string;
+          beneficiary_member_id: string;
+          pack_count: number;
+          lesson_count: number;
+          instrument_slug: string;
+          instrument_label: string;
+          personal_message: string | null;
+          delivery_mode: "email" | "pickup";
+          fiscal_year: number;
+          quota_centesimi: number;
+          packs_centesimi: number;
+          total_centesimi: number;
+          pending_pack_count: number;
+          nexi_cod_trans: string | null;
+          paid_at: string | null;
+          emails_sent_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          voucher_code: string;
+          status?: "pending_payment" | "paid" | "cancelled";
+          buyer_first_name: string;
+          buyer_last_name: string;
+          buyer_email: string;
+          buyer_phone: string;
+          recipient_first_name: string;
+          recipient_last_name: string;
+          recipient_email: string;
+          recipient_phone: string;
+          beneficiary_member_id: string;
+          pack_count: number;
+          lesson_count: number;
+          instrument_slug: string;
+          instrument_label: string;
+          personal_message?: string | null;
+          delivery_mode: "email" | "pickup";
+          fiscal_year: number;
+          quota_centesimi: number;
+          packs_centesimi: number;
+          total_centesimi: number;
+          pending_pack_count: number;
+          nexi_cod_trans?: string | null;
+          paid_at?: string | null;
+          emails_sent_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["music_gift_orders"]["Insert"]
+        >;
+        Relationships: [];
+      };
       nexi_payment_orders: {
         Row: {
           id: string;
@@ -2351,7 +2417,8 @@ export interface Database {
             | "room_booking_participant"
             | "shop_credit_package"
             | "lesson_pack"
-            | "market";
+            | "market"
+            | "music_gift";
           provider_payment_id: string;
           amount_cents: number;
           status: "pending" | "paid" | "cancelled" | "expired";
@@ -2383,7 +2450,8 @@ export interface Database {
             | "room_booking_participant"
             | "shop_credit_package"
             | "lesson_pack"
-            | "market";
+            | "market"
+            | "music_gift";
           provider_payment_id: string;
           amount_cents: number;
           status?: "pending" | "paid" | "cancelled" | "expired";

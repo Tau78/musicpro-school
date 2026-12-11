@@ -1,0 +1,81 @@
+import Link from "next/link";
+
+import { BrandLogo } from "@/components/brand/brand-logo";
+import { loadMusicGiftOrder } from "@/lib/regalo-musica/gift-order-service";
+
+type GraziePageProps = {
+  searchParams: Promise<{
+    ordine?: string;
+    codice?: string;
+    dopoPagamento?: string;
+  }>;
+};
+
+export default async function RegalaMusicaGraziePage({
+  searchParams,
+}: GraziePageProps) {
+  const params = await searchParams;
+  const orderId = String(params.ordine ?? "").trim();
+  const codice = String(params.codice ?? "").trim();
+  const dopoPagamento = params.dopoPagamento === "1";
+
+  const order = orderId ? await loadMusicGiftOrder(orderId) : null;
+  const paid = order?.status === "paid";
+  const pickup = order?.delivery_mode === "pickup";
+
+  return (
+    <main className="min-h-screen bg-white">
+      <header className="border-b border-neutral-200">
+        <div className="mx-auto flex max-w-3xl min-w-0 items-center px-4 py-4 sm:px-6">
+          <BrandLogo size="sm" />
+        </div>
+      </header>
+
+      <div className="mx-auto max-w-lg min-w-0 px-4 py-10 sm:px-6">
+        <h1 className="text-2xl font-bold text-[var(--brand)]">
+          {paid ? "Grazie per il regalo!" : "Pagamento in elaborazione"}
+        </h1>
+
+        {codice ? (
+          <p className="mt-2 text-sm text-neutral-700">
+            Codice ordine: <strong>{codice}</strong>
+          </p>
+        ) : null}
+
+        {dopoPagamento && !paid ? (
+          <p className="mt-4 text-sm leading-relaxed text-neutral-700">
+            Stiamo registrando il pagamento. Controlla la casella email tra
+            qualche minuto; se non ricevi nulla, scrivi a segreteria.
+          </p>
+        ) : null}
+
+        {paid ? (
+          <div className="mt-4 space-y-3 text-sm leading-relaxed text-neutral-800">
+            {pickup ? (
+              <p>
+                Hai scelto il <strong>ritiro in sede</strong>: prepareremo il buono
+                sulla pergamena. Ti avviseremo quando è pronto.
+              </p>
+            ) : (
+              <p>
+                Ti abbiamo inviato il <strong>buono via email</strong> al tuo
+                indirizzo, così puoi regalarlo quando vuoi.
+              </p>
+            )}
+            <p>
+              Il beneficiario dovrà completare l&apos;iscrizione associativa prima di
+              usare le ore in scuola.
+            </p>
+          </div>
+        ) : null}
+
+        <Link
+          href="/regala-musica"
+          className="btn-brand mt-8 inline-flex text-white"
+        >
+          Torna alla campagna
+        </Link>
+      </div>
+    </main>
+  );
+}

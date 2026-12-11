@@ -62,6 +62,19 @@ export function buildCreditShopReturnUrl(baseUrl: string): string {
   return `${safeBase}${sep}${q.toString()}`;
 }
 
+export function buildGiftReturnUrl(
+  baseUrl: string,
+  payload: { ordine: string; codice: string },
+): string {
+  const safeBase = baseUrl.trim().replace(/[?&]$/, "");
+  const q = new URLSearchParams({
+    ordine: payload.ordine,
+    codice: payload.codice,
+    dopoPagamento: "1",
+  });
+  return `${safeBase}/regala-musica/grazie?${q.toString()}`;
+}
+
 export function iscrizioneReturnBase(): string {
   return (
     process.env.NEXI_ISCRIZIONE_RETURN_URL ||

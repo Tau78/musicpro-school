@@ -9,7 +9,8 @@ export type NexiFlow =
   | "room_booking_participant"
   | "shop_credit_package"
   | "lesson_pack"
-  | "market";
+  | "market"
+  | "music_gift";
 
 export interface PaymentLinkResult {
   success: boolean;
@@ -36,6 +37,7 @@ export type MintNexiPaymentOpts = {
   memberId?: string | null;
   packageId?: string | null;
   lessonPackPaymentId?: string | null;
+  musicGiftOrderId?: string | null;
   metadata?: Record<string, unknown>;
 };
 
@@ -86,6 +88,14 @@ export async function mintNexiPayment(
         "lesson_pack_payment_id",
         opts.lessonPackPaymentId,
       );
+    } else if (opts.musicGiftOrderId) {
+      existingQuery = existingQuery
+        .eq("flow", "music_gift")
+        .filter(
+          "metadata->>music_gift_order_id",
+          "eq",
+          opts.musicGiftOrderId.trim(),
+        );
     } else {
       existingQuery = existingQuery.eq(
         "id",
