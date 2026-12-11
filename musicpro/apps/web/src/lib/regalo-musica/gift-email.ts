@@ -66,17 +66,13 @@ function resolveMode(order: MusicGiftOrderRow): GiftDeliveryMode {
   return normalizeGiftDeliveryMode(order.delivery_mode) ?? "buyer_print";
 }
 
-function voucherTemplateMode(mode: GiftDeliveryMode): "email" | "pickup" {
-  return giftDeliveryUsesSedeTemplate(mode) ? "pickup" : "email";
-}
-
 async function renderVoucherForOrder(order: MusicGiftOrderRow) {
   const mode = resolveMode(order);
   const voucherJpeg = await renderGiftVoucherJpeg({
     lessonCount: order.lesson_count,
     instrumentLine: order.instrument_label,
     personalMessage: order.personal_message ?? undefined,
-    deliveryMode: voucherTemplateMode(mode),
+    deliveryMode: mode,
     preview: false,
   });
   const voucherBase64 = voucherJpeg.toString("base64");
@@ -119,6 +115,10 @@ export async function sendMusicGiftBuyerEmail(
   const totalLabel = formatEuroFromCents(order.total_centesimi);
   const quotaLabel = formatEuroFromCents(order.quota_centesimi);
   const packsLabel = formatEuroFromCents(order.packs_centesimi);
+  const quotaIncluded = order.quota_centesimi > 0;
+  const quotaBreakdown = quotaIncluded
+    ? `quota ${order.fiscal_year} ${quotaLabel} + pacchetti ${packsLabel}`
+    : `quota ${order.fiscal_year} già versata (non addebitata) + pacchetti ${packsLabel}`;
   const scheduleLabel = order.beneficiary_notify_scheduled_at
     ? formatScheduleDateItalian(order.beneficiary_notify_scheduled_at)
     : null;
@@ -135,7 +135,7 @@ export async function sendMusicGiftBuyerEmail(
     "Grazie! Il pagamento del regalo musica è andato a buon fine.",
     "",
     `Codice ordine: ${order.voucher_code}`,
-    `Totale: ${totalLabel} (quota ${order.fiscal_year} ${quotaLabel} + pacchetti ${packsLabel})`,
+    `Totale: ${totalLabel} (${quotaBreakdown})`,
     "",
     deliveryLine,
     "",
@@ -158,7 +158,12 @@ export async function sendMusicGiftBuyerEmail(
     detailTable([
       ["Codice ordine", order.voucher_code],
       ["Totale", totalLabel],
-      ["Quota anno", `${order.fiscal_year} — ${quotaLabel}`],
+      [
+        "Quota anno",
+        quotaIncluded
+          ? `${order.fiscal_year} — ${quotaLabel}`
+          : `${order.fiscal_year} — già versata (0,00 €)`,
+      ],
       ["Pacchetti", `${order.pack_count} × 4 ore — ${packsLabel}`],
       ["Beneficiario", `${recipientName} — ${order.recipient_email}`],
       ["Consegna", giftDeliveryModeLabel(mode)],
@@ -251,7 +256,12 @@ export async function sendMusicGiftStaffEmail(
         `${recipientName} — ${order.recipient_email} — ${order.recipient_phone}`,
       ],
       ["Sul buono", `${order.lesson_count} LEZIONI — ${order.instrument_label}`],
-      ["Quota anno", String(order.fiscal_year)],
+      [
+        "Quota anno",
+        order.quota_centesimi > 0
+          ? `${order.fiscal_year} — ${formatEuroFromCents(order.quota_centesimi)}`
+          : `${order.fiscal_year} — già versata (non addebitata)`,
+      ],
       ["Codice ordine", order.voucher_code],
       ["Messaggio", order.personal_message?.trim() || "—"],
     ]),

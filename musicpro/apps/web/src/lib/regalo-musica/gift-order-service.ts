@@ -12,7 +12,7 @@ import {
   giftPackPriceCents,
   instrumentBySlug,
 } from "./config";
-import { quotaCentsForGiftYear } from "./quota-amount";
+import { resolveGiftQuotaCharge } from "./quota-amount";
 import { isGiftMusicSandboxBuyerEmail } from "./sandbox-demo";
 import type { GiftWizardPayload } from "./validators";
 import { generateVoucherCode } from "./voucher-code";
@@ -40,10 +40,8 @@ export async function createMusicGiftCheckout(
   }
 
   const fiscalYear = giftFiscalYear();
-  const quotaCents = await quotaCentsForGiftYear();
   const packUnitCents = giftPackPriceCents();
   const packsCents = packUnitCents * payload.packCount;
-  const totalCents = quotaCents + packsCents;
   const lessonCount = payload.packCount * giftPackHours();
 
   const sandboxDemo = isGiftMusicSandboxBuyerEmail(payload.buyerEmail);
@@ -64,6 +62,13 @@ export async function createMusicGiftCheckout(
         err instanceof Error ? err.message : "Errore anagrafica beneficiario.",
     };
   }
+
+  const quota = await resolveGiftQuotaCharge({
+    memberId: beneficiary.id,
+    recipientEmail: payload.recipientEmail,
+  });
+  const quotaCents = quota.chargeCents;
+  const totalCents = quotaCents + packsCents;
 
   const service = createServiceRoleClient();
   const voucherCode = generateVoucherCode();

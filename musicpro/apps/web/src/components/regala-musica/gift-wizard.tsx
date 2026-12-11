@@ -9,6 +9,8 @@ import { isGiftMusicSandboxBuyerEmail } from "@/lib/regalo-musica/sandbox-demo";
 type PricingInfo = {
   fiscalYear: number;
   quotaCents: number;
+  catalogQuotaCents?: number;
+  quotaAlreadyPaid?: boolean;
   packCents: number;
   packHours: number;
   maxPacks: number;
@@ -54,10 +56,8 @@ const STEP_LABELS = [
   "Tuoi dati",
   "Chi regali",
   "Pacchetti",
-  "Messaggio",
   "Anteprima",
   "Consegna",
-  "Data email",
   "Pagamento",
 ];
 
@@ -96,26 +96,43 @@ export function GiftWizard() {
   const [payLoading, setPayLoading] = useState(false);
   const sandboxDemo = isGiftMusicSandboxBuyerEmail(data.buyerEmail);
 
+  const applyPricing = useCallback((json: PricingInfo) => {
+    setPricing(json);
+    setData((prev) =>
+      prev.instrumentSlug
+        ? prev
+        : {
+            ...prev,
+            instrumentSlug: (json.instruments?.[0]?.slug ??
+              "") as GiftInstrumentSlug,
+          },
+    );
+  }, []);
+
+  const refreshPricing = useCallback(
+    async (recipientEmail?: string) => {
+      const q = recipientEmail?.trim()
+        ? `?email=${encodeURIComponent(recipientEmail.trim())}`
+        : "";
+      const res = await fetch(`/api/regalo-musica/quota-2027${q}`);
+      const json = (await res.json()) as PricingInfo & {
+        success?: boolean;
+        message?: string;
+      };
+      if (!res.ok || json.success === false) {
+        throw new Error(json.message || "Impossibile caricare i prezzi.");
+      }
+      applyPricing(json);
+      return json;
+    },
+    [applyPricing],
+  );
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch("/api/regalo-musica/quota-2027");
-        const json = (await res.json()) as PricingInfo & {
-          success?: boolean;
-        };
-        if (!cancelled && res.ok && json.success !== false) {
-          setPricing(json);
-          setData((prev) =>
-            prev.instrumentSlug
-              ? prev
-              : {
-                  ...prev,
-                  instrumentSlug: (json.instruments?.[0]?.slug ??
-                    "") as GiftInstrumentSlug,
-                },
-          );
-        }
+        await refreshPricing();
       } catch {
         if (!cancelled) setError("Impossibile caricare prezzi e strumenti.");
       } finally {
@@ -125,7 +142,7 @@ export function GiftWizard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [refreshPricing]);
 
   const totals = useMemo(() => {
     if (!pricing) return null;
@@ -135,6 +152,7 @@ export function GiftWizard() {
       packs,
       total: pricing.quotaCents + packs,
       lessons: data.packCount * pricing.packHours,
+      quotaAlreadyPaid: Boolean(pricing.quotaAlreadyPaid),
     };
   }, [data.packCount, pricing]);
 
@@ -162,7 +180,7 @@ export function GiftWizard() {
         return "Numero pacchetti non valido.";
       }
     }
-    if (step === 5) {
+    if (step === 4) {
       if (
         data.deliveryMode !== "musicpro_print" &&
         data.deliveryMode !== "buyer_print" &&
@@ -170,8 +188,6 @@ export function GiftWizard() {
       ) {
         return "Scegli come consegnare il buono.";
       }
-    }
-    if (step === 6) {
       if (!data.notifyDate.trim()) {
         return "Scegli la data per l'email al destinatario.";
       }
@@ -220,13 +236,21 @@ export function GiftWizard() {
       setError(stepError);
       return;
     }
-    if (step === 3) {
-      setStep(4);
+    if (step === 1) {
+      try {
+        await refreshPricing(data.recipientEmail);
+      } catch {
+        setError("Impossibile verificare la quota del destinatario.");
+        return;
+      }
+    }
+    if (step === 2) {
+      setStep(3);
       await loadPreview();
       return;
     }
     setStep((s) => Math.min(s + 1, STEP_LABELS.length - 1));
-  }, [loadPreview, step, validateStep]);
+  }, [data.recipientEmail, loadPreview, refreshPricing, step, validateStep]);
 
   const goBack = () => {
     setError(null);
@@ -405,69 +429,91 @@ export function GiftWizard() {
       ) : null}
 
       {step === 2 && pricing ? (
-        <fieldset className="flex min-w-0 flex-col gap-3">
-          <legend className="text-sm font-semibold text-[var(--brand)]">
-            Pacchetti e strumento
-          </legend>
-          <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
-            <span className="shrink-0">Pacchetti da {pricing.packHours} ore</span>
-            <select
-              className={inputClass}
-              value={data.packCount}
-              onChange={(e) => patch({ packCount: Number(e.target.value) })}
-            >
-              {Array.from({ length: pricing.maxPacks }, (_, i) => i + 1).map(
-                (n) => (
-                  <option key={n} value={n}>
-                    {n} — {formatEuro(n * pricing.packCents)}
+        <div className="flex min-w-0 flex-col gap-3">
+          <fieldset className="flex min-w-0 flex-col gap-3">
+            <legend className="text-sm font-semibold text-[var(--brand)]">
+              Pacchetti e strumento
+            </legend>
+            <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+              <span className="shrink-0">Pacchetti da {pricing.packHours} ore</span>
+              <select
+                className={inputClass}
+                value={data.packCount}
+                onChange={(e) => patch({ packCount: Number(e.target.value) })}
+              >
+                {Array.from({ length: pricing.maxPacks }, (_, i) => i + 1).map(
+                  (n) => (
+                    <option key={n} value={n}>
+                      {n} — {formatEuro(n * pricing.packCents)}
+                    </option>
+                  ),
+                )}
+              </select>
+            </label>
+            <label className="flex min-w-0 flex-col gap-1 text-sm">
+              Strumento sul buono
+              <select
+                className={inputClass}
+                value={data.instrumentSlug}
+                onChange={(e) =>
+                  patch({ instrumentSlug: e.target.value as GiftInstrumentSlug })
+                }
+              >
+                {pricing.instruments.map((inst) => (
+                  <option key={inst.slug} value={inst.slug}>
+                    {inst.label}
                   </option>
-                ),
-              )}
-            </select>
-          </label>
-          <label className="flex min-w-0 flex-col gap-1 text-sm">
-            Strumento sul buono
-            <select
-              className={inputClass}
-              value={data.instrumentSlug}
-              onChange={(e) =>
-                patch({ instrumentSlug: e.target.value as GiftInstrumentSlug })
-              }
-            >
-              {pricing.instruments.map((inst) => (
-                <option key={inst.slug} value={inst.slug}>
-                  {inst.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          {totals ? (
-            <p className="text-sm text-neutral-700">
-              Sul buono: <strong>{totals.lessons} lezioni</strong> — quota {pricing.fiscalYear}{" "}
-              {formatEuro(totals.quota)} + pacchetti {formatEuro(totals.packs)} ={" "}
-              <strong>{formatEuro(totals.total)}</strong>
+                ))}
+              </select>
+            </label>
+            {totals ? (
+              <div className="flex min-w-0 flex-col gap-1 text-sm text-neutral-700">
+                <p>
+                  Sul buono: <strong>{totals.lessons} lezioni</strong>
+                  {totals.quotaAlreadyPaid ? (
+                    <>
+                      {" "}
+                      — quota {pricing.fiscalYear} già versata (non addebitata) +
+                      pacchetti {formatEuro(totals.packs)} ={" "}
+                      <strong>{formatEuro(totals.total)}</strong>
+                    </>
+                  ) : (
+                    <>
+                      {" "}
+                      — quota {pricing.fiscalYear} {formatEuro(totals.quota)} +
+                      pacchetti {formatEuro(totals.packs)} ={" "}
+                      <strong>{formatEuro(totals.total)}</strong>
+                    </>
+                  )}
+                </p>
+                {totals.quotaAlreadyPaid ? (
+                  <p className="text-xs text-emerald-800">
+                    L&apos;email del destinatario risulta associata con quota{" "}
+                    {pricing.fiscalYear} già pagata: non la riaddebitiamo.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </fieldset>
+          <fieldset className="flex min-w-0 flex-col gap-2">
+            <legend className="text-sm font-semibold text-[var(--brand)]">
+              Messaggio (facoltativo)
+            </legend>
+            <textarea
+              className={`${inputClass} min-h-24 resize-y`}
+              maxLength={280}
+              placeholder="Auguri di Natale…"
+              value={data.personalMessage}
+              onChange={(e) => patch({ personalMessage: e.target.value })}
+            />
+            <p className="text-xs text-neutral-500">
+              {data.personalMessage.length}/280
             </p>
-          ) : null}
-        </fieldset>
+          </fieldset>
+        </div>
       ) : null}
 
       {step === 3 ? (
-        <fieldset className="flex min-w-0 flex-col gap-2">
-          <legend className="text-sm font-semibold text-[var(--brand)]">
-            Messaggio (facoltativo)
-          </legend>
-          <textarea
-            className={`${inputClass} min-h-28 resize-y`}
-            maxLength={280}
-            placeholder="Auguri di Natale…"
-            value={data.personalMessage}
-            onChange={(e) => patch({ personalMessage: e.target.value })}
-          />
-          <p className="text-xs text-neutral-500">{data.personalMessage.length}/280</p>
-        </fieldset>
-      ) : null}
-
-      {step === 4 ? (
         <div className="flex min-w-0 flex-col gap-3">
           <p className="text-sm text-neutral-700">
             Anteprima con filigrana PREVIEW. Se ti piace, conferma e scegli come consegnarlo.
@@ -497,83 +543,88 @@ export function GiftWizard() {
         </div>
       ) : null}
 
-      {step === 5 ? (
-        <fieldset className="flex min-w-0 flex-col gap-2">
-          <legend className="text-sm font-semibold text-[var(--brand)]">
-            Come consegni il buono?
-          </legend>
-          <label className="flex min-w-0 cursor-pointer gap-2 rounded-lg border p-3">
-            <input
-              type="radio"
-              name="delivery"
-              checked={data.deliveryMode === "musicpro_print"}
-              onChange={() => patch({ deliveryMode: "musicpro_print" })}
-            />
-            <span className="text-sm font-medium">Lo stampa MusicPro</span>
-          </label>
-          <label className="flex min-w-0 cursor-pointer gap-2 rounded-lg border p-3">
-            <input
-              type="radio"
-              name="delivery"
-              checked={data.deliveryMode === "buyer_print"}
-              onChange={() => patch({ deliveryMode: "buyer_print" })}
-            />
-            <span className="text-sm font-medium">Lo stampi tu</span>
-          </label>
-          <label className="flex min-w-0 cursor-pointer gap-2 rounded-lg border p-3">
-            <input
-              type="radio"
-              name="delivery"
-              checked={data.deliveryMode === "email_recipient"}
-              onChange={() => patch({ deliveryMode: "email_recipient" })}
-            />
-            <span className="text-sm font-medium">Lo invii via email</span>
-          </label>
-          <p className="text-xs leading-relaxed text-neutral-600">
-            L&apos;iscrizione a {data.recipientFirstName || "chi riceve il regalo"} parte
-            il giorno che scegli dopo.
-          </p>
-        </fieldset>
+      {step === 4 ? (
+        <div className="flex min-w-0 flex-col gap-3">
+          <fieldset className="flex min-w-0 flex-col gap-2">
+            <legend className="text-sm font-semibold text-[var(--brand)]">
+              Come consegni il buono?
+            </legend>
+            <label className="flex min-w-0 cursor-pointer gap-2 rounded-lg border p-3">
+              <input
+                type="radio"
+                name="delivery"
+                checked={data.deliveryMode === "musicpro_print"}
+                onChange={() => patch({ deliveryMode: "musicpro_print" })}
+              />
+              <span className="text-sm font-medium">Lo stampa MusicPro</span>
+            </label>
+            <label className="flex min-w-0 cursor-pointer gap-2 rounded-lg border p-3">
+              <input
+                type="radio"
+                name="delivery"
+                checked={data.deliveryMode === "buyer_print"}
+                onChange={() => patch({ deliveryMode: "buyer_print" })}
+              />
+              <span className="text-sm font-medium">Lo stampi tu</span>
+            </label>
+            <label className="flex min-w-0 cursor-pointer gap-2 rounded-lg border p-3">
+              <input
+                type="radio"
+                name="delivery"
+                checked={data.deliveryMode === "email_recipient"}
+                onChange={() => patch({ deliveryMode: "email_recipient" })}
+              />
+              <span className="text-sm font-medium">Lo invii via email</span>
+            </label>
+          </fieldset>
+          <fieldset className="flex min-w-0 flex-col gap-2">
+            <legend className="text-sm font-semibold text-[var(--brand)]">
+              Quando inviamo l&apos;email a{" "}
+              {data.recipientFirstName || "chi riceve il regalo"}?
+            </legend>
+            <p className="text-xs leading-relaxed text-neutral-600">
+              In quella data invieremo a{" "}
+              {data.recipientFirstName || "il destinatario"} l&apos;invito a
+              completare l&apos;iscrizione
+              {data.deliveryMode === "email_recipient"
+                ? " (con il buono digitale)."
+                : data.deliveryMode
+                  ? " (solo link iscrizione, senza buono allegato)."
+                  : "."}
+            </p>
+            <div className="flex min-w-0 flex-wrap gap-2">
+              <input
+                type="date"
+                className={`${inputClass} min-w-0 flex-1`}
+                value={data.notifyDate}
+                min={new Date().toISOString().slice(0, 10)}
+                max={localDateMaxFromIso(pricing?.scheduleMaxIso)}
+                onChange={(e) => patch({ notifyDate: e.target.value })}
+              />
+              <input
+                type="time"
+                className={`${inputClass} w-full min-w-0 sm:w-32`}
+                value={data.notifyTime}
+                onChange={(e) => patch({ notifyTime: e.target.value })}
+              />
+            </div>
+          </fieldset>
+        </div>
       ) : null}
 
-      {step === 6 ? (
-        <fieldset className="flex min-w-0 flex-col gap-2">
-          <legend className="text-sm font-semibold text-[var(--brand)]">
-            Quando inviamo l&apos;email a {data.recipientFirstName || "chi riceve il regalo"}?
-          </legend>
-          <p className="text-xs leading-relaxed text-neutral-600">
-            In quella data invieremo a {data.recipientFirstName || "il destinatario"} l&apos;invito
-            a completare l&apos;iscrizione
-            {data.deliveryMode === "email_recipient"
-              ? " (con il buono digitale)."
-              : " (solo link iscrizione, senza buono allegato)."}
-          </p>
-          <div className="flex min-w-0 flex-wrap gap-2">
-            <input
-              type="date"
-              className={`${inputClass} min-w-0 flex-1`}
-              value={data.notifyDate}
-              min={new Date().toISOString().slice(0, 10)}
-              max={localDateMaxFromIso(pricing?.scheduleMaxIso)}
-              onChange={(e) => patch({ notifyDate: e.target.value })}
-            />
-            <input
-              type="time"
-              className={`${inputClass} w-full min-w-0 sm:w-32`}
-              value={data.notifyTime}
-              onChange={(e) => patch({ notifyTime: e.target.value })}
-            />
-          </div>
-        </fieldset>
-      ) : null}
-
-      {step === 7 && totals && pricing ? (
+      {step === 5 && totals && pricing ? (
         <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-4 text-sm">
           <p className="font-semibold text-[var(--brand)]">Riepilogo pagamento</p>
           <ul className="space-y-1 text-neutral-800">
-            <li>Quota associativa {pricing.fiscalYear}: {formatEuro(totals.quota)}</li>
             <li>
-              {data.packCount} pacchetto/i da {pricing.packHours}h: {formatEuro(totals.packs)}
+              Quota associativa {pricing.fiscalYear}:{" "}
+              {totals.quotaAlreadyPaid
+                ? "già versata (0,00 €)"
+                : formatEuro(totals.quota)}
+            </li>
+            <li>
+              {data.packCount} pacchetto/i da {pricing.packHours}h:{" "}
+              {formatEuro(totals.packs)}
             </li>
             <li className="font-semibold">Totale: {formatEuro(totals.total)}</li>
           </ul>
@@ -602,24 +653,24 @@ export function GiftWizard() {
             Indietro
           </button>
         ) : null}
-        {step === 4 ? (
+        {step === 3 ? (
           <>
             <button
               type="button"
               className="rounded-lg border border-[var(--brand)] px-4 py-2 text-sm font-medium text-[var(--brand)]"
               onClick={() => {
                 setError(null);
-                setStep(3);
+                setStep(2);
               }}
             >
-              Modifica messaggio
+              Modifica
             </button>
             <button
               type="button"
               className="btn-brand flex-1 text-white"
               onClick={() => {
                 setError(null);
-                setStep(5);
+                setStep(4);
               }}
             >
               Va bene

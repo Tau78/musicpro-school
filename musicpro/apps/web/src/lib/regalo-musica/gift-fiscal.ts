@@ -23,7 +23,8 @@ export async function issueMusicGiftFiscalReceipts(
     `${order.buyer_first_name} ${order.buyer_last_name}`.trim();
 
   let quotaId = order.quota_fiscal_receipt_id;
-  if (!quotaId) {
+  // Ordine senza quota (beneficiario già in regola): niente ricevuta quota.
+  if (!quotaId && order.quota_centesimi > 0) {
     const qu = await emitFiscalReceiptForQuotaPayment(service, {
       memberId: order.beneficiary_member_id,
       fiscalYear: order.fiscal_year,
