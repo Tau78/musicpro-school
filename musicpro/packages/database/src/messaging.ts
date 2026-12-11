@@ -1,6 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { wrapSchoolCampaignEmail } from "@musicpro/shared";
-import nodemailer from "nodemailer";
 
 import type { Database } from "./types/database";
 
@@ -172,6 +171,28 @@ export type EmailAttachment = {
   contentBase64: string;
 };
 
+export type RegisteredEmailDeliverFn = (params: {
+  from: string;
+  to: string;
+  cc?: string[];
+  subject: string;
+  body: string;
+  html?: string;
+  attachments?: EmailAttachment[];
+}) => Promise<EmailSendOutcome>;
+
+/**
+ * Trasporto server (es. Google SMTP da `@musicpro/web`) — niente nodemailer
+ * nel package database (evita bundle client/edge).
+ */
+let registeredEmailDeliverer: RegisteredEmailDeliverFn | null = null;
+
+export function registerEmailDeliverer(
+  fn: RegisteredEmailDeliverFn | null,
+): void {
+  registeredEmailDeliverer = fn;
+}
+
 async function sendEmailViaResend(params: {
   from: string;
   to: string;
@@ -225,62 +246,9 @@ async function sendEmailViaResend(params: {
   return { ok: true };
 }
 
-/** App Password (come Vercel Production). OAuth resta nel trasporto web iscrizione. */
-async function sendEmailViaGoogleSmtp(params: {
-  from: string;
-  to: string;
-  cc?: string[];
-  subject: string;
-  body: string;
-  html?: string;
-  attachments?: EmailAttachment[];
-}): Promise<{ ok: true } | { ok: false; error: string; skipped?: boolean }> {
-  const user = process.env.GOOGLE_SMTP_USER?.trim();
-  const pass = process.env.GOOGLE_SMTP_APP_PASSWORD?.trim().replace(/\s+/g, "");
-  if (!user || !pass) {
-    return {
-      ok: false,
-      skipped: true,
-      error: "GOOGLE_SMTP_USER / GOOGLE_SMTP_APP_PASSWORD non configurati",
-    };
-  }
-
-  try {
-    const transporter = nodemailer.createTransport({
-      host: "smtp.gmail.com",
-      port: 587,
-      secure: false,
-      requireTLS: true,
-      auth: { user, pass },
-    });
-    await transporter.sendMail({
-      from: params.from,
-      to: params.to,
-      ...(params.cc?.length ? { cc: params.cc } : {}),
-      subject: params.subject,
-      text: params.body,
-      html: params.html ?? textToHtml(params.body),
-      ...(params.attachments?.length
-        ? {
-            attachments: params.attachments.map((file) => ({
-              filename: file.filename,
-              content: Buffer.from(file.contentBase64, "base64"),
-              contentType: "application/octet-stream",
-            })),
-          }
-        : {}),
-    });
-    transporter.close();
-    return { ok: true };
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    return { ok: false, error: `SMTP Google: ${message}` };
-  }
-}
-
 /**
- * Resend se configurato, altrimenti Google SMTP.
- * Non fallisce con «RESEND_API_KEY non configurata» se Google funziona.
+ * Resend se configurato, altrimenti trasporto registrato (Google SMTP dal web).
+ * Non fallisce con «RESEND_API_KEY non configurata» se il fallback funziona.
  */
 async function deliverSingleEmail(params: {
   from: string;
@@ -292,27 +260,24 @@ async function deliverSingleEmail(params: {
   attachments?: EmailAttachment[];
 }): Promise<{ ok: true } | { ok: false; error: string; skipped?: boolean }> {
   const hasResend = resendConfigured();
-  const hasGoogle = Boolean(
-    process.env.GOOGLE_SMTP_USER?.trim() &&
-      process.env.GOOGLE_SMTP_APP_PASSWORD?.trim(),
-  );
+  const fallback = registeredEmailDeliverer;
 
   if (hasResend) {
     const resend = await sendEmailViaResend(params);
     if (resend.ok) return resend;
-    if (hasGoogle) {
-      const smtp = await sendEmailViaGoogleSmtp(params);
-      if (smtp.ok) return smtp;
+    if (fallback) {
+      const alt = await fallback(params);
+      if (alt.ok) return alt;
       return {
         ok: false,
-        error: `${resend.error}; ${smtp.error}`,
+        error: `${resend.error}; ${"error" in alt ? alt.error : "fallback fail"}`,
       };
     }
     return resend;
   }
 
-  if (hasGoogle) {
-    return sendEmailViaGoogleSmtp(params);
+  if (fallback) {
+    return fallback(params);
   }
 
   return {

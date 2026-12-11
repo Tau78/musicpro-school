@@ -7,6 +7,7 @@ import {
 } from "@musicpro/database";
 
 import { canManageMembers } from "@/lib/admin/roles";
+import { ensureGoogleSmtpEmailDeliverer } from "@/lib/email/register-google-smtp-deliverer";
 import { bytesToBase64 } from "@/lib/lezioni/issue-receipt-copy";
 import { generateFiscalReceiptPdf } from "@/lib/lezioni/fiscal-receipt-pdf";
 import { createClient } from "@/lib/supabase/server";
@@ -20,6 +21,7 @@ type RouteContext = {
 
 /** Invio copia ricevuta dal server (Google SMTP / Resend) — non dal browser. */
 export async function POST(_request: NextRequest, context: RouteContext) {
+  ensureGoogleSmtpEmailDeliverer();
   const { receiptId } = await context.params;
   if (!receiptId?.trim()) {
     return NextResponse.json(
