@@ -2832,6 +2832,8 @@ export interface Database {
           p_duration_minutes: number;
           p_notes?: string | null;
           p_settlement_method?: string | null;
+          p_provi_da_solo?: boolean | null;
+          p_total_price_override?: number | null;
         };
         Returns: Json;
       };
