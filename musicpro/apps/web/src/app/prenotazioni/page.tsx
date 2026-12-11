@@ -49,6 +49,7 @@ import { AuthSignInPanel } from "@/components/auth/auth-sign-in-panel";
 import { AssociateHeaderNav } from "@/components/dashboard/associate-header-nav";
 import { SiteHeader } from "@/components/layout/site-header";
 import { BandSelectStep } from "@/components/prenotazioni/band-select-step";
+import { BookingShopCreditsCta } from "@/components/prenotazioni/booking-shop-credits-cta";
 import { BookingWhenStep } from "@/components/prenotazioni/booking-when-step";
 import { RoomPickerGrid } from "@/components/prenotazioni/room-picker-grid";
 import { LastMinuteQuickPicks } from "@/components/prenotazioni/last-minute-quick-picks";
@@ -1536,6 +1537,7 @@ function PrenotazioniPageInner() {
             >
               Modifica giorno o fascia
             </button>
+            <BookingShopCreditsCta />
           </div>
         )}
 
@@ -1616,6 +1618,7 @@ function PrenotazioniPageInner() {
                 </button>
               ) : null}
             </div>
+            <BookingShopCreditsCta />
           </section>
         )}
 

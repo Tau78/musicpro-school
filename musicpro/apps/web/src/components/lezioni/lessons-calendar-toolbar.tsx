@@ -8,6 +8,8 @@ export type CalendarView = "day" | "3day" | "week" | "month";
 
 export interface LessonsCalendarToolbarProps {
   view: CalendarView;
+  onPrev?: () => void;
+  onNext?: () => void;
   onToday: () => void;
   onViewChange?: (view: CalendarView) => void;
   /** Vista, ambito e filtri avanzati in pannello «Filri» tra Oggi e il pill finale. */
@@ -28,11 +30,30 @@ const VIEW_OPTIONS: {
   { id: "month", short: "Mese", label: "Vista mensile" },
 ];
 
+const navBtnClass =
+  "touch-manipulation inline-flex h-7 w-6 shrink-0 items-center justify-center rounded-md border border-neutral-300 bg-white text-sm leading-none text-neutral-700 hover:bg-neutral-50 sm:w-7";
+
 const actionBtnClass =
   "touch-manipulation rounded-md border border-neutral-300 bg-white px-2 py-1 text-[11px] font-medium hover:bg-neutral-50 sm:px-2.5 sm:text-xs";
 
+function prevAriaLabel(view: CalendarView): string {
+  if (view === "day") return "Giorno precedente";
+  if (view === "3day") return "3 giorni precedenti";
+  if (view === "week") return "Settimana precedente";
+  return "Mese precedente";
+}
+
+function nextAriaLabel(view: CalendarView): string {
+  if (view === "day") return "Giorno successivo";
+  if (view === "3day") return "3 giorni successivi";
+  if (view === "week") return "Settimana successiva";
+  return "Mese successivo";
+}
+
 export function LessonsCalendarToolbar({
   view,
+  onPrev,
+  onNext,
   onToday,
   onViewChange,
   filterAccordion,
@@ -71,9 +92,22 @@ export function LessonsCalendarToolbar({
     </div>
   );
 
+  const showNav = Boolean(onPrev && onNext);
+
   return (
     <div className="rounded-lg border border-neutral-200 bg-neutral-50/70 px-1.5 py-1 sm:px-2">
       <div className="flex min-w-0 items-center gap-1">
+          {showNav ? (
+            <button
+              type="button"
+              onClick={onPrev}
+              aria-label={prevAriaLabel(view)}
+              className={navBtnClass}
+            >
+              ‹
+            </button>
+          ) : null}
+
           <button
             type="button"
             onClick={onToday}
@@ -109,6 +143,17 @@ export function LessonsCalendarToolbar({
               )}
             </>
           )}
+
+          {showNav ? (
+            <button
+              type="button"
+              onClick={onNext}
+              aria-label={nextAriaLabel(view)}
+              className={navBtnClass}
+            >
+              ›
+            </button>
+          ) : null}
         </div>
 
         {filterAccordion && filtersOpen ? (

@@ -529,6 +529,8 @@ export function LessonsCalendar({
     <div className="space-y-1">
       <LessonsCalendarToolbar
         view={view}
+        onPrev={onAnchorDateChange ? goPrev : undefined}
+        onNext={onAnchorDateChange ? goNext : undefined}
         onToday={goToday}
         onViewChange={onViewChange}
         filterAccordion={filterAccordion}
