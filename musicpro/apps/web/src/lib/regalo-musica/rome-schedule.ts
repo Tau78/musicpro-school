@@ -29,6 +29,17 @@ export function startOfTodayRomeUtc(): Date {
   return new Date(Date.UTC(year, month - 1, day, 0, 0, 0));
 }
 
+/** YYYY-MM-DD del calendario Europe/Rome, offset giorni da oggi (1 = domani). */
+export function romeLocalDateStringOffset(
+  daysFromToday: number,
+  now = new Date(),
+): string {
+  const { year, month, day } = romeCalendarParts(now);
+  const d = new Date(Date.UTC(year, month - 1, day + daysFromToday));
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+}
+
 export function parseBeneficiaryNotifyAt(
   raw: unknown,
 ): { ok: true; iso: string } | { ok: false; message: string } {

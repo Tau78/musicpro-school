@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type { GiftInstrumentSlug } from "@/lib/regalo-musica/config";
 import type { GiftDeliveryMode } from "@/lib/regalo-musica/delivery-mode";
+import { romeLocalDateStringOffset } from "@/lib/regalo-musica/rome-schedule";
 import { isGiftMusicSandboxBuyerEmail } from "@/lib/regalo-musica/sandbox-demo";
 
 type PricingInfo = {
@@ -45,6 +46,8 @@ type WizardState = {
   instrumentSlug: GiftInstrumentSlug | "";
   personalMessage: string;
   deliveryMode: GiftDeliveryMode | "";
+  /** Subito dopo il pagamento, oppure data scelta. */
+  notifyWhen: "now" | "pick" | "";
   notifyDate: string;
   notifyTime: string;
 };
@@ -81,6 +84,7 @@ const initialState: WizardState = {
   instrumentSlug: "",
   personalMessage: "",
   deliveryMode: "",
+  notifyWhen: "",
   notifyDate: "",
   notifyTime: "09:00",
 };
@@ -188,11 +192,16 @@ export function GiftWizard() {
       ) {
         return "Scegli come consegnare il buono.";
       }
-      if (!data.notifyDate.trim()) {
-        return "Scegli la data per l'email al destinatario.";
+      if (data.notifyWhen !== "now" && data.notifyWhen !== "pick") {
+        return "Scegli quando inviare l'email al destinatario.";
       }
-      if (!buildNotifyIso(data.notifyDate, data.notifyTime)) {
-        return "Data o ora non valida.";
+      if (data.notifyWhen === "pick") {
+        if (!data.notifyDate.trim()) {
+          return "Scegli la data per l'email al destinatario.";
+        }
+        if (!buildNotifyIso(data.notifyDate, data.notifyTime)) {
+          return "Data o ora non valida.";
+        }
       }
     }
     return null;
@@ -273,10 +282,10 @@ export function GiftWizard() {
     }
     setPayLoading(true);
     setError(null);
-    const beneficiaryNotifyScheduledAt = buildNotifyIso(
-      data.notifyDate,
-      data.notifyTime,
-    );
+    const beneficiaryNotifyScheduledAt =
+      data.notifyWhen === "now"
+        ? new Date().toISOString()
+        : buildNotifyIso(data.notifyDate, data.notifyTime);
     try {
       const res = await fetch("/api/regalo-musica/checkout", {
         method: "POST",
@@ -583,31 +592,48 @@ export function GiftWizard() {
               {data.recipientFirstName || "chi riceve il regalo"}?
             </legend>
             <p className="text-xs leading-relaxed text-neutral-600">
-              In quella data invieremo a{" "}
-              {data.recipientFirstName || "il destinatario"} l&apos;invito a
-              completare l&apos;iscrizione
+              Inviamo l&apos;invito a completare l&apos;iscrizione
               {data.deliveryMode === "email_recipient"
                 ? " (con il buono digitale)."
                 : data.deliveryMode
                   ? " (solo link iscrizione, senza buono allegato)."
                   : "."}
             </p>
-            <div className="flex min-w-0 flex-wrap gap-2">
+            <label className="flex min-w-0 cursor-pointer gap-2 rounded-lg border p-3">
               <input
-                type="date"
-                className={`${inputClass} min-w-0 flex-1`}
-                value={data.notifyDate}
-                min={new Date().toISOString().slice(0, 10)}
-                max={localDateMaxFromIso(pricing?.scheduleMaxIso)}
-                onChange={(e) => patch({ notifyDate: e.target.value })}
+                type="radio"
+                name="notifyWhen"
+                checked={data.notifyWhen === "now"}
+                onChange={() => patch({ notifyWhen: "now" })}
               />
+              <span className="min-w-0 text-sm font-medium">Subito</span>
+            </label>
+            <label className="flex min-w-0 cursor-pointer flex-wrap items-center gap-2 rounded-lg border p-3">
               <input
-                type="time"
-                className={`${inputClass} w-full min-w-0 sm:w-32`}
-                value={data.notifyTime}
-                onChange={(e) => patch({ notifyTime: e.target.value })}
+                type="radio"
+                name="notifyWhen"
+                checked={data.notifyWhen === "pick"}
+                onChange={() =>
+                  patch({
+                    notifyWhen: "pick",
+                    notifyDate:
+                      data.notifyDate.trim() || romeLocalDateStringOffset(1),
+                    notifyTime: data.notifyTime || "09:00",
+                  })
+                }
               />
-            </div>
+              <span className="text-sm font-medium">Scegli la data</span>
+              {data.notifyWhen === "pick" ? (
+                <input
+                  type="date"
+                  className={`${inputClass} min-w-0 flex-1 basis-full sm:basis-auto`}
+                  value={data.notifyDate}
+                  min={romeLocalDateStringOffset(0)}
+                  max={localDateMaxFromIso(pricing?.scheduleMaxIso)}
+                  onChange={(e) => patch({ notifyDate: e.target.value })}
+                />
+              ) : null}
+            </label>
           </fieldset>
         </div>
       ) : null}
