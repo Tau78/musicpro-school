@@ -97,7 +97,11 @@ Repo **APP Eventi** — **live su `main` `df1320ff`** (2026-12-12 ~11:57 Europe/
 - `EVENTI_SUPABASE_URL` = `https://fvxdghqpavdcohczrvsc.supabase.co`
 - `EVENTI_SUPABASE_SERVICE_ROLE_KEY` = stesso service role Eventi (già usato per LM stories / market).
 
-**Smoke post-deploy School (12/12):** assert RPC → `allowed: true` e `remainingMailbox` > 0; dopo invio test → riga `outbound_email_log` + ledger Eventi `source=school`.
+**Smoke post-deploy School (12/12):** dalla root repo School, con `.env` (`SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`) **e** `EVENTI_SUPABASE_*` puntati a `fvxdghqpavdcohczrvsc`:
+
+`npm run smoke:outbound-email-log -- --insert-test` → `OK workspace_smtp_ledger source=school`.
+
+Se compare `Could not find the function … in the schema cache` su Eventi: **non** applicare SQL a mano se `scripts/supabase-db-push.sh` da **APP Eventi** è già verde — quasi sempre **URL/ref sbagliato** o credenziali Eventi assenti nel `.env` dello smoke (solo `.env.local` web senza service role non basta).
 
 **Implementazione School (branch `cursor/google-smtp-outbound-log-e2a4`):** `workspace-mailbox-governor.ts` + hook `email-transport.ts` — merge + env Vercel.
 
