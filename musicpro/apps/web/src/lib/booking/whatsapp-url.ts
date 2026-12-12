@@ -20,6 +20,16 @@ export function normalizeItPhoneForWa(phone: string): string | null {
   return null;
 }
 
+/** Link `tel:` per numero in rubrica (stessa normalizzazione IT di WhatsApp). */
+export function memberPhoneTelHref(
+  phone: string | null | undefined,
+): string | null {
+  if (!phone?.trim()) return null;
+  const digits = normalizeItPhoneForWa(phone);
+  if (!digits) return `tel:${phone.replace(/\s/g, "")}`;
+  return `tel:+${digits}`;
+}
+
 type BookingWhatsAppInput = {
   start_at: string;
   end_at: string;

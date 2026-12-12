@@ -95,11 +95,17 @@ export function BookingEmailLogPanel({
   return (
     <div className={compact ? "space-y-2" : "space-y-3"}>
       <div
-        className={`rounded-lg border px-3 py-2.5 text-sm ${toneClasses[summary.tone]}`}
+        className={`rounded-lg border text-sm ${compact ? "px-2.5 py-1.5" : "px-3 py-2.5"} ${toneClasses[summary.tone]}`}
       >
-        <p className="font-medium">{summary.headline}</p>
+        <p className={`font-medium ${compact ? "text-xs" : ""}`}>
+          {summary.headline}
+        </p>
         {summary.detail ? (
-          <p className="mt-0.5 text-xs opacity-90">{summary.detail}</p>
+          <p
+            className={`opacity-90 ${compact ? "mt-0.5 line-clamp-2 text-[11px] leading-snug" : "mt-0.5 text-xs"}`}
+          >
+            {summary.detail}
+          </p>
         ) : null}
       </div>
 
