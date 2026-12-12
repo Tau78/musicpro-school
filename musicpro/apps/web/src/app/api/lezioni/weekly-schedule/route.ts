@@ -164,6 +164,7 @@ export async function GET(request: Request) {
           subject: template.subject,
           text: template.text,
           html: template.html,
+          emailLog: { kind: "teacher_weekly_schedule" },
           attachments: [
             {
               filename: "OrarioSettimanale.pdf",

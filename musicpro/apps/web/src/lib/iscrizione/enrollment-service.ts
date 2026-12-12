@@ -756,6 +756,7 @@ async function sendMagicLinkEmail(
     text,
     html,
     timeoutMs: RESEND_TIMEOUT_MS,
+    emailLog: { kind: "iscrizione_link" },
   });
   if (!result.sent) {
     console.warn(
@@ -2212,10 +2213,12 @@ async function sendResendEmail(params: {
     content: string;
     content_type?: string;
   }>;
+  emailLog?: { kind: string; metadata?: Record<string, unknown> };
 }): Promise<{ sent: boolean; error?: string }> {
   return sendEnrollmentEmail({
     ...params,
     timeoutMs: RESEND_TIMEOUT_MS,
+    emailLog: params.emailLog ?? { kind: "iscrizione" },
   });
 }
 

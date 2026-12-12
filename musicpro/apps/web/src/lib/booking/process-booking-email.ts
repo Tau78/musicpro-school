@@ -835,6 +835,10 @@ export async function processBookingEmail(params: {
             text: adminContent.text,
             html: adminContent.html,
             preferGoogleSmtp: true,
+            emailLog: {
+              kind: "booking_admin_notify",
+              metadata: { booking_id: booking.id },
+            },
           });
           adminSent = adminDelivery.sent === true;
           await logBookingEmail({
@@ -901,6 +905,10 @@ export async function processBookingEmail(params: {
     html: content.html,
     preferGoogleSmtp: true,
     attachments: receiptAttachments,
+    emailLog: {
+      kind: "booking_confirm",
+      metadata: { booking_id: booking.id },
+    },
   });
 
   if (!delivery.sent) {
@@ -969,6 +977,10 @@ export async function processBookingEmail(params: {
       text: adminContent.text,
       html: adminContent.html,
       preferGoogleSmtp: true,
+      emailLog: {
+        kind: "booking_admin_notify",
+        metadata: { booking_id: booking.id },
+      },
     });
     adminSent = adminDelivery.sent === true;
     await logBookingEmail({

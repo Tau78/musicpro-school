@@ -45,6 +45,8 @@
     "smoke:lesson-pack": "node scripts/smoke-lesson-pack-nexi.mjs",
     "smoke:lesson-pack:live": "node scripts/smoke-lesson-pack-nexi.mjs --live",
     "smoke:regalo-musica": "node musicpro/apps/web/scripts/smoke-regalo-musica.mjs",
+    "report:google-smtp-window": "node scripts/report-google-smtp-window.mjs",
+    "smoke:outbound-email-log": "node scripts/smoke-outbound-email-log.mjs",
     "asc:prepare-unlisted": "node scripts/asc-prepare-unlisted-resubmit.mjs",
     "android:aab": "bash school-shell-android/scripts/build-aab.sh",
     "play:submit": "node scripts/play-submit.mjs",

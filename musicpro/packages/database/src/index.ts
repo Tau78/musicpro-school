@@ -26,6 +26,15 @@ export {
   normalizeInviteEmail,
   normalizePersonName,
 } from "./email-domain";
+export {
+  parseSmtpErrorCode,
+  recordOutboundEmail,
+} from "./outbound-email-log";
+export type {
+  OutboundEmailProvider,
+  OutboundEmailStatus,
+  RecordOutboundEmailInput,
+} from "./outbound-email-log";
 export type { Database, MemberRoleEnum } from "./types/database";
 export {
   BOOKING_MICROPHONE_COUNTS,

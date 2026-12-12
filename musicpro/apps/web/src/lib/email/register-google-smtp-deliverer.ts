@@ -19,6 +19,7 @@ export function ensureGoogleSmtpEmailDeliverer(): void {
       text: params.body,
       html: params.html,
       preferGoogleSmtp: true,
+      emailLog: { kind: "registered_deliverer" },
       attachments: params.attachments?.map((file) => ({
         filename: file.filename,
         content: file.contentBase64,

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { wrapSchoolCampaignEmail } from "@musicpro/shared";
 
+import { recordOutboundEmail } from "./outbound-email-log";
 import type { Database } from "./types/database";
 
 type MessagingClient = SupabaseClient<Database>;
@@ -258,21 +259,52 @@ async function deliverSingleEmail(params: {
   body: string;
   html?: string;
   attachments?: EmailAttachment[];
+  emailLogKind?: string;
 }): Promise<{ ok: true } | { ok: false; error: string; skipped?: boolean }> {
   const hasResend = resendConfigured();
   const fallback = registeredEmailDeliverer;
+  const kind = params.emailLogKind ?? "campaign";
 
   if (hasResend) {
     const resend = await sendEmailViaResend(params);
-    if (resend.ok) return resend;
+    if (resend.ok) {
+      recordOutboundEmail({
+        provider: "resend",
+        status: "sent",
+        kind,
+        to: [params.to],
+        ccCount: params.cc?.length ?? 0,
+        subject: params.subject,
+      });
+      return resend;
+    }
     if (fallback) {
       const alt = await fallback(params);
       if (alt.ok) return alt;
-      return {
-        ok: false,
+      const merged = {
+        ok: false as const,
         error: `${resend.error}; ${"error" in alt ? alt.error : "fallback fail"}`,
       };
+      recordOutboundEmail({
+        provider: "resend",
+        status: "failed",
+        kind,
+        to: [params.to],
+        ccCount: params.cc?.length ?? 0,
+        subject: params.subject,
+        errorMessage: merged.error,
+      });
+      return merged;
     }
+    recordOutboundEmail({
+      provider: "resend",
+      status: "failed",
+      kind,
+      to: [params.to],
+      ccCount: params.cc?.length ?? 0,
+      subject: params.subject,
+      errorMessage: resend.error,
+    });
     return resend;
   }
 
@@ -280,12 +312,22 @@ async function deliverSingleEmail(params: {
     return fallback(params);
   }
 
-  return {
-    ok: false,
+  const missing = {
+    ok: false as const,
     skipped: true,
     error:
       "Nessun trasporto email. Configura GOOGLE_SMTP_USER / GOOGLE_SMTP_APP_PASSWORD (già usati per l'iscrizione) oppure RESEND_API_KEY.",
   };
+  recordOutboundEmail({
+    provider: "skipped",
+    status: "failed",
+    kind,
+    to: [params.to],
+    ccCount: params.cc?.length ?? 0,
+    subject: params.subject,
+    errorMessage: missing.error,
+  });
+  return missing;
 }
 
 type EmailBatchItem = {
