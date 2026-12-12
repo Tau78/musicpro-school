@@ -40,7 +40,9 @@ import {
   parseAdminTotalPriceEur,
 } from "@/components/admin/admin-booking-provi-price-fields";
 import { BookingEmailLogPanel } from "@/components/admin/booking-email-log-panel";
+import { BookingWhatsAppLink } from "@/components/admin/booking-whatsapp-link";
 import { SettlementMethodPicker } from "@/components/admin/settlement-method-picker";
+import { memberPhoneTelHref } from "@/lib/booking/whatsapp-url";
 import { requestBookingCalendarSync } from "@/lib/calendar/sync-booking";
 import { requestBookingConfirmationEmail } from "@/lib/booking/send-confirmation-email";
 import { requestParticipantInviteEmails } from "@/lib/booking/send-participant-invite-emails";
@@ -584,7 +586,7 @@ export function BookingCalendarDialog({
       <div
         role="dialog"
         aria-modal="true"
-        className="flex max-h-full min-h-0 min-w-0 w-full max-w-full flex-col overflow-x-clip overflow-y-auto rounded-xl bg-white p-4 shadow-lg sm:max-w-lg sm:p-6"
+        className="flex max-h-[min(calc(100dvh-1.5rem-env(safe-area-inset-bottom)),40rem)] min-h-0 min-w-0 w-full max-w-full flex-col overflow-hidden rounded-xl bg-white p-4 shadow-lg sm:max-w-lg sm:p-5"
       >
         <div className="flex items-start justify-between gap-3">
           <h3 className="text-lg font-semibold text-[var(--brand)]">{title}</h3>
@@ -615,34 +617,56 @@ export function BookingCalendarDialog({
         ) : (
           <form
             onSubmit={(e) => void handleSave(e)}
-            className="mt-4 min-w-0 max-w-full space-y-4 overflow-x-clip"
+            className="mt-3 flex min-h-0 min-w-0 max-w-full flex-1 flex-col overflow-hidden"
           >
+            <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overflow-x-clip pr-0.5">
             {mode === "edit" && booking ? (
-              <div className="rounded-lg border border-neutral-100 bg-neutral-50 px-3 py-2 text-sm">
-                <p className="font-medium text-neutral-900">
-                  {booking.member
-                    ? `${booking.member.first_name} ${booking.member.last_name}`.trim()
-                    : "Associato"}
-                </p>
-                <p className="mt-1 text-neutral-600">
+              <div className="rounded-lg border border-neutral-100 bg-neutral-50 px-2.5 py-2 text-sm">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                  <p className="font-medium text-neutral-900">
+                    {booking.member
+                      ? `${booking.member.first_name} ${booking.member.last_name}`.trim()
+                      : "Associato"}
+                  </p>
+                  {booking.member?.phone ? (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <a
+                        href={
+                          memberPhoneTelHref(booking.member.phone) ?? undefined
+                        }
+                        className="text-sm font-medium text-[var(--brand)] hover:underline"
+                      >
+                        {booking.member.phone}
+                      </a>
+                      <BookingWhatsAppLink booking={booking} compact />
+                    </div>
+                  ) : (
+                    <span className="text-xs text-neutral-500">
+                      Tel. non in anagrafica
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 text-xs text-neutral-600">
                   {bookingStatusLabel(booking.status, booking.payment_status)}
                   {" · "}
                   {bookingPaymentStatusLabel(booking.payment_status)}
                   {booking.payment_method
                     ? ` · ${bookingPaymentMethodLabel(booking.payment_method)}`
                     : ""}
+                  {(booking.credits_held > 0 ||
+                    (booking.credits_used != null &&
+                      booking.credits_used > 0)) && (
+                    <>
+                      {" · "}
+                      {booking.credits_held > 0
+                        ? `Riservati ${booking.credits_held}`
+                        : null}
+                      {booking.credits_used != null && booking.credits_used > 0
+                        ? `${booking.credits_held > 0 ? " · " : ""}Addebitati ${booking.credits_used}`
+                        : null}
+                    </>
+                  )}
                 </p>
-                {(booking.credits_held > 0 ||
-                  (booking.credits_used != null && booking.credits_used > 0)) && (
-                  <p className="mt-1 text-neutral-600">
-                    {booking.credits_held > 0
-                      ? `Crediti riservati: ${booking.credits_held}`
-                      : null}
-                    {booking.credits_used != null && booking.credits_used > 0
-                      ? `${booking.credits_held > 0 ? " · " : ""}Crediti addebitati: ${booking.credits_used}`
-                      : null}
-                  </p>
-                )}
               </div>
             ) : null}
 
@@ -844,65 +868,31 @@ export function BookingCalendarDialog({
               </div>
             ) : null}
 
-            <div>
-              <label className="block text-xs font-medium text-neutral-600">
-                Sala
-              </label>
-              <select
-                value={roomId}
-                onChange={(e) => setRoomId(e.target.value)}
-                className="mt-1 w-full min-w-0 max-w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-              >
-                {rooms.map((room) => (
-                  <option key={room.id} value={room.id}>
-                    {room.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="grid min-w-0 max-w-full grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="min-w-0 max-w-full overflow-x-clip">
+            <div className="grid min-w-0 max-w-full grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="col-span-2 min-w-0 sm:col-span-2">
                 <label className="block text-xs font-medium text-neutral-600">
-                  Inizio
-                </label>
-                <input
-                  type="datetime-local"
-                  value={startLocal}
-                  onChange={(e) => setStartLocal(e.target.value)}
-                  className="mt-1 block box-border w-full min-w-0 max-w-full rounded-lg border border-neutral-300 px-2 py-2 text-sm"
-                  style={{ width: "100%", maxWidth: "100%", minWidth: 0 }}
-                />
-              </div>
-              <div className="min-w-0 max-w-full">
-                <label className="block text-xs font-medium text-neutral-600">
-                  Durata
+                  Sala
                 </label>
                 <select
-                  value={durationMinutes}
-                  onChange={(e) =>
-                    setDurationMinutes(Number(e.target.value))
-                  }
-                  className="mt-1 w-full min-w-0 max-w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
+                  value={roomId}
+                  onChange={(e) => setRoomId(e.target.value)}
+                  className="mt-0.5 w-full min-w-0 max-w-full rounded-lg border border-neutral-300 px-2 py-1.5 text-sm"
                 >
-                  {durationOptions.map((minutes) => (
-                    <option key={minutes} value={minutes}>
-                      {formatDurationLabel(minutes)}
+                  {rooms.map((room) => (
+                    <option key={room.id} value={room.id}>
+                      {room.name}
                     </option>
                   ))}
                 </select>
               </div>
-            </div>
-
-            <div className="flex flex-wrap items-end gap-3">
-              <div>
+              <div className="min-w-0">
                 <label className="block text-xs font-medium text-neutral-600">
-                  Microfoni
+                  Mic.
                 </label>
                 <select
                   value={microphoneCount}
                   onChange={(e) => setMicrophoneCount(Number(e.target.value))}
-                  className="mt-1 rounded-lg border border-neutral-300 px-3 py-2 text-sm"
+                  className="mt-0.5 w-full min-w-0 rounded-lg border border-neutral-300 px-2 py-1.5 text-sm"
                 >
                   {BOOKING_MICROPHONE_COUNTS.map((n) => (
                     <option key={n} value={n}>
@@ -911,24 +901,54 @@ export function BookingCalendarDialog({
                   ))}
                 </select>
               </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-neutral-600">
-                Note
-              </label>
-              <textarea
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                rows={2}
-                className="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-                placeholder="Visibili in Google Calendar"
-              />
+              <div className="col-span-2 min-w-0 max-w-full overflow-x-clip sm:col-span-2">
+                <label className="block text-xs font-medium text-neutral-600">
+                  Inizio
+                </label>
+                <input
+                  type="datetime-local"
+                  value={startLocal}
+                  onChange={(e) => setStartLocal(e.target.value)}
+                  className="mt-0.5 block box-border w-full min-w-0 max-w-full rounded-lg border border-neutral-300 px-2 py-1.5 text-sm"
+                  style={{ width: "100%", maxWidth: "100%", minWidth: 0 }}
+                />
+              </div>
+              <div className="col-span-2 min-w-0 max-w-full sm:col-span-2">
+                <label className="block text-xs font-medium text-neutral-600">
+                  Durata
+                </label>
+                <select
+                  value={durationMinutes}
+                  onChange={(e) =>
+                    setDurationMinutes(Number(e.target.value))
+                  }
+                  className="mt-0.5 w-full min-w-0 max-w-full rounded-lg border border-neutral-300 px-2 py-1.5 text-sm"
+                >
+                  {durationOptions.map((minutes) => (
+                    <option key={minutes} value={minutes}>
+                      {formatDurationLabel(minutes)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="col-span-2 min-w-0 sm:col-span-4">
+                <label className="block text-xs font-medium text-neutral-600">
+                  Note
+                </label>
+                <textarea
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  rows={1}
+                  className="mt-0.5 w-full min-w-0 rounded-lg border border-neutral-300 px-2 py-1.5 text-sm"
+                  placeholder="Visibili in Google Calendar"
+                />
+              </div>
             </div>
 
             {!isMusicaInsiemeCreate ? (
               <AdminBookingProviPriceFields
                 idPrefix="calendar-dialog"
+                dense={mode === "edit"}
                 selectedRoom={selectedRoom}
                 durationMinutes={durationMinutes}
                 computedPrice={computedPrice}
@@ -1042,7 +1062,7 @@ export function BookingCalendarDialog({
             ) : null}
 
             {mode === "edit" ? (
-              <label className="flex items-center gap-2 text-sm text-neutral-700">
+              <label className="flex items-center gap-2 text-xs text-neutral-700">
                 <input
                   type="checkbox"
                   checked={sendEmail}
@@ -1053,10 +1073,11 @@ export function BookingCalendarDialog({
             ) : null}
 
             {error ? (
-              <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+              <p className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-sm text-red-700">
                 {error}
               </p>
             ) : null}
+            </div>
 
             {deleteConfirmOpen ? (
               <div className="rounded-lg border border-red-200 bg-red-50/60 p-4">
@@ -1106,7 +1127,7 @@ export function BookingCalendarDialog({
                 </div>
               </div>
             ) : (
-            <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-200 bg-white px-4 py-3 sm:-mx-6 sm:px-6">
+            <div className="mt-2 flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-neutral-200 pt-2">
               <div>
                 {canDelete ? (
                   <button
