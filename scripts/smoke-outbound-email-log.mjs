@@ -56,7 +56,53 @@ async function main() {
     }
 
     await client.from("outbound_email_log").delete().eq("id", row.id);
-    console.log("OK insert+delete smoke row");
+    console.log("OK insert+delete smoke row outbound_email_log");
+  }
+
+  const eventiUrl = (process.env.EVENTI_SUPABASE_URL ?? "")
+    .trim()
+    .replace(/\/$/, "");
+  const eventiKey = (process.env.EVENTI_SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
+  if (insertTest && eventiUrl && eventiKey) {
+    const eventi = createClient(eventiUrl, eventiKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const marker = `school-smoke-${Date.now()}`;
+    const { data: ledgerId, error: reportErr } = await eventi.rpc(
+      "service_report_workspace_smtp_sends",
+      {
+        p_source: "school",
+        p_kind: "smoke",
+        p_recipient_count: 1,
+        p_status: "sent",
+        p_error_snippet: null,
+        p_metadata: { smoke: true, marker },
+      },
+    );
+    if (reportErr) {
+      console.error(
+        "FAIL service_report_workspace_smtp_sends (governor Eventi deployato?):",
+        reportErr.message,
+      );
+      process.exit(1);
+    }
+    const { data: ledgerRow, error: ledgerReadErr } = await eventi
+      .from("workspace_smtp_ledger")
+      .select("id, source, kind, status")
+      .eq("id", ledgerId)
+      .maybeSingle();
+    if (ledgerReadErr || !ledgerRow || ledgerRow.source !== "school") {
+      console.error(
+        "FAIL workspace_smtp_ledger source=school:",
+        ledgerReadErr?.message ?? JSON.stringify(ledgerRow),
+      );
+      process.exit(1);
+    }
+    console.log("OK workspace_smtp_ledger source=school", ledgerRow.id);
+  } else if (insertTest) {
+    console.warn(
+      "SKIP ledger Eventi: EVENTI_SUPABASE_URL / EVENTI_SUPABASE_SERVICE_ROLE_KEY assenti nel .env locale",
+    );
   }
 
   console.log("OK outbound_email_log RPC");
