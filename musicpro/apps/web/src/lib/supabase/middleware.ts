@@ -15,6 +15,7 @@ const PUBLIC_PATHS = [
   "/auth/confirm",
   "/prenotazioni",
   "/regala-musica",
+  "/musicproschoolapp.html",
 ];
 const AUTH_PATHS = ["/login", "/signup"];
 const PROTECTED_PREFIXES = ["/dashboard", "/admin"];

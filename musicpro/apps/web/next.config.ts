@@ -61,6 +61,9 @@ const nextConfig: NextConfig = {
     ],
   },
   serverExternalPackages: ["nodemailer", "sharp", "@resvg/resvg-js"],
+  async rewrites() {
+    return [{ source: "/app", destination: "/musicproschoolapp.html" }];
+  },
   // Evita HTML “stale” che punta a CSS/_next già purgati dopo un deploy.
   async headers() {
     // Ordine conta: la prima regola che matcha vince.
