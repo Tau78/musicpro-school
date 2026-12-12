@@ -9,7 +9,7 @@ import {
 } from "@musicpro/database";
 
 import {
-  discountPercentFromPrice,
+  displayDiscountPercent,
   formatDiscountInput,
 } from "@/components/admin/credit-package-discount";
 
@@ -80,7 +80,7 @@ export function CreditShopPackages({ packages }: CreditShopPackagesProps) {
           const isLoading = loadingId === pkg.id;
           const soldOut = creditPackageRemaining(pkg) <= 0;
           const discount = formatDiscountInput(
-            discountPercentFromPrice(pkg.priceEur, pkg.credits),
+            displayDiscountPercent(pkg.priceEur, pkg.credits),
           );
 
           return (

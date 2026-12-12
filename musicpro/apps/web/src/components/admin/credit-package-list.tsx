@@ -10,7 +10,7 @@ import {
 } from "@musicpro/database";
 
 import {
-  discountPercentFromPrice,
+  displayDiscountPercent,
   formatDiscountInput,
 } from "@/components/admin/credit-package-discount";
 
@@ -80,7 +80,7 @@ export function CreditPackageList({ packages, canAdd }: CreditPackageListProps) 
         ) : (
           filtered.map((pkg) => {
             const discount = formatDiscountInput(
-              discountPercentFromPrice(pkg.priceEur, pkg.credits),
+              displayDiscountPercent(pkg.priceEur, pkg.credits),
             );
             return (
             <li key={pkg.id}>
