@@ -13,8 +13,8 @@ import {
 
 import {
   type CreditPriceDriver,
-  creditsFromDiscount,
-  discountPercentFromPrice,
+  creditsFromDisplayDiscount,
+  displayDiscountPercent,
   formatDiscountInput,
   parseDiscountDraft,
   roundCents,
@@ -86,7 +86,7 @@ export function CreditPackageForm({
       ? creditPackageToInput(creditPackage)
       : emptyCreditPackageInput();
     return formatDiscountInput(
-      discountPercentFromPrice(initial.priceEur, initial.credits),
+      displayDiscountPercent(initial.priceEur, initial.credits),
     );
   });
   const [saving, setSaving] = useState(false);
@@ -107,7 +107,7 @@ export function CreditPackageForm({
     setDiscountDriver("credits");
     setForm((prev) => ({ ...prev, credits }));
     setDiscountText(
-      formatDiscountInput(discountPercentFromPrice(form.priceEur, credits)),
+      formatDiscountInput(displayDiscountPercent(form.priceEur, credits)),
     );
   }
 
@@ -116,7 +116,9 @@ export function CreditPackageForm({
     if (discountDriver === "discount") {
       const discount = parseDiscountDraft(discountText);
       const credits =
-        discount == null ? null : creditsFromDiscount(priceEur, discount);
+        discount == null
+          ? null
+          : creditsFromDisplayDiscount(priceEur, discount);
       setForm((prev) => ({
         ...prev,
         priceEur,
@@ -126,7 +128,7 @@ export function CreditPackageForm({
     }
     setForm((prev) => ({ ...prev, priceEur }));
     setDiscountText(
-      formatDiscountInput(discountPercentFromPrice(priceEur, form.credits)),
+      formatDiscountInput(displayDiscountPercent(priceEur, form.credits)),
     );
   }
 
@@ -135,7 +137,7 @@ export function CreditPackageForm({
     setDiscountText(raw);
     const discount = parseDiscountDraft(raw);
     if (discount == null) return;
-    const credits = creditsFromDiscount(form.priceEur, discount);
+    const credits = creditsFromDisplayDiscount(form.priceEur, discount);
     if (credits == null) return;
     setForm((prev) => ({ ...prev, credits }));
   }

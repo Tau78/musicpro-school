@@ -48,6 +48,26 @@ export function formatDiscountInput(percent: number | null): string {
   return String(roundCents(percent));
 }
 
+/** % arrotondata all’intero per vetrina e listino admin (es. 4,76 → 5). */
+export function displayDiscountPercent(
+  priceEur: number,
+  credits: number,
+): number | null {
+  const exact = discountPercentFromPrice(priceEur, credits);
+  if (exact == null) return null;
+  return Math.round(exact);
+}
+
+/** Crediti interi quando si imposta lo sconto dal form (es. 80 € al 5% → 84). */
+export function creditsFromDisplayDiscount(
+  priceEur: number,
+  discountPercent: number,
+): number | null {
+  const raw = creditsFromDiscount(priceEur, discountPercent);
+  if (raw == null) return null;
+  return Math.round(raw);
+}
+
 /** Bozza del campo %. Vuoto o incompleto → null, così non diventa 0%. */
 export function parseDiscountDraft(raw: string): number | null {
   const trimmed = raw.trim().replace(",", ".");
