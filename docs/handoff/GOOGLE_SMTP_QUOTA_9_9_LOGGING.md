@@ -79,9 +79,19 @@ Se `error_code` contiene `550-5.4.5` nelle ultime 2h → messaggio operativo in 
 
 Progetto School: Supabase **`mlsiagbrejjylqvcnfbe`** (MusicProSchool).
 
+## Fase 2 — governatore condiviso (Eventi, 2026-12-12)
+
+Repo **APP Eventi** (deploy + migration `20261212113000_workspace_mailbox_governor.sql`):
+
+- Doc: `musicpro-eventi-app/docs/WORKSPACE_MAILBOX_GOVERNOR.md`
+- Edge **`workspace-smtp-governor`** (service_role): `POST { action: "assert", lane: "school", recipient_count: 1 }` prima dell’invio; `POST { action: "report", source: "school", kind, status, recipient_count, error_snippet }` dopo.
+- Tabella `workspace_smtp_ledger` + RPC `service_assert_workspace_smtp_send_allowed` / `service_report_workspace_smtp_sends`.
+
+**DoD School dopo migration Eventi live:** integrare in `sendEnrollmentEmail` (o deliverer) assert + report; mantenere tabella locale opzionale per debug.
+
 ## Note per incrocio con Eventi
 
-Mauro chiederà in futuro report **unico** mailbox (Eventi RPC + School script). Fino ad allora questo log chiude il gap School.
+Report **unico** mailbox = `admin_get_google_workspace_email_quota_status` (include `workspaceMailboxSentInWindow`) + ledger School.
 
 ---
 
