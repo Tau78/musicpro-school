@@ -1409,7 +1409,7 @@ function PrenotazioniPageInner() {
           </div>
         ) : null}
         <ol
-          className="-mx-1 flex flex-nowrap gap-1 overflow-x-auto px-1 pb-0.5 text-xs sm:text-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="grid min-w-0 max-w-full grid-cols-1 gap-1 text-xs sm:grid-cols-2 sm:text-sm"
           aria-label="Passaggi prenotazione"
         >
           {wizardSteps.map(({ key, label }, index) => {
@@ -1424,7 +1424,7 @@ function PrenotazioniPageInner() {
                 : "bg-neutral-100 text-neutral-500";
 
             return (
-              <li key={key} className="shrink-0">
+              <li key={key} className="min-w-0 max-w-full">
                 {isClickable ? (
                   <button
                     type="button"
@@ -1435,7 +1435,7 @@ function PrenotazioniPageInner() {
                         ? undefined
                         : `Torna a: ${label}`
                     }
-                    className={`whitespace-nowrap rounded-full px-2.5 py-1 font-medium transition sm:px-3 ${className} ${
+                    className={`block w-full min-w-0 max-w-full truncate rounded-full px-2.5 py-1 text-center font-medium transition sm:px-3 ${className} ${
                       isClickable && !isCurrent ? "cursor-pointer" : ""
                     }`}
                   >
@@ -1443,7 +1443,7 @@ function PrenotazioniPageInner() {
                   </button>
                 ) : (
                   <span
-                    className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 sm:px-3 ${className}`}
+                    className={`block w-full min-w-0 max-w-full truncate rounded-full px-2.5 py-1 text-center sm:px-3 ${className}`}
                     aria-disabled="true"
                   >
                     {label}

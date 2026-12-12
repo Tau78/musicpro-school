@@ -65,20 +65,20 @@ function OfferChip({
     "min-w-0 rounded-xl px-2.5 py-2 text-left text-xs shadow-sm transition sm:px-3";
 
   return (
-    <li className="shrink-0">
+    <li className="min-w-0 max-w-full">
       <button
         type="button"
         aria-pressed={selected}
         onClick={() => onSelect(pick)}
         className={
           selected
-            ? `${baseShape} border-2 border-[var(--brand)] bg-[var(--brand)] font-semibold text-white`
+            ? `${baseShape} w-full max-w-full border-2 border-[var(--brand)] bg-[var(--brand)] font-semibold text-white`
             : emphasize
-              ? `${baseShape} border-2 border-[var(--brand)] bg-white font-semibold text-rose-950 hover:bg-rose-50`
-              : `${baseShape} border border-rose-300/80 bg-white font-medium text-rose-950 hover:border-rose-400 hover:bg-rose-50`
+              ? `${baseShape} w-full max-w-full border-2 border-[var(--brand)] bg-white font-semibold text-rose-950 hover:bg-rose-50`
+              : `${baseShape} w-full max-w-full border border-rose-300/80 bg-white font-medium text-rose-950 hover:border-rose-400 hover:bg-rose-50`
         }
       >
-        <span className="block whitespace-nowrap">
+        <span className="block min-w-0 text-left leading-snug">
           <span className="font-semibold">{pick.roomName}</span>
           {" · "}
           {scheduleLine}
@@ -98,8 +98,8 @@ function OfferChip({
           <span
             className={
               selected
-                ? "mt-0.5 block whitespace-nowrap text-[11px] text-white/90"
-                : "mt-0.5 block whitespace-nowrap text-[11px] text-rose-800"
+                ? "mt-0.5 block text-[11px] text-white/90"
+                : "mt-0.5 block text-[11px] text-rose-800"
             }
           >
             {hasPromo ? (
@@ -158,7 +158,7 @@ function ChipRow({
           {emptyMessage}
         </p>
       ) : (
-        <ul className="-mx-0.5 mt-1.5 flex max-w-full gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <ul className="mt-1.5 grid min-w-0 max-w-full grid-cols-1 gap-1.5 sm:grid-cols-2">
           {items.map((pick) => (
             <OfferChip
               key={`${pick.roomId}-${pick.startAt}`}
@@ -257,20 +257,17 @@ export function LastMinuteQuickPicks({
           questi orari al prezzo di listino.
         </p>
       ) : null}
-      <ChipRow
-        title="Stasera"
-        items={tonight}
-        selectedPickKey={selectedPickKey}
-        emphasize
-        promoPriceEligible={promoPriceEligible}
-        emptyMessage={
-          tonight.length === 0
-            ? "Nessuna offerta per stasera al momento."
-            : undefined
-        }
-        todayRome={todayRome}
-        onSelect={onSelect}
-      />
+      {tonight.length > 0 ? (
+        <ChipRow
+          title="Stasera"
+          items={tonight}
+          selectedPickKey={selectedPickKey}
+          emphasize
+          promoPriceEligible={promoPriceEligible}
+          todayRome={todayRome}
+          onSelect={onSelect}
+        />
+      ) : null}
       <ChipRow
         title="Prossimi giorni"
         items={upcoming}
