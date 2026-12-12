@@ -139,6 +139,7 @@ export async function sendMagicLinkEmail(
     subject: mail.subject,
     text: mail.text,
     html: mail.html,
+    emailLog: { kind: "magic_link" },
   });
 
   if (!sent.sent) {

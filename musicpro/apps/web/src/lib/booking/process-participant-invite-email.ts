@@ -361,6 +361,7 @@ export async function processParticipantInviteEmail(params: {
     text: content.text,
     html: content.html,
     preferGoogleSmtp: true,
+    emailLog: { kind: "booking_participant_invite" },
   });
 
   if (!delivery.sent) {

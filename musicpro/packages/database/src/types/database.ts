@@ -589,6 +589,54 @@ export interface Database {
         };
         Relationships: [];
       };
+      outbound_email_log: {
+        Row: {
+          id: string;
+          created_at: string;
+          sent_at: string | null;
+          provider: "google_smtp" | "resend" | "skipped";
+          status: "sent" | "failed";
+          kind: string;
+          recipient_email: string;
+          cc_count: number;
+          subject: string;
+          error_code: string | null;
+          error_message: string | null;
+          smtp_mode: "oauth" | "password" | null;
+          metadata: Json;
+        };
+        Insert: {
+          id?: string;
+          created_at?: string;
+          sent_at?: string | null;
+          provider: "google_smtp" | "resend" | "skipped";
+          status: "sent" | "failed";
+          kind?: string;
+          recipient_email: string;
+          cc_count?: number;
+          subject: string;
+          error_code?: string | null;
+          error_message?: string | null;
+          smtp_mode?: "oauth" | "password" | null;
+          metadata?: Json;
+        };
+        Update: {
+          id?: string;
+          created_at?: string;
+          sent_at?: string | null;
+          provider?: "google_smtp" | "resend" | "skipped";
+          status?: "sent" | "failed";
+          kind?: string;
+          recipient_email?: string;
+          cc_count?: number;
+          subject?: string;
+          error_code?: string | null;
+          error_message?: string | null;
+          smtp_mode?: "oauth" | "password" | null;
+          metadata?: Json;
+        };
+        Relationships: [];
+      };
       enrollment_lesson_intents: {
         Row: {
           id: string;
@@ -2786,6 +2834,12 @@ export interface Database {
       current_member_id: {
         Args: Record<string, never>;
         Returns: string | null;
+      };
+      admin_outbound_email_google_window_stats: {
+        Args: {
+          p_ref?: string;
+        };
+        Returns: Json;
       };
       admin_adjust_member_credits: {
         Args: {

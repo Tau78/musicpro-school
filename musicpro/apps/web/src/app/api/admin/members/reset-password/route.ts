@@ -204,6 +204,7 @@ export async function POST(request: Request) {
     subject: mail.subject,
     text: mail.text,
     html: mail.html,
+    emailLog: { kind: "admin_password_reset" },
   });
 
   if (!sent.sent) {

@@ -200,6 +200,10 @@ export async function sendMusicGiftBuyerEmail(
     subject: `Regalo musica confermato — ${order.voucher_code}`,
     text: buyerText,
     html: buyerHtml,
+    emailLog: {
+      kind: "gift_buyer",
+      metadata: { music_gift_order_id: order.id },
+    },
     attachments:
       voucherAttachments.length > 0 || fiscalAttachments.length > 0
         ? [...voucherAttachments, ...fiscalAttachments]
@@ -284,6 +288,10 @@ export async function sendMusicGiftStaffEmail(
     subject: `Regalo musica — ${order.voucher_code} — ${giftDeliveryUsesSedeTemplate(mode) ? "STAMPA IN SEDE" : "Dettaglio ordine"}`,
     text: segText,
     html: segHtml,
+    emailLog: {
+      kind: "gift_staff",
+      metadata: { music_gift_order_id: order.id },
+    },
     attachments: [
       {
         filename: voucherFilename,

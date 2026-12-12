@@ -172,6 +172,7 @@ export async function sendLastMinuteCronReportEmail(
     html,
     preferGoogleSmtp: true,
     timeoutMs: 12_000,
+    emailLog: { kind: "last_minute_cron_report" },
   });
 
   return mail.sent ? { sent: true } : { sent: false, error: mail.error };

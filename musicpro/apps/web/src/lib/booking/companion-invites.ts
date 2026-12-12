@@ -198,6 +198,7 @@ async function sendExistingMemberEmail(params: {
     text,
     html,
     preferGoogleSmtp: true,
+    emailLog: { kind: "booking_companion_invite" },
   });
 }
 
@@ -241,6 +242,7 @@ async function sendEnrollmentRequestEmail(params: {
     text,
     html,
     preferGoogleSmtp: true,
+    emailLog: { kind: "booking_companion_invite" },
   });
 }
 

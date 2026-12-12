@@ -131,6 +131,7 @@ export async function sendPasswordRecoveryEmail(
     subject: mail.subject,
     text: mail.text,
     html: mail.html,
+    emailLog: { kind: "password_recovery" },
     // Auth: Resend first (non consuma quota Gmail Workspace), poi SMTP.
   });
 

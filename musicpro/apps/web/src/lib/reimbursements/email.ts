@@ -32,6 +32,7 @@ export async function sendReimbursementEmailViaResend(params: {
     subject: params.subject,
     html: params.html,
     text: params.text,
+    emailLog: { kind: "reimbursement" },
     attachments: params.attachments?.map((a) => ({
       filename: a.filename,
       content: a.content,

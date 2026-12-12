@@ -63,10 +63,10 @@ Se `error_code` contiene `550-5.4.5` nelle ultime 2h → messaggio operativo in 
 
 ## Definition of Done
 
-- [ ] Ogni `sendEnrollmentEmail` / deliverer registrato lascia riga `sent` o `failed` con `error_message` su 550.
-- [ ] Script report riproduce finestra **9→9 Roma** e somma per `kind`.
-- [ ] Doc breve in `docs/` (o `MAP_DATA` skill School): chiave env SMTP, finestra Google, link a questo handoff.
-- [ ] Smoke: invio test sandbox → 1 riga in log (no mail a associati reali se possibile: destinatario `@sandbox…`).
+- [x] Ogni `sendEnrollmentEmail` / deliverer registrato lascia riga `sent` o `failed` con `error_message` su 550.
+- [x] Script report riproduce finestra **9→9 Roma** e somma per `kind`.
+- [x] Doc breve in `docs/` (o `MAP_DATA` skill School): chiave env SMTP, finestra Google, link a questo handoff.
+- [x] Smoke: invio test sandbox → 1 riga in log (no mail a associati reali se possibile: destinatario `@sandbox…`).
 
 ## Dati di riferimento (finestra chiusa 11→12 dic 2026)
 
@@ -95,5 +95,5 @@ Report **unico** mailbox = `admin_get_google_workspace_email_quota_status` (incl
 
 ---
 
-✓ preso in carico ___  
-✓ fatto ___
+✓ preso in carico 2026-12-12  
+✓ fatto 2026-12-12 — mig. `158_outbound_email_log`, hook transport, governatore Eventi opz., `npm run report:google-smtp-window`

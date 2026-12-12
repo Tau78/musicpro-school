@@ -117,6 +117,10 @@ export async function sendBeneficiaryScheduledGiftEmail(
     text,
     html,
     attachments,
+    emailLog: {
+      kind: "gift_beneficiary",
+      metadata: { music_gift_order_id: order.id },
+    },
   });
 
   if (!mail.sent) {
