@@ -81,13 +81,25 @@ Progetto School: Supabase **`mlsiagbrejjylqvcnfbe`** (MusicProSchool).
 
 ## Fase 2 — governatore condiviso (Eventi, 2026-12-12)
 
-Repo **APP Eventi** (deploy + migration `20261212113000_workspace_mailbox_governor.sql`):
+Repo **APP Eventi** — **live su `main` `df1320ff`** (2026-12-12 ~11:57 Europe/Rome):
 
+- Migration `20261212113000_workspace_mailbox_governor.sql` applicata cloud Eventi (`fvxdghqpavdcohczrvsc`).
+- Edge deployate: `process-notification-queue`, `workspace-smtp-governor`, code coda email collegati.
 - Doc: `musicpro-eventi-app/docs/WORKSPACE_MAILBOX_GOVERNOR.md`
-- Edge **`workspace-smtp-governor`** (service_role): `POST { action: "assert", lane: "school", recipient_count: 1 }` prima dell’invio; `POST { action: "report", source: "school", kind, status, recipient_count, error_snippet }` dopo.
-- Tabella `workspace_smtp_ledger` + RPC `service_assert_workspace_smtp_send_allowed` / `service_report_workspace_smtp_sends`.
+- RPC School (service_role Eventi, **non** Edge obbligatoria):  
+  `service_assert_workspace_smtp_send_allowed(p_recipient_count, p_lane: 'school')`  
+  `service_report_workspace_smtp_sends(p_source: 'school', …)`  
+  `service_workspace_mailbox_on_hard_stop(p_error)` su risposta **550**
+- Edge opzionale **`workspace-smtp-governor`**: GET `/assert?lane=school&count=1` o POST equivalente (service_role).
 
-**DoD School dopo migration Eventi live:** integrare in `sendEnrollmentEmail` (o deliverer) assert + report; mantenere tabella locale opzionale per debug.
+**Vercel School (obbligatorio per Fase 2 attiva):**
+
+- `EVENTI_SUPABASE_URL` = `https://fvxdghqpavdcohczrvsc.supabase.co`
+- `EVENTI_SUPABASE_SERVICE_ROLE_KEY` = stesso service role Eventi (già usato per LM stories / market).
+
+**Smoke post-deploy School (12/12):** assert RPC → `allowed: true` e `remainingMailbox` > 0; dopo invio test → riga `outbound_email_log` + ledger Eventi `source=school`.
+
+**Implementazione School (branch `cursor/google-smtp-outbound-log-e2a4`):** `workspace-mailbox-governor.ts` + hook `email-transport.ts` — merge + env Vercel.
 
 ## Note per incrocio con Eventi
 
