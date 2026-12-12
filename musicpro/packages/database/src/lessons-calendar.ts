@@ -1269,6 +1269,8 @@ export async function moveLesson(
         endsAt,
         roomId,
       },
+      titularMemberIdBefore: course.titularMemberId,
+      titularMemberIdAfter: course.titularMemberId,
     };
     void notifyLessonScheduleChange(client, {
       lessonId,
@@ -1277,6 +1279,7 @@ export async function moveLesson(
       notifyTeachers: notifyTeacher,
       alsoFollowing: followingMoved > 0,
       moveChange,
+      updatedByMemberId: input.actor.memberId,
     }).catch(() => undefined);
   }
 

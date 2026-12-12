@@ -38,6 +38,9 @@ export type LessonMoveChange = {
     endsAt: string | null;
     roomId: string | null;
   };
+  /** Per riga Docente nel riepilogo (default: titolare corso al momento dell’invio). */
+  titularMemberIdBefore?: string;
+  titularMemberIdAfter?: string;
 };
 
 type CourseNotifyRow = {
@@ -171,7 +174,7 @@ function scheduleCopy(kind: LessonScheduleNotifyKind): {
   switch (kind) {
     case "moved":
       return {
-        subjectPrefix: "Lezione spostata",
+        subjectPrefix: "Aggiornamento lezione",
         familyLead: "è stata spostata.",
         teacherLead: "è stata spostata.",
       };
@@ -225,23 +228,37 @@ function scheduleBodyMoved(params: {
   afterWhen: string;
   beforeRoom: string;
   afterRoom: string;
-  teacherLabel: string;
+  beforeTeacher: string;
+  afterTeacher: string;
+  /** Chi ha eseguito l’aggiornamento (nome cognome). */
+  updatedByLabel?: string | null;
+  beforeTimeLabel: string;
+  beforeDateLabel: string;
   alsoFollowing?: boolean;
   audience: "family" | "teacher";
 }): string {
-  const intro =
-    params.audience === "family"
+  const intro = (() => {
+    if (params.updatedByLabel?.trim()) {
+      const who = params.updatedByLabel.trim();
+      const slot = `prevista alle ${params.beforeTimeLabel} del ${params.beforeDateLabel}`;
+      if (params.audience === "family") {
+        return `${who} ha aggiornato la lezione ${slot}. Corso ${params.courseName}.`;
+      }
+      return `${who} ha aggiornato in calendario la lezione ${slot} del corso ${params.courseName}.`;
+    }
+    return params.audience === "family"
       ? `abbiamo aggiornato l'appuntamento della lezione di ${params.courseName}.`
       : `la lezione di ${params.courseName} è stata spostata in calendario.`;
+  })();
   const lines = [
-    "Ciao,",
+    "Salve,",
     "",
     intro,
     "",
     "Riepilogo (prima → dopo):",
     `Data e ora: ${params.beforeWhen} → ${params.afterWhen}`,
-    `Docente: ${params.teacherLabel}`,
-    `Sala: ${params.beforeRoom} → ${params.afterRoom}`,
+    `Docente: ${params.beforeTeacher} → ${params.afterTeacher}`,
+    `Sede: ${params.beforeRoom} → ${params.afterRoom}`,
   ];
   if (params.alsoFollowing) {
     lines.push(
@@ -253,7 +270,7 @@ function scheduleBodyMoved(params: {
     "",
     "Per dettagli e altre lezioni apri MusicPro School.",
     "",
-    "MusicPro School",
+    "Grazie, MusicPro School",
   );
   return lines.join("\n");
 }
@@ -354,6 +371,8 @@ export async function notifyLessonScheduleChange(
     alsoFollowing?: boolean;
     /** Per kind `moved`: confronto prima/dopo (se assente, testo legacy). */
     moveChange?: LessonMoveChange;
+    /** Operatore dello spostamento (es. da `moveLesson` → `actor.memberId`). */
+    updatedByMemberId?: string;
   },
 ): Promise<void> {
   const { data: lesson, error: lessonError } = await client
@@ -383,16 +402,23 @@ export async function notifyLessonScheduleChange(
     input.kind === "moved" ? input.moveChange : undefined;
   const subject =
     moveChange && input.kind === "moved"
-      ? `${copy.subjectPrefix} — ${course.name} (${formatRomeDateShort(moveChange.before.startsAt)})`
+      ? `${copy.subjectPrefix} ${course.name} del ${formatRomeDateShort(moveChange.before.startsAt)}`
       : `${copy.subjectPrefix} — ${course.name}`;
 
   let familyBody: string;
   let teacherBody: string;
   if (moveChange) {
-    const teacherLabel = await loadTeacherDisplayName(
-      client,
-      course.titular_member_id,
-    );
+    const beforeTeacherId =
+      moveChange.titularMemberIdBefore ?? course.titular_member_id;
+    const afterTeacherId =
+      moveChange.titularMemberIdAfter ?? course.titular_member_id;
+    const [beforeTeacher, afterTeacher, updatedByLabel] = await Promise.all([
+      loadTeacherDisplayName(client, beforeTeacherId),
+      loadTeacherDisplayName(client, afterTeacherId),
+      input.updatedByMemberId
+        ? loadTeacherDisplayName(client, input.updatedByMemberId)
+        : Promise.resolve(null),
+    ]);
     const [beforeRoom, afterRoom] = await Promise.all([
       roomLabelForId(
         client,
@@ -419,7 +445,11 @@ export async function notifyLessonScheduleChange(
       afterWhen,
       beforeRoom,
       afterRoom,
-      teacherLabel,
+      beforeTeacher,
+      afterTeacher,
+      updatedByLabel,
+      beforeTimeLabel: formatRomeTime(moveChange.before.startsAt),
+      beforeDateLabel: formatRomeDateShort(moveChange.before.startsAt),
       alsoFollowing,
     };
     familyBody = scheduleBodyMoved({ ...movedBase, audience: "family" });
