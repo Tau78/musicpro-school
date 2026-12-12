@@ -57,7 +57,7 @@ In **`sendEnrollmentEmail`** (e idealmente `registerEmailDeliverer`): dopo ogni 
 - Args: `--ref=2026-12-12T10:00:00+01:00` oppure `--window-end=2026-12-12T08:00:00Z`
 - Output JSON: `window_start`, `window_end`, `total_sent`, `by_kind`, `failed_550_count`
 
-### 4. (Opzionale P1) Banner admin
+### 4. (Opzionale P1) Banner admin — **[non implementato]**
 
 Se `error_code` contiene `550-5.4.5` nelle ultime 2h → messaggio operativo in dashboard staff: «Casella giornaliera piena — copia link a mano» (no jargon stack).
 
@@ -97,13 +97,17 @@ Repo **APP Eventi** — **live su `main` `df1320ff`** (2026-12-12 ~11:57 Europe/
 - `EVENTI_SUPABASE_URL` = `https://fvxdghqpavdcohczrvsc.supabase.co`
 - `EVENTI_SUPABASE_SERVICE_ROLE_KEY` = stesso service role Eventi (già usato per LM stories / market).
 
-**Smoke post-deploy School (12/12):** dalla root repo School, con `.env` (`SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`) **e** `EVENTI_SUPABASE_*` puntati a `fvxdghqpavdcohczrvsc`:
+**Smoke post-deploy School:** root repo, `.env` School (`SUPABASE_*` → `mlsiagbrejjylqvcnfbe`) **più** `EVENTI_SUPABASE_URL` + `EVENTI_SUPABASE_SERVICE_ROLE_KEY` → **`fvxdghqpavdcohczrvsc`** (service role Eventi, come LM/market). **Non** mappare `SUPABASE_URL` School su Eventi: lo smoke rifiuta ref errati.
 
-`npm run smoke:outbound-email-log -- --insert-test` → `OK workspace_smtp_ledger source=school`.
+`npm run smoke:outbound-email-log -- --insert-test` → `OK insert+delete … outbound_email_log` + `OK workspace_smtp_ledger source=school`.
 
-Se compare `Could not find the function … in the schema cache` su Eventi: **non** applicare SQL a mano se `scripts/supabase-db-push.sh` da **APP Eventi** è già verde — quasi sempre **URL/ref sbagliato** o credenziali Eventi assenti nel `.env` dello smoke (solo `.env.local` web senza service role non basta).
+Alternativa locale senza duplicare secret: `EVENTI_ENV_FILE=/path/to/APP Eventi/.../headless/.env` (lo script carica solo per il blocco ledger).
 
-**Implementazione School (branch `cursor/google-smtp-outbound-log-e2a4`):** `workspace-mailbox-governor.ts` + hook `email-transport.ts` — merge + env Vercel.
+Se compare `Could not find the function … service_report_workspace_smtp_sends` con ref **School** nell’errore: credenziali Eventi sbagliate. Con ref Eventi corretto e migration governatore applicata, la RPC risponde (verificato 12/12).
+
+**School codice:** su `main` (#362) — `workspace-mailbox-governor.ts`, hook `email-transport.ts`, mig. `158` pushata su School.
+
+**Operativo 12/12:** `assert` Eventi può rispondere `exhausted_until` (casella in kill-switch fino a fine finestra) — il report ledger funziona comunque; invii Google in prod restano bloccati finché non scade `graphics_google_quota_exhausted_until`.
 
 ## Note per incrocio con Eventi
 

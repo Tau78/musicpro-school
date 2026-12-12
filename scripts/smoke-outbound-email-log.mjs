@@ -2,11 +2,45 @@
 /**
  * Smoke: tabella outbound_email_log + RPC finestra Google.
  * --insert-test: inserisce una riga fittizia (provider resend, kind smoke) e la cancella.
+ *
+ * School: SUPABASE_URL / NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY.
+ * Eventi (ledger): solo EVENTI_SUPABASE_URL + EVENTI_SUPABASE_SERVICE_ROLE_KEY
+ * (NON riusare SUPABASE_URL School → ref mlsiagbrejjylqvcnfbe).
  */
-import "dotenv/config";
+import { config, parse } from "dotenv";
+import { existsSync, readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 
+config();
+
 const insertTest = process.argv.includes("--insert-test");
+
+function resolveEventiCreds() {
+  let url = (process.env.EVENTI_SUPABASE_URL ?? "").trim().replace(/\/$/, "");
+  let key = (process.env.EVENTI_SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
+  if (url && key) return { url, key };
+
+  const fallbackPath =
+    process.env.EVENTI_ENV_FILE?.trim() ||
+    "/Users/mauroandreoni/APP Eventi da GAS/musicpro-eventi-app/apps/headless/.env";
+  if (!existsSync(fallbackPath)) return { url: "", key: "" };
+
+  const parsed = parse(readFileSync(fallbackPath, "utf8"));
+  url = (
+    parsed.EVENTI_SUPABASE_URL ||
+    parsed.SUPABASE_URL ||
+    parsed.NEXT_PUBLIC_SUPABASE_URL ||
+    ""
+  )
+    .trim()
+    .replace(/\/$/, "");
+  key = (
+    parsed.EVENTI_SUPABASE_SERVICE_ROLE_KEY ||
+    parsed.SUPABASE_SERVICE_ROLE_KEY ||
+    ""
+  ).trim();
+  return { url, key };
+}
 
 async function main() {
   const url = (
@@ -59,11 +93,15 @@ async function main() {
     console.log("OK insert+delete smoke row outbound_email_log");
   }
 
-  const eventiUrl = (process.env.EVENTI_SUPABASE_URL ?? "")
-    .trim()
-    .replace(/\/$/, "");
-  const eventiKey = (process.env.EVENTI_SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
+  const { url: eventiUrl, key: eventiKey } = resolveEventiCreds();
   if (insertTest && eventiUrl && eventiKey) {
+    if (!eventiUrl.includes("fvxdghqpavdcohczrvsc")) {
+      console.error(
+        "FAIL EVENTI_SUPABASE_URL non punta a fvxdghqpavdcohczrvsc:",
+        eventiUrl,
+      );
+      process.exit(1);
+    }
     const eventi = createClient(eventiUrl, eventiKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
@@ -101,7 +139,7 @@ async function main() {
     console.log("OK workspace_smtp_ledger source=school", ledgerRow.id);
   } else if (insertTest) {
     console.warn(
-      "SKIP ledger Eventi: EVENTI_SUPABASE_URL / EVENTI_SUPABASE_SERVICE_ROLE_KEY assenti nel .env locale",
+      "SKIP ledger Eventi: imposta EVENTI_SUPABASE_* nel .env School oppure EVENTI_ENV_FILE verso headless Eventi",
     );
   }
 
