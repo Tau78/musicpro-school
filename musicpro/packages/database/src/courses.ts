@@ -37,6 +37,7 @@ import {
   weeklyDates,
 } from "./course-schedule-dates";
 import type { Database } from "./types/database";
+import { MUSICA_INSIEME_SUBJECT_SLUG } from "./musica-insieme-booking";
 
 type CoursesClient = SupabaseClient<Database>;
 
@@ -89,6 +90,8 @@ export type CreateCourseInput = {
   openingPrepaidLessons?: number;
   /** Staff (admin/segreteria): iscrive anche con anagrafica incompleta (warning). */
   allowDraftEnrollment?: boolean;
+  /** Gruppo Musica di Insieme: nome distintivo (pagamenti / ricevute). */
+  courseName?: string;
 };
 
 export type ListCoursesOptions = {
@@ -100,6 +103,7 @@ export type ListCoursesOptions = {
 export interface CourseMutationResult {
   success: boolean;
   id?: string;
+  courseCode?: number | null;
   errorMessage?: string;
   warnings?: string[];
   /** Iscrizioni per cui è stata aperta una retta pacchetto (sync wallet). */
@@ -108,6 +112,7 @@ export interface CourseMutationResult {
 
 export interface Course {
   id: string;
+  courseCode: number | null;
   name: string;
   courseKind: CourseKind;
   status: CourseStatus;
@@ -236,7 +241,7 @@ const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const DURATION_MINUTES = new Set<number>([30, 45, 60, 90]);
 
 const COURSE_COLUMNS =
-  "id, name, course_kind, status, subject_id, titular_member_id, room_id, duration_minutes, weekly_dow, weekly_start_minute, starts_on, term_id, max_students, price_eur, pay_rate_type_id, pay_amount_eur, counts_as_hour, hold_until, hold_booking_id, closed_on, rejected_at, created_by, is_trial, trial_reschedule_used, converted_to_course_id, created_at, updated_at";
+  "id, course_code, name, course_kind, status, subject_id, titular_member_id, room_id, duration_minutes, weekly_dow, weekly_start_minute, starts_on, term_id, max_students, price_eur, pay_rate_type_id, pay_amount_eur, counts_as_hour, hold_until, hold_booking_id, closed_on, rejected_at, created_by, is_trial, trial_reschedule_used, converted_to_course_id, created_at, updated_at";
 
 const ENROLLMENT_COLUMNS =
   "id, course_id, member_id, opening_prepaid_lessons, left_at, created_at, updated_at";
@@ -248,9 +253,14 @@ function fail(errorMessage: string, extras: Partial<CourseMutationResult> = {}):
   return { success: false, errorMessage, ...extras };
 }
 
-function ok(id?: string, warnings?: string[]): CourseMutationResult {
+function ok(
+  id?: string,
+  warnings?: string[],
+  courseCode?: number | null,
+): CourseMutationResult {
   const result: CourseMutationResult = { success: true };
   if (id) result.id = id;
+  if (courseCode != null) result.courseCode = courseCode;
   if (warnings && warnings.length > 0) result.warnings = warnings;
   return result;
 }
@@ -267,9 +277,26 @@ function memberLabel(lastName: string, firstName: string): string {
   return `${lastName} ${firstName}`.trim();
 }
 
+function newCourseId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  throw new Error("Impossibile generare l'id del corso.");
+}
+
+/** Nome corso per pagamenti, email e ricevute (include codice se presente). */
+export function formatCourseTrackingLabel(
+  name: string,
+  courseCode: number | null | undefined,
+): string {
+  const base = name.trim() || "Corso";
+  return courseCode != null ? `${base} (#${courseCode})` : base;
+}
+
 function mapCourse(row: CourseRow): Course {
   return {
     id: row.id,
+    courseCode: row.course_code ?? null,
     name: row.name,
     courseKind: row.course_kind,
     status: row.status,
@@ -770,7 +797,7 @@ export async function createCourse(
     listCoursePackPrices(client),
     client
       .from("lesson_subjects")
-      .select("id, name")
+      .select("id, name, slug")
       .eq("id", input.subjectId)
       .maybeSingle(),
     studentMemberIds.length > 0
@@ -877,9 +904,25 @@ export async function createCourse(
     return fail("Il saldo iniziale lezioni non è valido.");
   }
 
+  const subjectSlug = subjectRes.data.slug;
+  const isMusicaInsiemeGruppo =
+    input.courseKind === "gruppo" &&
+    subjectSlug === MUSICA_INSIEME_SUBJECT_SLUG;
+
   const firstStudent = students[0];
   let name: string;
-  if (input.courseKind === "gruppo") {
+  if (isMusicaInsiemeGruppo) {
+    const custom = input.courseName?.trim() ?? "";
+    if (custom.length < 2) {
+      return fail(
+        "Inserisci un nome per il corso (Musica di Insieme · gruppo).",
+      );
+    }
+    if (custom.length > 120) {
+      return fail("Il nome del corso è troppo lungo (max 120 caratteri).");
+    }
+    name = custom;
+  } else if (input.courseKind === "gruppo") {
     name = `Gruppo ${subjectRes.data.name}`;
   } else if (!firstStudent) {
     return fail("Serve almeno un allievo.");
@@ -900,35 +943,41 @@ export async function createCourse(
         Date.now() + (settings?.holdHours ?? 48) * 60 * 60 * 1000,
       ).toISOString();
 
-  const { data: inserted, error: insertError } = await client
-    .from("courses")
-    .insert({
-      name,
-      course_kind: input.courseKind,
-      status: isStaff ? "attivo" : "in_attesa",
-      subject_id: input.subjectId,
-      titular_member_id: input.titularMemberId,
-      room_id: input.courseKind === "online" ? null : input.roomId,
-      duration_minutes: input.durationMinutes,
-      weekly_dow: input.weeklyDow,
-      weekly_start_minute: input.weeklyStartMinute,
-      starts_on: input.startsOn,
-      term_id: term.id,
-      max_students: maxStudents,
-      price_eur: priceEur,
-      pay_rate_type_id: pay.payRateTypeId,
-      pay_amount_eur: pay.payAmountEur,
-      hold_until: holdUntil,
-      created_by: actor.memberId,
-    })
-    .select("id")
-    .single();
+  const courseId = newCourseId();
+  const { error: insertError } = await client.from("courses").insert({
+    id: courseId,
+    name,
+    course_kind: input.courseKind,
+    status: isStaff ? "attivo" : "in_attesa",
+    subject_id: input.subjectId,
+    titular_member_id: input.titularMemberId,
+    room_id: input.courseKind === "online" ? null : input.roomId,
+    duration_minutes: input.durationMinutes,
+    weekly_dow: input.weeklyDow,
+    weekly_start_minute: input.weeklyStartMinute,
+    starts_on: input.startsOn,
+    term_id: term.id,
+    max_students: maxStudents,
+    price_eur: priceEur,
+    pay_rate_type_id: pay.payRateTypeId,
+    pay_amount_eur: pay.payAmountEur,
+    hold_until: holdUntil,
+    created_by: actor.memberId,
+  });
 
-  if (insertError || !inserted) {
-    return fail(insertError?.message || "Impossibile creare il corso.");
+  if (insertError) {
+    return fail(insertError.message || "Impossibile creare il corso.");
   }
 
-  const courseId = inserted.id;
+  let createdCourseCode: number | null = null;
+  const { data: codeRow } = await client
+    .from("courses")
+    .select("course_code")
+    .eq("id", courseId)
+    .maybeSingle();
+  if (codeRow?.course_code != null) {
+    createdCourseCode = codeRow.course_code;
+  }
 
   const { error: teacherError } = await client.from("course_teachers").insert({
     course_id: courseId,
@@ -1070,7 +1119,7 @@ export async function createCourse(
     void notifyCourseCreatedActive(client, { courseId }).catch(() => undefined);
   }
 
-  return ok(courseId, warnings);
+  return ok(courseId, warnings, createdCourseCode);
 }
 
 export async function expireDueHolds(
@@ -2637,7 +2686,7 @@ export async function patchCourse(
     const [subjectRes, firstEnrollment] = await Promise.all([
       client
         .from("lesson_subjects")
-        .select("name")
+        .select("name, slug")
         .eq("id", patch.subject_id)
         .maybeSingle(),
       detail?.enrollments.find((row) => !row.leftAt) ?? detail?.enrollments[0],
@@ -2645,7 +2694,10 @@ export async function patchCourse(
     if (!subjectRes.data) {
       return fail("Materia non trovata.");
     }
-    if (course.courseKind === "gruppo") {
+    const keepMusicaInsiemeName =
+      course.courseKind === "gruppo" &&
+      subjectRes.data.slug === MUSICA_INSIEME_SUBJECT_SLUG;
+    if (course.courseKind === "gruppo" && !keepMusicaInsiemeName) {
       patch.name = `Gruppo ${subjectRes.data.name}`;
     } else if (firstEnrollment) {
       patch.name = `${subjectRes.data.name} — ${memberLabel(firstEnrollment.lastName, firstEnrollment.firstName)}`;

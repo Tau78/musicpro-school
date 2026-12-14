@@ -47,6 +47,7 @@ export function CourseCards({
                   {course.name}
                 </p>
                 <p className="truncate text-sm text-neutral-500">
+                  {course.courseCode != null ? `#${course.courseCode} · ` : null}
                   {courseSlotLabel(course)}
                 </p>
               </div>
