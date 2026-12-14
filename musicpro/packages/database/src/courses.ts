@@ -736,7 +736,7 @@ export async function createCourse(
   if (!ISO_DATE_RE.test(input.startsOn)) {
     return fail("La data di inizio non è valida.");
   }
-  if (studentMemberIds.length < 1) {
+  if (studentMemberIds.length < 1 && input.courseKind !== "gruppo") {
     return fail("Serve almeno un allievo.");
   }
 
@@ -773,12 +773,14 @@ export async function createCourse(
       .select("id, name")
       .eq("id", input.subjectId)
       .maybeSingle(),
-    client
-      .from("members")
-      .select(
-        "id, first_name, last_name, email, manual_tutor_email, is_enrollment_draft, tax_code",
-      )
-      .in("id", studentMemberIds),
+    studentMemberIds.length > 0
+      ? client
+          .from("members")
+          .select(
+            "id, first_name, last_name, email, manual_tutor_email, is_enrollment_draft, tax_code",
+          )
+          .in("id", studentMemberIds)
+      : Promise.resolve({ data: [] as StudentRow[], error: null }),
   ]);
 
   if (subjectRes.error) {
@@ -803,6 +805,9 @@ export async function createCourse(
       : 1;
   if (!Number.isInteger(maxStudents) || maxStudents < 1) {
     return fail("La capienza del corso non è valida.");
+  }
+  if (input.courseKind === "gruppo" && maxStudents > 20) {
+    return fail("La capienza massima per un gruppo è 20 allievi.");
   }
   if (studentMemberIds.length > maxStudents) {
     return fail("Troppi allievi rispetto alla capienza del corso.");
@@ -873,10 +878,14 @@ export async function createCourse(
   }
 
   const firstStudent = students[0];
-  const name =
-    input.courseKind === "gruppo"
-      ? `Gruppo ${subjectRes.data.name}`
-      : `${subjectRes.data.name} — ${memberLabel(firstStudent.last_name, firstStudent.first_name)}`;
+  let name: string;
+  if (input.courseKind === "gruppo") {
+    name = `Gruppo ${subjectRes.data.name}`;
+  } else if (!firstStudent) {
+    return fail("Serve almeno un allievo.");
+  } else {
+    name = `${subjectRes.data.name} — ${memberLabel(firstStudent.last_name, firstStudent.first_name)}`;
+  }
 
   const pay = await resolvePaySnapshot(
     client,
@@ -942,21 +951,27 @@ export async function createCourse(
     );
   }
 
-  const { data: insertedEnrollments, error: enrollmentError } = await client
-    .from("course_enrollments")
-    .insert(
-      studentMemberIds.map((memberId) => ({
-        course_id: courseId,
-        member_id: memberId,
-        opening_prepaid_lessons: openingPrepaidLessons,
-      })),
-    )
-    .select("id, opening_prepaid_lessons");
-  if (enrollmentError) {
-    await client.from("courses").delete().eq("id", courseId);
-    return fail(
-      enrollmentError.message || "Impossibile iscrivere gli allievi.",
-    );
+  let insertedEnrollments:
+    | { id: string; opening_prepaid_lessons: number }[]
+    | null = [];
+  if (studentMemberIds.length > 0) {
+    const { data, error: enrollmentError } = await client
+      .from("course_enrollments")
+      .insert(
+        studentMemberIds.map((memberId) => ({
+          course_id: courseId,
+          member_id: memberId,
+          opening_prepaid_lessons: openingPrepaidLessons,
+        })),
+      )
+      .select("id, opening_prepaid_lessons");
+    if (enrollmentError) {
+      await client.from("courses").delete().eq("id", courseId);
+      return fail(
+        enrollmentError.message || "Impossibile iscrivere gli allievi.",
+      );
+    }
+    insertedEnrollments = data;
   }
 
   for (const enrollment of insertedEnrollments ?? []) {
