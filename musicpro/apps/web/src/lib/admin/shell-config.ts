@@ -41,7 +41,7 @@ export type AdminShellNavConfig = {
   settingsHref: string;
 };
 
-/** Docente: in barra ci sono solo Casa e Rimborsi. Quelle voci diventano le 5 tab. */
+/** Docente senza sportello: header con le 5 tab lezioni (Casa…Scuola), non Documenti. */
 export function isTeacherOnlyNav(nav: AdminShellNavConfig): boolean {
   return (
     nav.showRimborsi &&

@@ -100,6 +100,8 @@ export interface CourseCreateFormProps {
   }[];
 }
 
+const MAX_GROUP_STUDENTS_AT_CREATE = 20;
+
 const DURATIONS: CourseDurationMinutes[] = [30, 45, 60, 90];
 const KINDS: { value: CourseKind; label: string }[] = [
   { value: "individuale", label: "Individuale" },
@@ -286,7 +288,10 @@ export function CourseCreateForm({
     titularMemberId,
   ]);
 
-  const maxSelectable = kind === "gruppo" ? maxStudents : 1;
+  const maxSelectable =
+    kind === "gruppo"
+      ? Math.min(maxStudents, MAX_GROUP_STUDENTS_AT_CREATE)
+      : 1;
   const rosterMembers = useMemo(() => {
     const byId = new Map(members.map((row) => [row.id, row]));
     for (const invited of invitedMembers) {
@@ -349,7 +354,7 @@ export function CourseCreateForm({
   function addStudent(id: string) {
     setStudentIds((prev) => {
       if (kind === "gruppo") {
-        if (prev.includes(id) || prev.length >= maxStudents) return prev;
+        if (prev.includes(id) || prev.length >= maxSelectable) return prev;
         return [...prev, id];
       }
       return [id];
@@ -524,10 +529,43 @@ export function CourseCreateForm({
           Anno corsi: <strong className="text-neutral-700">{currentTerm.label}</strong>
         </p>
 
+        <div className="grid gap-4 border-b border-neutral-100 pb-4 sm:grid-cols-2">
+          <Field label="Tipo *">
+            <select
+              value={kind}
+              onChange={(e) => handleKindChange(e.target.value as CourseKind)}
+              className={inputClass}
+            >
+              {KINDS.map((row) => (
+                <option key={row.value} value={row.value}>
+                  {row.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Materia *">
+            <select
+              required
+              value={subjectId}
+              onChange={(e) => setSubjectId(e.target.value)}
+              className={inputClass}
+            >
+              {subjects.length === 0 ? (
+                <option value="">Nessuna materia</option>
+              ) : null}
+              {subjects.map((subject) => (
+                <option key={subject.id} value={subject.id}>
+                  {subject.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+
         <div className="space-y-2 border-b border-neutral-100 pb-4">
           <p className="text-sm font-medium text-neutral-800">
             {kind === "gruppo"
-              ? `Allievi (max ${maxSelectable}) *`
+              ? `Allievi (opzionale, max ${maxSelectable})`
               : "Allievo *"}
           </p>
           {selectedStudents.length > 0 ? (
@@ -594,36 +632,6 @@ export function CourseCreateForm({
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Tipo *">
-            <select
-              value={kind}
-              onChange={(e) => handleKindChange(e.target.value as CourseKind)}
-              className={inputClass}
-            >
-              {KINDS.map((row) => (
-                <option key={row.value} value={row.value}>
-                  {row.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Materia *">
-            <select
-              required
-              value={subjectId}
-              onChange={(e) => setSubjectId(e.target.value)}
-              className={inputClass}
-            >
-              {subjects.length === 0 ? (
-                <option value="">Nessuna materia</option>
-              ) : null}
-              {subjects.map((subject) => (
-                <option key={subject.id} value={subject.id}>
-                  {subject.name}
-                </option>
-              ))}
-            </select>
-          </Field>
           {isStaff && teachers && teachers.length > 0 ? (
             <Field label="Titolare *" className="sm:col-span-2">
               <select
@@ -718,11 +726,18 @@ export function CourseCreateForm({
               <input
                 type="number"
                 min={1}
+                max={MAX_GROUP_STUDENTS_AT_CREATE}
                 value={maxStudents}
                 onChange={(e) => {
-                  const next = Number(e.target.value) || 1;
+                  const raw = Number(e.target.value) || 1;
+                  const next = Math.min(
+                    MAX_GROUP_STUDENTS_AT_CREATE,
+                    Math.max(1, raw),
+                  );
                   setMaxStudents(next);
-                  setStudentIds((prev) => prev.slice(0, next));
+                  setStudentIds((prev) =>
+                    prev.slice(0, Math.min(next, MAX_GROUP_STUDENTS_AT_CREATE)),
+                  );
                 }}
                 className={inputClass}
               />
