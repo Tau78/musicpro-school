@@ -2,7 +2,11 @@
 
 import { useState, type ReactNode } from "react";
 
-import { SettingsSideNav } from "@/components/admin/settings-chrome";
+import {
+  SettingsPageHeader,
+  SettingsPanel,
+  SettingsSectionTabs,
+} from "@/components/admin/settings-page-chrome";
 
 type TeacherSettingsTab = "profilo" | "orari" | "calendario";
 
@@ -24,13 +28,17 @@ export function TeacherSettingsPanel({
   const [tab, setTab] = useState<TeacherSettingsTab>("profilo");
 
   return (
-    <div className="flex flex-col gap-4 md:flex-row md:items-start">
-      <SettingsSideNav tabs={TABS} value={tab} onChange={setTab} label="Scuola" />
-      <div className="min-w-0 flex-1">
+    <div className="min-w-0 max-w-full space-y-3">
+      <SettingsPageHeader
+        title="Scuola"
+        description="Dati docente, orari settimanali e collegamento calendario."
+      />
+      <SettingsSectionTabs tabs={TABS} value={tab} onChange={setTab} />
+      <SettingsPanel className="p-4 sm:p-6">
         {tab === "profilo" ? profilo : null}
         {tab === "orari" ? orari : null}
         {tab === "calendario" ? calendario : null}
-      </div>
+      </SettingsPanel>
     </div>
   );
 }

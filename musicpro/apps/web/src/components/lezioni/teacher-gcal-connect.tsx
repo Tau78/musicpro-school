@@ -11,7 +11,10 @@ export function TeacherGcalConnect() {
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-neutral-700">
+      <h3 className="text-sm font-semibold text-[var(--brand)]">
+        Google Calendar
+      </h3>
+      <p className="text-sm text-neutral-600">
         Collega il calendario Google per vedere le lezioni anche lì.
       </p>
       {configured ? (
