@@ -76,10 +76,25 @@ export function AuthConfirmPanel() {
     setIsLoading(true);
 
     const supabase = createClient();
-    const { error: verifyError } = await supabase.auth.verifyOtp({
-      type,
-      token_hash: tokenHash,
-    });
+    const otpTypes: EmailOtpType[] =
+      type === "magiclink"
+        ? ["magiclink", "email"]
+        : type === "email"
+          ? ["email", "magiclink"]
+          : [type];
+
+    let verifyError: { message: string } | null = null;
+    for (const otpType of otpTypes) {
+      const { error } = await supabase.auth.verifyOtp({
+        type: otpType,
+        token_hash: tokenHash,
+      });
+      if (!error) {
+        verifyError = null;
+        break;
+      }
+      verifyError = error;
+    }
 
     if (verifyError) {
       setIsLoading(false);

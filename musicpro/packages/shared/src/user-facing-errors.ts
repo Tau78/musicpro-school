@@ -59,9 +59,22 @@ export function mapAuthError(message: string): string {
   if (text.includes("otp") && text.includes("disabled")) {
     return "L'accesso via link email non è disponibile. Usa email e password.";
   }
+  /** Link magic / OTP scaduto o già usato — non è l'email in rubrica ad essere errata. */
+  if (
+    text.includes("otp_expired") ||
+    text.includes("link is invalid") ||
+    text.includes("has expired or is invalid") ||
+    (text.includes("token") &&
+      (text.includes("expired") || text.includes("invalid"))) ||
+    (text.includes("otp") &&
+      (text.includes("expired") || text.includes("invalid")))
+  ) {
+    return "Link di accesso non valido o scaduto. Richiedine uno nuovo.";
+  }
   if (
     text.includes("email") &&
-    (text.includes("invalid") || text.includes("format"))
+    (text.includes("invalid") || text.includes("format")) &&
+    !text.includes("link")
   ) {
     return "Indirizzo email non valido.";
   }
