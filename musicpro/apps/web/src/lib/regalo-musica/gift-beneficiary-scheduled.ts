@@ -146,6 +146,17 @@ export async function sendBeneficiaryScheduledGiftEmail(
   return { success: true };
 }
 
+/** Se la data programmata è già passata, invia subito (non aspettare il cron). */
+export async function sendBeneficiaryGiftEmailIfDue(
+  order: MusicGiftOrderRow,
+): Promise<void> {
+  if (!order.beneficiary_notify_scheduled_at) return;
+  if (order.beneficiary_notify_sent_at) return;
+  const dueMs = new Date(order.beneficiary_notify_scheduled_at).getTime();
+  if (Number.isNaN(dueMs) || dueMs > Date.now()) return;
+  await sendBeneficiaryScheduledGiftEmail(order);
+}
+
 export async function processDueBeneficiaryGiftEmails(): Promise<{
   processed: number;
   errors: string[];

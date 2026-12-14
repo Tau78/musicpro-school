@@ -10,6 +10,7 @@ import {
   staffDeliverySummary,
   type GiftDeliveryMode,
 } from "./delivery-mode";
+import { sendBeneficiaryGiftEmailIfDue } from "./gift-beneficiary-scheduled";
 import {
   fiscalAttachmentsForGiftOrder,
   issueMusicGiftFiscalReceipts,
@@ -361,6 +362,15 @@ export async function completeMusicGiftOrderEmails(
       updated_at: sentAt,
     })
     .eq("id", order.id);
+
+  const { data: orderAfterEmails } = await service
+    .from("music_gift_orders")
+    .select("*")
+    .eq("id", order.id)
+    .maybeSingle();
+  if (orderAfterEmails) {
+    await sendBeneficiaryGiftEmailIfDue(orderAfterEmails);
+  }
 
   return { success: true };
 }
