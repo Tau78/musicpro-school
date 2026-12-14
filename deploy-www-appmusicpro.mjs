@@ -25,6 +25,14 @@ const FILES = [
     local: path.join(LOCAL_DIR, "appmusicpro", "index.html"),
     remote: "appmusicpro/index.html",
   },
+  {
+    local: path.join(LOCAL_DIR, "appmusicpro", "badge-app-store-it.svg"),
+    remote: "appmusicpro/badge-app-store-it.svg",
+  },
+  {
+    local: path.join(LOCAL_DIR, "appmusicpro", "badge-google-play-it.png"),
+    remote: "appmusicpro/badge-google-play-it.png",
+  },
 ];
 
 async function main() {
