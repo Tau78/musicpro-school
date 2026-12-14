@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import {
   createCourse,
+  MUSICA_INSIEME_SUBJECT_SLUG,
   minutesToTimeLabel,
   type CourseDurationMinutes,
   type CourseKind,
@@ -24,11 +25,12 @@ import {
 import { WEEKDAY_LABELS } from "@/components/lezioni/course-labels";
 import { createClient } from "@/lib/supabase/client";
 
-const DRAFT_KEY = "mps-course-create-draft-v1";
+const DRAFT_KEY = "mps-course-create-draft-v2";
 
 type CourseCreateDraft = {
   kind: CourseKind;
   subjectId: string;
+  courseName: string;
   studentIds: string[];
   roomId: string;
   durationMinutes: CourseDurationMinutes;
@@ -83,7 +85,7 @@ export interface CourseCreateFormProps {
   actorMemberId: string;
   isStaff: boolean;
   canCreateCourses: boolean;
-  subjects: { id: string; name: string }[];
+  subjects: { id: string; name: string; slug: string }[];
   rooms: { id: string; name: string }[];
   members: MemberSummary[];
   sundayVisible: boolean;
@@ -183,6 +185,7 @@ export function CourseCreateForm({
 
   const [kind, setKind] = useState<CourseKind>("individuale");
   const [subjectId, setSubjectId] = useState(subjects[0]?.id ?? "");
+  const [courseName, setCourseName] = useState("");
   const [studentIds, setStudentIds] = useState<string[]>([]);
   const [studentQuery, setStudentQuery] = useState("");
   const [roomId, setRoomId] = useState(rooms[0]?.id ?? "");
@@ -219,6 +222,9 @@ export function CourseCreateForm({
       if (draft.kind) setKind(draft.kind);
       if (draft.subjectId && subjects.some((s) => s.id === draft.subjectId)) {
         setSubjectId(draft.subjectId);
+      }
+      if (typeof draft.courseName === "string") {
+        setCourseName(draft.courseName);
       }
       if (draft.studentIds?.length) {
         setStudentIds(
@@ -261,6 +267,7 @@ export function CourseCreateForm({
     writeDraft({
       kind,
       subjectId,
+      courseName,
       studentIds,
       roomId,
       durationMinutes,
@@ -276,6 +283,7 @@ export function CourseCreateForm({
     draftReady,
     kind,
     subjectId,
+    courseName,
     studentIds,
     roomId,
     durationMinutes,
@@ -287,6 +295,14 @@ export function CourseCreateForm({
     openingPrepaid,
     titularMemberId,
   ]);
+
+  const selectedSubject = useMemo(
+    () => subjects.find((row) => row.id === subjectId),
+    [subjects, subjectId],
+  );
+  const isMusicaInsiemeGruppo =
+    kind === "gruppo" &&
+    selectedSubject?.slug === MUSICA_INSIEME_SUBJECT_SLUG;
 
   const maxSelectable =
     kind === "gruppo"
@@ -380,6 +396,12 @@ export function CourseCreateForm({
     setWarnings([]);
     setCreatedId(null);
 
+    if (isMusicaInsiemeGruppo && courseName.trim().length < 2) {
+      setSaving(false);
+      setError("Inserisci un nome per il corso Musica di Insieme.");
+      return;
+    }
+
     const titular =
       isStaff && teachers && teachers.length > 0
         ? titularMemberId
@@ -420,6 +442,7 @@ export function CourseCreateForm({
         maxStudents: kind === "gruppo" ? maxStudents : 1,
         priceEur: parsedPrice,
         openingPrepaidLessons,
+        courseName: isMusicaInsiemeGruppo ? courseName.trim() : undefined,
         // Bozza da link invito: warning su modulo/quota, non blocco (staff o docente abilitato).
         allowDraftEnrollment: isStaff || canCreateCourses,
       },
@@ -561,6 +584,26 @@ export function CourseCreateForm({
             </select>
           </Field>
         </div>
+
+        {isMusicaInsiemeGruppo ? (
+          <div className="border-b border-neutral-100 pb-4">
+            <Field label="Nome corso *">
+              <input
+                type="text"
+                required
+                maxLength={120}
+                value={courseName}
+                onChange={(e) => setCourseName(e.target.value)}
+                placeholder="Es. Ensemble martedì · Folk 2026"
+                className={inputClass}
+              />
+            </Field>
+            <p className="mt-1 text-xs text-neutral-500">
+              Identifica il gruppo in pagamenti, ricevute e notule. Dopo la
+              creazione vedrai anche il codice numerico del corso.
+            </p>
+          </div>
+        ) : null}
 
         <div className="space-y-2 border-b border-neutral-100 pb-4">
           <p className="text-sm font-medium text-neutral-800">

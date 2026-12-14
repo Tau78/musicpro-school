@@ -679,6 +679,7 @@ export {
   createCourse,
   expireDueHolds,
   extendCourseHold,
+  formatCourseTrackingLabel,
   generateCourseLessons,
   getCourse,
   getLessonById,

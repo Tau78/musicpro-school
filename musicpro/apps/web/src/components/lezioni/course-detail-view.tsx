@@ -214,6 +214,11 @@ export function CourseDetailView({
           >
             {courseStatusLabel(course.status)}
           </span>
+          {course.courseCode != null ? (
+            <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-neutral-700">
+              Codice #{course.courseCode}
+            </span>
+          ) : null}
         </div>
         {showProgrammingTab ? (
           <div

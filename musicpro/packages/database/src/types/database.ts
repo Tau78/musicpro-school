@@ -1640,6 +1640,7 @@ export interface Database {
       courses: {
         Row: {
           id: string;
+          course_code: number | null;
           name: string;
           course_kind: "individuale" | "gruppo" | "online";
           status:
@@ -1674,6 +1675,7 @@ export interface Database {
         };
         Insert: {
           id?: string;
+          course_code?: number;
           name: string;
           course_kind: "individuale" | "gruppo" | "online";
           status?:

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import {
+  formatCourseTrackingLabel,
   getCurrentMemberWithRoles,
   notifyPackPaymentLink,
 } from "@musicpro/database";
@@ -60,7 +61,9 @@ export async function POST(request: NextRequest) {
 
     const { data: course } = await supabase
       .from("courses")
-      .select("id, name, titular_member_id, status, is_trial, price_eur")
+      .select(
+        "id, name, course_code, titular_member_id, status, is_trial, price_eur",
+      )
       .eq("id", enrollment.course_id)
       .maybeSingle();
 
@@ -116,7 +119,10 @@ export async function POST(request: NextRequest) {
       const service = createServiceRoleClient();
       await notifyPackPaymentLink(service, {
         memberId: enrollment.member_id,
-        courseName: course.name,
+        courseName: formatCourseTrackingLabel(
+          course.name ?? "",
+          course.course_code,
+        ),
         checkoutUrl: checkoutPayload.url,
       });
     }

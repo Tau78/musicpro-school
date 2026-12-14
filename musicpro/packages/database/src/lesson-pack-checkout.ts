@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { formatCourseTrackingLabel } from "./courses";
+
 import type { Database } from "./types/database";
 
 const OPEN_PACK_FEE_STATUSES = ["aperta", "parziale"] as const;
@@ -35,7 +37,7 @@ export async function listPrepaidPackCheckoutTargets(
   const [coursesRes, feesRes, ledgerRes] = await Promise.all([
     client
       .from("courses")
-      .select("id, name, is_trial, price_eur, status")
+      .select("id, name, course_code, is_trial, price_eur, status")
       .in("id", courseIds),
     client
       .from("lesson_fees")
@@ -81,7 +83,10 @@ export async function listPrepaidPackCheckoutTargets(
       enrollmentId: enrollment.id,
       memberId: enrollment.member_id,
       courseId: enrollment.course_id,
-      courseName: course.name?.trim() || "Corso",
+      courseName: formatCourseTrackingLabel(
+        course.name ?? "",
+        course.course_code,
+      ),
       balance,
     });
   }

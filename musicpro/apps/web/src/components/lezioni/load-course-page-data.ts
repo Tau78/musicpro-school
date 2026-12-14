@@ -191,7 +191,11 @@ export async function loadCourseCreateData(client: Client, includeTeachers: bool
     : null;
 
   return {
-    subjects: subjects.map((row) => ({ id: row.id, name: row.name })),
+    subjects: subjects.map((row) => ({
+      id: row.id,
+      name: row.name,
+      slug: row.slug,
+    })),
     rooms: rooms.map((row) => ({ id: row.id, name: row.name })),
     members,
     sundayVisible: settings?.sundayVisible ?? false,
