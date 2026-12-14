@@ -32,7 +32,7 @@ export default async function RegalaMusicaGraziePage({
   const deliveryMode = order?.delivery_mode
     ? normalizeGiftDeliveryMode(order.delivery_mode)
     : null;
-  const pickup = deliveryMode
+  const sedePrint = deliveryMode
     ? giftDeliveryUsesSedeTemplate(deliveryMode)
     : false;
 
@@ -75,17 +75,23 @@ export default async function RegalaMusicaGraziePage({
 
         {paid ? (
           <div className="mt-4 space-y-3 text-sm leading-relaxed text-neutral-800">
-            {pickup ? (
+            {sedePrint ? (
               <p>
-                Hai scelto il <strong>ritiro in sede</strong>: prepareremo il buono
-                sulla pergamena. Ti avviseremo quando è pronto.
+                Hai scelto <strong>Lo stampa MusicPro</strong>: prepareremo il buono
+                sulla pergamena. Potrai ritirarlo in sede.
               </p>
-            ) : (
+            ) : deliveryMode === "buyer_print" ? (
               <p>
-                Ti abbiamo inviato il <strong>buono via email</strong> al tuo
-                indirizzo, così puoi regalarlo quando vuoi.
+                Ti abbiamo inviato il <strong>buono via email</strong>: puoi
+                stamparlo e consegnarlo quando vuoi.
               </p>
-            )}
+            ) : deliveryMode === "email_recipient" ? (
+              <p>
+                Hai scelto <strong>Lo invii via email</strong>: il buono partirà al
+                beneficiario alla data che hai scelto. Trovi in casella conferma e
+                ricevute.
+              </p>
+            ) : null}
             {order?.beneficiary_notify_scheduled_at ? (
               <p>
                 Invieremo a{" "}
