@@ -52,9 +52,9 @@ export function TeacherProfileReadonly({
     subjectNames.length > 0 ? subjectNames.join(", ") : "Nessuna materia assegnata.";
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <section className="space-y-3">
-        <h3 className="text-base font-semibold text-[var(--brand)]">Anagrafica</h3>
+        <h3 className="text-sm font-semibold text-[var(--brand)]">Anagrafica</h3>
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
           <Row label="Nome" value={displayValue(fullName)} />
           <Row label="Email" value={displayValue(email)} />
@@ -63,8 +63,8 @@ export function TeacherProfileReadonly({
         </dl>
       </section>
 
-      <section className="space-y-3">
-        <h3 className="text-base font-semibold text-[var(--brand)]">Permessi</h3>
+      <section className="space-y-3 border-t border-neutral-100 pt-6">
+        <h3 className="text-sm font-semibold text-[var(--brand)]">Permessi</h3>
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
           <Row label="Puoi creare corsi" value={yesNo(canCreateCourses)} />
           <Row label="Puoi spostare lezioni" value={yesNo(canReschedule)} />
