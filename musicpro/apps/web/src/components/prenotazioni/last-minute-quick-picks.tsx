@@ -16,6 +16,8 @@ type LastMinuteQuickPicksProps = {
   overflowUpcoming?: number;
   loading: boolean;
   error: string | null;
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
   onRetry: () => void;
   onSelect: (pick: LastMinuteQuickPick) => void;
 };
@@ -86,8 +88,8 @@ function OfferChip({
             <span
               className={
                 selected
-                  ? "ml-1 text-[10px] font-bold text-white/95"
-                  : "ml-1 text-[10px] font-bold text-[var(--brand)]"
+                  ? "lm-discount-badge lm-discount-badge--selected"
+                  : "lm-discount-badge"
               }
             >
               −{pick.discountPercent}%
@@ -176,6 +178,50 @@ function ChipRow({
   );
 }
 
+function LastMinuteHeader({
+  collapsed,
+  summary,
+  onToggleCollapsed,
+}: {
+  collapsed: boolean;
+  summary?: string;
+  onToggleCollapsed?: () => void;
+}) {
+  const title = (
+    <span className="text-xs font-semibold uppercase tracking-wide text-rose-900">
+      Last minute
+    </span>
+  );
+
+  if (!onToggleCollapsed) {
+    return title;
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={onToggleCollapsed}
+      aria-expanded={!collapsed}
+      className="flex w-full min-w-0 items-center justify-between gap-2 text-left"
+    >
+      <span className="min-w-0">
+        {title}
+        {collapsed && summary ? (
+          <span className="mt-0.5 block truncate text-[11px] font-medium normal-case tracking-normal text-rose-800/90">
+            {summary}
+          </span>
+        ) : null}
+      </span>
+      <span
+        className="shrink-0 text-[11px] font-semibold text-rose-800"
+        aria-hidden="true"
+      >
+        {collapsed ? "Apri" : "Chiudi"}
+      </span>
+    </button>
+  );
+}
+
 export function LastMinuteQuickPicks({
   offers,
   selectedPickKey,
@@ -184,10 +230,17 @@ export function LastMinuteQuickPicks({
   overflowUpcoming = 0,
   loading,
   error,
+  collapsed = false,
+  onToggleCollapsed,
   onRetry,
   onSelect,
 }: LastMinuteQuickPicksProps) {
   const showLoadingShell = loading && offers.length === 0;
+  const offerCount = offers.length + overflowTonight + overflowUpcoming;
+  const collapsedSummary =
+    offerCount > 0
+      ? `${offerCount} offert${offerCount === 1 ? "a" : "e"} · tocca per aprire`
+      : undefined;
 
   if (showLoadingShell) {
     return (
@@ -195,10 +248,13 @@ export function LastMinuteQuickPicks({
         className="mb-3 rounded-xl border border-rose-200/80 bg-rose-50/60 px-3 py-2.5"
         aria-busy="true"
       >
-        <p className="text-xs font-semibold uppercase tracking-wide text-rose-900">
-          Last minute
-        </p>
-        <p className="mt-1 text-xs text-rose-800/80">Caricamento offerte…</p>
+        <LastMinuteHeader
+          collapsed={collapsed}
+          onToggleCollapsed={onToggleCollapsed}
+        />
+        {!collapsed ? (
+          <p className="mt-1 text-xs text-rose-800/80">Caricamento offerte…</p>
+        ) : null}
       </section>
     );
   }
@@ -206,17 +262,23 @@ export function LastMinuteQuickPicks({
   if (error) {
     return (
       <section className="mb-3 min-w-0 max-w-full rounded-xl border border-rose-200 bg-rose-50/80 px-3 py-2.5">
-        <p className="text-xs font-semibold uppercase tracking-wide text-rose-900">
-          Last minute
-        </p>
-        <p className="mt-1 text-xs text-rose-800">{error}</p>
-        <button
-          type="button"
-          onClick={onRetry}
-          className="mt-2 text-xs font-medium text-[var(--brand)] underline"
-        >
-          Riprova
-        </button>
+        <LastMinuteHeader
+          collapsed={collapsed}
+          summary="Tocca per riprovare"
+          onToggleCollapsed={onToggleCollapsed}
+        />
+        {!collapsed ? (
+          <>
+            <p className="mt-1 text-xs text-rose-800">{error}</p>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="mt-2 text-xs font-medium text-[var(--brand)] underline"
+            >
+              Riprova
+            </button>
+          </>
+        ) : null}
       </section>
     );
   }
@@ -224,13 +286,17 @@ export function LastMinuteQuickPicks({
   if (offers.length === 0) {
     return (
       <section className="mb-3 min-w-0 max-w-full rounded-xl border border-rose-100 bg-rose-50/40 px-3 py-2">
-        <p className="text-xs font-semibold uppercase tracking-wide text-rose-900/90">
-          Last minute
-        </p>
-        <p className="mt-0.5 text-[11px] leading-snug text-rose-800/80 sm:text-xs">
-          Nessuna offerta al momento. Controlla più tardi o prenota con i pulsanti
-          sotto.
-        </p>
+        <LastMinuteHeader
+          collapsed={collapsed}
+          summary="Nessuna offerta"
+          onToggleCollapsed={onToggleCollapsed}
+        />
+        {!collapsed ? (
+          <p className="mt-0.5 text-[11px] leading-snug text-rose-800/80 sm:text-xs">
+            Nessuna offerta al momento. Controlla più tardi o prenota con i pulsanti
+            sotto.
+          </p>
+        ) : null}
       </section>
     );
   }
@@ -243,45 +309,51 @@ export function LastMinuteQuickPicks({
       className="mb-3 min-w-0 max-w-full rounded-xl border border-rose-200 bg-rose-50/80 px-3 py-2.5"
       aria-busy={loading || undefined}
     >
-      <p className="text-xs font-semibold uppercase tracking-wide text-rose-900">
-        Last minute
-      </p>
-      <p className="mt-0.5 text-[11px] leading-snug text-rose-800/90 sm:text-xs">
-        {selectedPickKey
-          ? "Tocca di nuovo l’offerta selezionata per scegliere libero sotto."
-          : "Tocca un’offerta: sala e orario già impostati."}
-      </p>
-      {!promoPriceEligible ? (
-        <p className="mt-1 text-[11px] leading-snug text-rose-800/85">
-          Lo sconto non è attivo per te in questo periodo: puoi comunque prenotare
-          questi orari al prezzo di listino.
-        </p>
-      ) : null}
-      {tonight.length > 0 ? (
-        <ChipRow
-          title="Stasera"
-          items={tonight}
-          selectedPickKey={selectedPickKey}
-          emphasize
-          promoPriceEligible={promoPriceEligible}
-          todayRome={todayRome}
-          onSelect={onSelect}
-        />
-      ) : null}
-      <ChipRow
-        title="Prossimi giorni"
-        items={upcoming}
-        selectedPickKey={selectedPickKey}
-        emphasize={false}
-        promoPriceEligible={promoPriceEligible}
-        todayRome={todayRome}
-        onSelect={onSelect}
+      <LastMinuteHeader
+        collapsed={collapsed}
+        summary={collapsedSummary}
+        onToggleCollapsed={onToggleCollapsed}
       />
-      {overflowTonight + overflowUpcoming > 0 ? (
-        <p className="mt-2 text-[11px] text-rose-800/85">
-          Altre {overflowTonight + overflowUpcoming} offerte: scegli sala e orario
-          nei passaggi sotto.
-        </p>
+      {!collapsed ? (
+        <>
+          <p className="mt-0.5 text-[11px] leading-snug text-rose-800/90 sm:text-xs">
+            {selectedPickKey
+              ? "Tocca di nuovo l’offerta selezionata per scegliere libero sotto."
+              : "Tocca un’offerta: sala e orario già impostati."}
+          </p>
+          {!promoPriceEligible ? (
+            <p className="mt-1 text-[11px] leading-snug text-rose-800/85">
+              Lo sconto non è attivo per te in questo periodo: puoi comunque prenotare
+              questi orari al prezzo di listino.
+            </p>
+          ) : null}
+          {tonight.length > 0 ? (
+            <ChipRow
+              title="Stasera"
+              items={tonight}
+              selectedPickKey={selectedPickKey}
+              emphasize
+              promoPriceEligible={promoPriceEligible}
+              todayRome={todayRome}
+              onSelect={onSelect}
+            />
+          ) : null}
+          <ChipRow
+            title="Prossimi giorni"
+            items={upcoming}
+            selectedPickKey={selectedPickKey}
+            emphasize={false}
+            promoPriceEligible={promoPriceEligible}
+            todayRome={todayRome}
+            onSelect={onSelect}
+          />
+          {overflowTonight + overflowUpcoming > 0 ? (
+            <p className="mt-2 text-[11px] text-rose-800/85">
+              Altre {overflowTonight + overflowUpcoming} offerte: scegli sala e orario
+              nei passaggi sotto.
+            </p>
+          ) : null}
+        </>
       ) : null}
     </section>
   );

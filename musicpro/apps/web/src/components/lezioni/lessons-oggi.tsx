@@ -27,6 +27,12 @@ import {
 import type { CalendarLesson } from "@/components/lezioni/lessons-calendar";
 import { LessonsPrintButton } from "@/components/lezioni/lessons-print-button";
 import {
+  attendanceMarkControls,
+  stepAttendanceCountdown,
+  type CountdownControls,
+  type CountdownMark,
+} from "@/lib/lezioni/attendance-countdown";
+import {
   lessonCourseId,
   type OggiLesson,
 } from "@/lib/lezioni/oggi-lesson";
@@ -48,10 +54,7 @@ export interface LessonsOggiProps {
 
 type MarkAction = "presente" | "assente" | "annulla";
 
-type PendingState = {
-  action: MarkAction;
-  secondsLeft: number;
-};
+type PendingState = CountdownMark<MarkAction>;
 
 const UNDO_SECONDS = 5;
 
@@ -175,6 +178,7 @@ function LessonOggiList({
   const supabase = useMemo(() => createClient(), []);
   const [visible, setVisible] = useState(rows);
   const [pending, setPending] = useState<Record<string, PendingState>>({});
+  const [saving, setSaving] = useState<Record<string, MarkAction>>({});
   const [exiting, setExiting] = useState<Record<string, boolean>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const committingRef = useRef<Set<string>>(new Set());
@@ -233,13 +237,11 @@ function LessonOggiList({
     async (lessonId: string, action: MarkAction) => {
       if (!actorMemberId || committingRef.current.has(lessonId)) return;
       committingRef.current.add(lessonId);
+      setSaving((current) =>
+        current[lessonId] === action ? current : { ...current, [lessonId]: action },
+      );
+      lockPending(lessonId, action);
 
-      setPending((current) => {
-        if (!(lessonId in current)) return current;
-        const next = { ...current };
-        delete next[lessonId];
-        return next;
-      });
       setErrors((current) => {
         if (!(lessonId in current)) return current;
         const next = { ...current };
@@ -316,6 +318,13 @@ function LessonOggiList({
         dismissLesson(lessonId);
       } catch (err) {
         committingRef.current.delete(lessonId);
+        clearPending(lessonId);
+        setSaving((current) => {
+          if (!(lessonId in current)) return current;
+          const next = { ...current };
+          delete next[lessonId];
+          return next;
+        });
         setErrors((current) => ({
           ...current,
           [lessonId]:
@@ -326,52 +335,69 @@ function LessonOggiList({
     [actorMemberId, dismissLesson, isStaff, supabase],
   );
 
-  const hasPending = Object.keys(pending).length > 0;
+  function lockPending(lessonId: string, action: MarkAction) {
+    const current = pendingRef.current;
+    if (current[lessonId]?.locking) return;
+    const next: Record<string, PendingState> = {
+      ...current,
+      [lessonId]: { action, secondsLeft: 0, locking: true },
+    };
+    pendingRef.current = next;
+    setPending(next);
+  }
+
+  function clearPending(lessonId: string) {
+    const current = pendingRef.current;
+    if (!(lessonId in current)) return;
+    const next = { ...current };
+    delete next[lessonId];
+    pendingRef.current = next;
+    setPending(next);
+  }
+
+  const hasTicking = Object.values(pending).some((state) => !state.locking);
 
   useEffect(() => {
-    if (!hasPending) return;
+    if (!hasTicking) return;
 
     const timer = window.setInterval(() => {
-      const snapshot = pendingRef.current;
-      const due: { id: string; action: MarkAction }[] = [];
-      const next: Record<string, PendingState> = {};
-
-      for (const [id, state] of Object.entries(snapshot)) {
-        if (state.secondsLeft <= 1) {
-          due.push({ id, action: state.action });
-          continue;
-        }
-        next[id] = { ...state, secondsLeft: state.secondsLeft - 1 };
+      const { pending: next, due } = stepAttendanceCountdown(pendingRef.current);
+      if (next !== pendingRef.current) {
+        pendingRef.current = next;
+        setPending(next);
       }
-
-      setPending(next);
       for (const item of due) {
         void commitAction(item.id, item.action);
       }
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [hasPending, commitAction]);
+  }, [hasTicking, commitAction]);
 
   function startPending(lessonId: string, action: MarkAction) {
+    if (committingRef.current.has(lessonId)) return;
     setErrors((current) => {
       if (!(lessonId in current)) return current;
       const next = { ...current };
       delete next[lessonId];
       return next;
     });
-    setPending((current) => ({
-      ...current,
-      [lessonId]: { action, secondsLeft: UNDO_SECONDS },
-    }));
+    const next: Record<string, PendingState> = {
+      ...pendingRef.current,
+      [lessonId]: { action, secondsLeft: UNDO_SECONDS, locking: false },
+    };
+    pendingRef.current = next;
+    setPending(next);
   }
 
   function undoPending(lessonId: string) {
-    setPending((current) => {
-      const next = { ...current };
-      delete next[lessonId];
-      return next;
-    });
+    if (committingRef.current.has(lessonId)) return;
+    const current = pendingRef.current;
+    if (!current[lessonId] || current[lessonId].locking) return;
+    const next = { ...current };
+    delete next[lessonId];
+    pendingRef.current = next;
+    setPending(next);
   }
 
   return (
@@ -385,6 +411,17 @@ function LessonOggiList({
           onOpenLesson={onOpenLesson}
           showDate={showDate}
           pending={pending[lesson.id] ?? null}
+          savingAction={saving[lesson.id] ?? null}
+          controls={
+            saving[lesson.id]
+              ? exiting[lesson.id]
+                ? "hidden"
+                : "locked"
+              : attendanceMarkControls(
+                  pending[lesson.id],
+                  Boolean(exiting[lesson.id]),
+                )
+          }
           exiting={Boolean(exiting[lesson.id])}
           error={errors[lesson.id] ?? null}
           onMark={(action) => startPending(lesson.id, action)}
@@ -402,6 +439,8 @@ function LessonOggiRow({
   onOpenLesson,
   showDate,
   pending,
+  savingAction,
+  controls,
   exiting,
   error,
   onMark,
@@ -413,6 +452,8 @@ function LessonOggiRow({
   onOpenLesson?: (lessonId: string) => void;
   showDate: boolean;
   pending: PendingState | null;
+  savingAction: MarkAction | null;
+  controls: CountdownControls;
   exiting: boolean;
   error: string | null;
   onMark: (action: MarkAction) => void;
@@ -422,14 +463,15 @@ function LessonOggiRow({
   const canMark = Boolean(actorMemberId) && !hold && !lesson.hasAttendance;
   const name = studentLabel(lesson);
   const when = whenLabel(lesson, showDate);
-  const isPending = pending != null;
+  const marked = controls === "undo" || controls === "locked";
+  const statusAction = pending?.action ?? savingAction;
 
   return (
     <li
       className={`transition-all duration-300 ease-out ${
         exiting
           ? "max-h-0 overflow-hidden border-transparent opacity-0"
-          : isPending
+          : marked
             ? "max-h-24 opacity-40"
             : "max-h-24 opacity-100"
       }`}
@@ -440,11 +482,14 @@ function LessonOggiRow({
           <p className="truncate text-sm font-medium text-neutral-900">{name}</p>
           <p className="truncate text-xs tabular-nums text-neutral-500">
             {when}
-            {pending ? (
+            {statusAction ? (
               <>
                 {" · "}
                 <span className="font-medium text-neutral-800">
-                  {ACTION_LABEL[pending.action]} · {pending.secondsLeft}s
+                  {ACTION_LABEL[statusAction]}
+                  {pending && !pending.locking
+                    ? ` · ${pending.secondsLeft}s`
+                    : null}
                 </span>
               </>
             ) : null}
@@ -458,7 +503,7 @@ function LessonOggiRow({
           <span className="shrink-0 rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800">
             OK
           </span>
-        ) : isPending && pending ? (
+        ) : controls === "undo" ? (
           <button
             type="button"
             onClick={onUndo}
@@ -466,7 +511,7 @@ function LessonOggiRow({
           >
             Ripristina
           </button>
-        ) : canMark ? (
+        ) : controls === "locked" || controls === "hidden" ? null : canMark ? (
           <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
