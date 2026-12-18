@@ -10,6 +10,11 @@ import {
   type AttendanceStatus,
 } from "@musicpro/database";
 
+import {
+  attendanceMarkControls,
+  stepAttendanceCountdown,
+  type CountdownMark,
+} from "@/lib/lezioni/attendance-countdown";
 import { createClient } from "@/lib/supabase/client";
 import { logUsage } from "@/lib/usage-log";
 
@@ -21,10 +26,7 @@ export type AttendanceToastLesson = {
 
 type ToastAction = "presente" | "assente" | "annullata";
 
-type PendingState = {
-  action: ToastAction;
-  secondsLeft: number;
-};
+type PendingState = CountdownMark<ToastAction>;
 
 const COUNTDOWN_SECONDS = 10;
 
@@ -45,6 +47,7 @@ export function AttendanceToastStack({
   const supabase = useMemo(() => createClient(), []);
   const [visible, setVisible] = useState(lessons);
   const [pending, setPending] = useState<Record<string, PendingState>>({});
+  const [saving, setSaving] = useState<Record<string, ToastAction>>({});
   const [exiting, setExiting] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
   const committingRef = useRef<Set<string>>(new Set());
@@ -102,13 +105,10 @@ export function AttendanceToastStack({
     async (lessonId: string, action: ToastAction) => {
       if (committingRef.current.has(lessonId)) return;
       committingRef.current.add(lessonId);
-
-      setPending((current) => {
-        if (!(lessonId in current)) return current;
-        const next = { ...current };
-        delete next[lessonId];
-        return next;
-      });
+      setSaving((current) =>
+        current[lessonId] === action ? current : { ...current, [lessonId]: action },
+      );
+      lockPending(lessonId, action);
 
       try {
         if (action === "annullata") {
@@ -185,53 +185,79 @@ export function AttendanceToastStack({
         dismissLesson(lessonId);
       } catch (err) {
         committingRef.current.delete(lessonId);
+        clearPending(lessonId);
+        setSaving((current) => {
+          if (!(lessonId in current)) return current;
+          const next = { ...current };
+          delete next[lessonId];
+          return next;
+        });
         setError(err instanceof Error ? err.message : "Operazione non riuscita.");
       }
     },
     [actorMemberId, dismissLesson, supabase],
   );
 
-  const hasPending = Object.keys(pending).length > 0;
+  function lockPending(lessonId: string, action: ToastAction) {
+    const current = pendingRef.current;
+    const state = current[lessonId];
+    if (state?.locking) return;
+    const next: Record<string, PendingState> = {
+      ...current,
+      [lessonId]: { action, secondsLeft: 0, locking: true },
+    };
+    pendingRef.current = next;
+    setPending(next);
+  }
+
+  function clearPending(lessonId: string) {
+    const current = pendingRef.current;
+    if (!(lessonId in current)) return;
+    const next = { ...current };
+    delete next[lessonId];
+    pendingRef.current = next;
+    setPending(next);
+  }
+
+  const hasTicking = Object.values(pending).some((state) => !state.locking);
 
   useEffect(() => {
-    if (!hasPending) return;
+    if (!hasTicking) return;
 
     const timer = window.setInterval(() => {
-      const snapshot = pendingRef.current;
-      const due: { id: string; action: ToastAction }[] = [];
-      const next: Record<string, PendingState> = {};
-
-      for (const [id, state] of Object.entries(snapshot)) {
-        if (state.secondsLeft <= 1) {
-          due.push({ id, action: state.action });
-          continue;
-        }
-        next[id] = { ...state, secondsLeft: state.secondsLeft - 1 };
+      const { pending: next, due } = stepAttendanceCountdown(pendingRef.current);
+      if (next !== pendingRef.current) {
+        pendingRef.current = next;
+        setPending(next);
       }
-
-      setPending(next);
       for (const item of due) {
         void commitAction(item.id, item.action);
       }
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [hasPending, commitAction]);
+  }, [hasTicking, commitAction]);
 
   function startPending(lessonId: string, action: ToastAction) {
+    if (committingRef.current.has(lessonId)) return;
     setError(null);
-    setPending((current) => ({
-      ...current,
-      [lessonId]: { action, secondsLeft: COUNTDOWN_SECONDS },
-    }));
+    const next: Record<string, PendingState> = {
+      ...pendingRef.current,
+      [lessonId]: { action, secondsLeft: COUNTDOWN_SECONDS, locking: false },
+    };
+    pendingRef.current = next;
+    setPending(next);
   }
 
   function undoPending(lessonId: string) {
-    setPending((current) => {
-      const next = { ...current };
-      delete next[lessonId];
-      return next;
-    });
+    if (committingRef.current.has(lessonId)) return;
+    const current = pendingRef.current;
+    const state = current[lessonId];
+    if (!state || state.locking) return;
+    const next = { ...current };
+    delete next[lessonId];
+    pendingRef.current = next;
+    setPending(next);
   }
 
   if (visible.length === 0) return null;
@@ -256,8 +282,18 @@ export function AttendanceToastStack({
       <ul className="flex flex-col gap-2">
         {visible.map((lesson) => {
           const pendingState = pending[lesson.id];
-          const isPending = Boolean(pendingState);
+          const savingAction = saving[lesson.id];
           const isExiting = Boolean(exiting[lesson.id]);
+          const controls = savingAction
+            ? isExiting
+              ? "hidden"
+              : "locked"
+            : attendanceMarkControls(pendingState, isExiting);
+          const statusLabel = pendingState
+            ? ACTION_LABEL[pendingState.action]
+            : savingAction
+              ? ACTION_LABEL[savingAction]
+              : null;
 
           return (
             <li
@@ -266,7 +302,7 @@ export function AttendanceToastStack({
                 isExiting
                   ? "max-h-0 -translate-y-1 border-transparent opacity-0 shadow-none"
                   : "max-h-28 opacity-100"
-              } ${isPending && !isExiting ? "opacity-50" : ""}`}
+              } ${controls === "undo" || controls === "locked" ? "opacity-50" : ""}`}
             >
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
                 <div className="min-w-0 flex-1">
@@ -275,19 +311,21 @@ export function AttendanceToastStack({
                   </p>
                   <p className="truncate text-xs text-neutral-600">
                     {lesson.whenLabel}
-                    {pendingState ? (
+                    {statusLabel ? (
                       <>
                         {" · "}
                         <span className="font-medium text-neutral-800">
-                          {ACTION_LABEL[pendingState.action]} ·{" "}
-                          {pendingState.secondsLeft}s
+                          {statusLabel}
+                          {pendingState && !pendingState.locking
+                            ? ` · ${pendingState.secondsLeft}s`
+                            : null}
                         </span>
                       </>
                     ) : null}
                   </p>
                 </div>
 
-                {isPending && pendingState ? (
+                {controls === "undo" && pendingState ? (
                   <button
                     type="button"
                     onClick={() => undoPending(lesson.id)}
@@ -295,7 +333,7 @@ export function AttendanceToastStack({
                   >
                     Annulla
                   </button>
-                ) : (
+                ) : controls === "actions" ? (
                   <div className="flex shrink-0 items-center gap-1.5">
                     <ActionButton
                       tone="assente"
@@ -313,7 +351,7 @@ export function AttendanceToastStack({
                       onClick={() => startPending(lesson.id, "presente")}
                     />
                   </div>
-                )}
+                ) : null}
               </div>
             </li>
           );
