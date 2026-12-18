@@ -185,3 +185,42 @@ button.bg-\[var\(--brand\)\],
 .mps-tw-ok {
   --mps-tw: 1;
 }
+
+.lm-discount-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.3rem;
+  border-radius: 9999px;
+  background: #e11d48;
+  padding: 0.05rem 0.38rem;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  color: #fff;
+  vertical-align: 0.05em;
+  animation: lm-discount-pulse 1.35s ease-in-out infinite;
+}
+
+.lm-discount-badge--selected {
+  background: #fff;
+  color: var(--brand);
+}
+
+@keyframes lm-discount-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.45);
+  }
+  50% {
+    transform: scale(1.12);
+    box-shadow: 0 0 0 4px rgba(225, 29, 72, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lm-discount-badge {
+    animation: none;
+  }
+}
