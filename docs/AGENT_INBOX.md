@@ -8,7 +8,7 @@ Voci recenti in cima. Marca `✓ letto YYYY-MM-DD` dopo lettura.
 
 **Da:** agente cloud (audit + piano)  
 **Per:** Mauro locale / agente ONDA fase 1  
-**Stato:** aperto — **DRAFT**, zero codice; pronto per implementazione web
+**Stato:** ✓ letto 2026-12-18 — aperto — **DRAFT**, zero codice; pronto per implementazione web
 
 Feature **memoria associato** prenotazioni sale: chip «giorno · sala · ~ora» → modulo **proposta** prefill (modificabile). Spec: [`plans/booking-memory-PLAN.md`](./plans/booking-memory-PLAN.md). Handoff operativo: [`HANDOFF_BOOKING_MEMORY.md`](./HANDOFF_BOOKING_MEMORY.md). Mergiato su `main` via PR #361.
 

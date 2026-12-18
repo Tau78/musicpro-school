@@ -173,6 +173,7 @@ function PrenotazioniPageInner() {
   const [lastMinuteOverflowTonight, setLastMinuteOverflowTonight] = useState(0);
   const [lastMinuteOverflowUpcoming, setLastMinuteOverflowUpcoming] =
     useState(0);
+  const [lastMinuteCollapsed, setLastMinuteCollapsed] = useState(false);
 
   const selectedRoom = useMemo(
     () => rooms.find((r) => r.id === selectedRoomId) ?? null,
@@ -703,10 +704,18 @@ function PrenotazioniPageInner() {
     };
   }, [memberId, currentStepKey, isMusicaInsiemeSession, supabase]);
 
+  function collapseLastMinuteOffers() {
+    setLastMinuteCollapsed(true);
+  }
+
   function goToStepIndex(next: number) {
     setError(null);
     setMessage(null);
-    setStepIndex(Math.max(0, Math.min(next, wizardSteps.length - 1)));
+    const clamped = Math.max(0, Math.min(next, wizardSteps.length - 1));
+    if (clamped > 0) {
+      collapseLastMinuteOffers();
+    }
+    setStepIndex(clamped);
   }
 
   function switchWizardMode(mode: BookingWizardMode) {
@@ -715,6 +724,7 @@ function PrenotazioniPageInner() {
     setStepIndex(0);
     setSelectedSlot(null);
     setSmartSlotsByRoom({});
+    setLastMinuteCollapsed(false);
     setError(null);
     setMessage(null);
   }
@@ -824,6 +834,7 @@ function PrenotazioniPageInner() {
     setError(null);
     setMessage(null);
     setStepIndex(0);
+    setLastMinuteCollapsed(false);
   }
 
   function applyLastMinuteQuickPick(pick: LastMinuteQuickPick) {
@@ -846,6 +857,7 @@ function PrenotazioniPageInner() {
     setProviDaSolo(false);
     setError(null);
     setMessage(null);
+    collapseLastMinuteOffers();
     const confirmIndex = wizardSteps.findIndex((step) => step.key === "confirm");
     goToStepIndex(confirmIndex >= 0 ? confirmIndex : wizardSteps.length - 1);
   }
@@ -854,6 +866,7 @@ function PrenotazioniPageInner() {
     const matching = smartSlotsByRoom[roomId] ?? [];
     if (matching.length === 0) return;
 
+    collapseLastMinuteOffers();
     setSelectedRoomId(roomId);
     setSlots(matching);
 
@@ -1374,20 +1387,24 @@ function PrenotazioniPageInner() {
             overflowUpcoming={lastMinuteOverflowUpcoming}
             loading={lastMinuteLoading}
             error={lastMinuteError}
+            collapsed={lastMinuteCollapsed}
+            onToggleCollapsed={() =>
+              setLastMinuteCollapsed((collapsed) => !collapsed)
+            }
             onRetry={() => void loadLastMinuteOffers()}
             onSelect={applyLastMinuteQuickPick}
           />
         ) : null}
         {!isMusicaInsiemeSession ? (
           <div
-            className="mb-3 mt-3 grid min-w-0 max-w-full grid-cols-2 gap-2"
+            className="mb-3 mt-3 flex min-w-0 max-w-full flex-nowrap gap-2"
             role="group"
             aria-label="Modalità prenotazione"
           >
             <button
               type="button"
               onClick={() => switchWizardMode("time_first")}
-              className={`min-w-0 rounded-xl px-2 py-3 text-center text-[11px] font-semibold uppercase leading-snug tracking-wide sm:text-xs ${
+              className={`min-w-0 flex-1 rounded-xl px-2 py-3 text-center text-[11px] font-semibold uppercase leading-snug tracking-wide sm:text-xs ${
                 wizardMode === "time_first"
                   ? "bg-[var(--brand)] text-white"
                   : "border border-neutral-200 bg-white text-neutral-700"
@@ -1398,7 +1415,7 @@ function PrenotazioniPageInner() {
             <button
               type="button"
               onClick={() => switchWizardMode("room_first")}
-              className={`min-w-0 rounded-xl px-2 py-3 text-center text-[11px] font-semibold uppercase leading-snug tracking-wide sm:text-xs ${
+              className={`min-w-0 flex-1 rounded-xl px-2 py-3 text-center text-[11px] font-semibold uppercase leading-snug tracking-wide sm:text-xs ${
                 wizardMode === "room_first"
                   ? "bg-[var(--brand)] text-white"
                   : "border border-neutral-200 bg-white text-neutral-700"
@@ -1409,7 +1426,7 @@ function PrenotazioniPageInner() {
           </div>
         ) : null}
         <ol
-          className="grid min-w-0 max-w-full grid-cols-1 gap-1 text-xs sm:grid-cols-2 sm:text-sm"
+          className="flex min-w-0 max-w-full flex-nowrap gap-1 overflow-x-auto text-[10px] sm:text-sm"
           aria-label="Passaggi prenotazione"
         >
           {wizardSteps.map(({ key, label }, index) => {
@@ -1424,7 +1441,7 @@ function PrenotazioniPageInner() {
                 : "bg-neutral-100 text-neutral-500";
 
             return (
-              <li key={key} className="min-w-0 max-w-full">
+              <li key={key} className="min-w-0 flex-1">
                 {isClickable ? (
                   <button
                     type="button"
@@ -1505,15 +1522,27 @@ function PrenotazioniPageInner() {
           <div className="mt-3 sm:mt-4">
             <BookingWhenStep
               selectedDate={selectedDate}
-              onDateChange={setSelectedDate}
+              onDateChange={(date) => {
+                collapseLastMinuteOffers();
+                setSelectedDate(date);
+              }}
               preferredTime={preferredTime}
-              onPreferredTimeChange={setPreferredTime}
+              onPreferredTimeChange={(time) => {
+                collapseLastMinuteOffers();
+                setPreferredTime(time);
+              }}
               flexMinutes={flexMinutes}
-              onFlexMinutesChange={setFlexMinutes}
+              onFlexMinutesChange={(flex) => {
+                collapseLastMinuteOffers();
+                setFlexMinutes(flex);
+              }}
               durationMinutes={durationMinutes}
               durationOptions={globalDurationOptions}
               selectedRoom={pricingRoom}
-              onDurationChange={setDurationMinutes}
+              onDurationChange={(minutes) => {
+                collapseLastMinuteOffers();
+                setDurationMinutes(minutes);
+              }}
               minDate={todayInRome()}
               onContinue={() => goToStepIndex(stepIndex + 1)}
             />
@@ -1589,6 +1618,7 @@ function PrenotazioniPageInner() {
               rooms={rooms}
               selectedRoomId={selectedRoomId}
               onSelectRoom={(roomId) => {
+                collapseLastMinuteOffers();
                 setSelectedRoomId(roomId);
                 const room = rooms.find((r) => r.id === roomId);
                 if (room) setDurationMinutes(room.default_duration_minutes);
@@ -1631,7 +1661,10 @@ function PrenotazioniPageInner() {
                   <button
                     key={minutes}
                     type="button"
-                    onClick={() => setDurationMinutes(minutes)}
+                    onClick={() => {
+                      collapseLastMinuteOffers();
+                      setDurationMinutes(minutes);
+                    }}
                     className={`rounded-full px-3 py-1.5 text-xs font-medium transition sm:px-4 sm:py-2 sm:text-sm ${
                       active
                         ? "bg-[var(--brand)] text-white"
@@ -1690,6 +1723,7 @@ function PrenotazioniPageInner() {
                     value={selectedDate}
                     min={todayInRome()}
                     onChange={(e) => {
+                      collapseLastMinuteOffers();
                       setSelectedDate(e.target.value);
                       setSelectedSlot(null);
                     }}
@@ -1716,6 +1750,7 @@ function PrenotazioniPageInner() {
                       <button
                         type="button"
                         onClick={() => {
+                          collapseLastMinuteOffers();
                           setSelectedSlot(slot);
                           goToStepIndex(stepIndex + 1);
                         }}
