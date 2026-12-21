@@ -249,9 +249,13 @@ async function queueDigestDayToEventi(
   eventi: EventiClient,
   dayRome: string,
   png: Buffer,
+  options?: { revision?: boolean; now?: Date },
 ): Promise<{ planId: string; slotId: string; imageUrl: string }> {
   const storagePath = `images/${EVENTI_MUSICPROEVENTI_SLUG}/LM-${dayRome}-digest-auto.png`;
-  const scheduledAt = lastMinuteDigestPublishAtUtc(dayRome);
+  const now = options?.now ?? new Date();
+  const scheduledAt = lastMinuteDigestPublishAtUtc(dayRome, now, {
+    revision: options?.revision,
+  });
 
   const { error: upErr } = await eventi.storage.from(BUCKET).upload(storagePath, png, {
     contentType: "image/png",
@@ -455,7 +459,16 @@ export async function publishSchoolLastMinuteDigestStories(
         tierHint: tierHintForDay(bundle.dayRome),
       });
 
-      const queued = await queueDigestDayToEventi(eventi, bundle.dayRome, png);
+      const digestNow = new Date();
+      const queued = await queueDigestDayToEventi(
+        eventi,
+        bundle.dayRome,
+        png,
+        {
+          revision: Boolean(previous?.hash),
+          now: digestNow,
+        },
+      );
       const queuedAt = new Date().toISOString();
       setting.days[bundle.dayRome] = {
         hash: bundle.hash,
