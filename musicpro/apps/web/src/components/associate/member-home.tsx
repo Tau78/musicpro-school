@@ -7,6 +7,7 @@ import {
   MyDeadlinesCard,
   type DeadlinePreview,
 } from "@/components/associate/my-deadlines-card";
+import { UnpaidBookingHomeCard } from "@/components/associate/unpaid-booking-home-card";
 import type { LessonPackHomeRow } from "@/lib/lezioni/associate-lesson-packs";
 import { formatLessonWhen } from "@/lib/ui/associate-theme";
 
@@ -17,8 +18,10 @@ type NextLesson = {
 };
 
 type NextBooking = {
+  id: string;
   roomName: string;
   whenLabel: string;
+  needsPayment: boolean;
 };
 
 type MemberHomeProps = {
@@ -118,8 +121,14 @@ export function MemberHome({
         </section>
       ) : null}
 
-      {nextBooking ? (
-        <section className="glass-card overflow-hidden p-0">
+      {nextBooking?.needsPayment ? (
+        <UnpaidBookingHomeCard
+          bookingId={nextBooking.id}
+          roomName={nextBooking.roomName}
+          whenLabel={nextBooking.whenLabel}
+        />
+      ) : nextBooking ? (
+        <section className="glass-card min-w-0 max-w-full overflow-hidden p-0">
           <div className="border-b border-white/60 bg-gradient-to-br from-[#38764B]/[0.08] to-transparent px-5 py-4">
             <p className="text-xs font-semibold uppercase tracking-wider text-[#38764B]">
               Prossima prenotazione
@@ -127,7 +136,7 @@ export function MemberHome({
           </div>
           <Link
             href="/prenotazioni/mie"
-            className="flex items-start justify-between gap-4 px-5 py-5 transition hover:bg-black/[0.02]"
+            className="flex min-w-0 max-w-full items-start justify-between gap-4 px-5 py-5 transition hover:bg-black/[0.02]"
           >
             <div className="min-w-0 flex-1">
               <p className="font-display text-xl font-semibold text-[var(--brand)]">
