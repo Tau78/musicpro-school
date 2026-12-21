@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { buildQuotaDunningMessage } from "./quotas.ts";
+import { buildQuotaDunningMessage } from "./quotas";
 
 test("sollecito quota include anno e importo", () => {
   const msg = buildQuotaDunningMessage({

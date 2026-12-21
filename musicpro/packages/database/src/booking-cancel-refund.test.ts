@@ -4,7 +4,7 @@ import { test } from "node:test";
 import {
   formatBookingCancelRefundForAdmin,
   parseBookingCancelRefundFromAudit,
-} from "./booking-cancel-refund.ts";
+} from "./booking-cancel-refund";
 
 test("parseBookingCancelRefundFromAudit — crediti wallet da euro pagati", () => {
   const summary = parseBookingCancelRefundFromAudit({

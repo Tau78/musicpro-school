@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { formatDateItalian } from "./reimbursements.ts";
+import { formatDateItalian } from "./reimbursements";
 
 test("formatDateItalian accetta timestamptz e YYYY-MM-DD", () => {
   assert.equal(formatDateItalian("2026-09-02"), "02/09/2026");

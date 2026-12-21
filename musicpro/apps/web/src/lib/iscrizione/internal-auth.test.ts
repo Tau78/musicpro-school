@@ -5,7 +5,7 @@ import {
   gateCompletaInvioIscrizione,
   isIscrizioneInternalAuthorized,
   isIscrizioneProductionEnv,
-} from "./internal-auth.ts";
+} from "./internal-auth";
 
 function withEnv(
   overrides: Record<string, string | undefined>,

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import {
   buildMemberQuotaHistory,
   type MemberAnnualQuota,
-} from "./quotas.ts";
+} from "./quotas";
 
 function quota(
   partial: Partial<MemberAnnualQuota> &

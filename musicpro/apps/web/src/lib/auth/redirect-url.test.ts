@@ -8,7 +8,7 @@ import {
   authPublicOrigin,
   isLocalDevOrigin,
   safeAuthNextPath,
-} from "./redirect-url.ts";
+} from "./redirect-url";
 
 test("isLocalDevOrigin riconosce localhost e 127.0.0.1", () => {
   assert.equal(isLocalDevOrigin("http://localhost:3000"), true);

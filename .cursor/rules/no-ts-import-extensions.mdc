@@ -1,0 +1,30 @@
+---
+description: Import TypeScript in musicpro/ senza estensione .ts/.tsx — Next/Vercel fallisce il typecheck
+globs: musicpro/**/*.{ts,tsx}
+alwaysApply: true
+---
+
+# Import senza estensione `.ts` (Vercel)
+
+In `musicpro/**` gli import TypeScript **non** devono finire con `.ts` o `.tsx`. Next.js in `next build` (preview e produzione Vercel) typechecka `@musicpro/database` e l’app web: un path `"./foo.ts"` fa fallire il deploy con:
+
+`Type error: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.`
+
+## Obbligatorio
+
+- `import { x } from "./rome-wall-clock"`
+- `export { y } from "./last-minute-digest-schedule"`
+- Vale anche per i `*.test.ts` sotto `musicpro/` (stesso stile, niente copia-incolla Deno)
+
+## Vietato
+
+- `from "./rome-wall-clock.ts"` / `from './mod.tsx'`
+- Abilitare `allowImportingTsExtensions` in `tsconfig` per “far passare” l’estensione
+
+## Eccezione Deno
+
+`supabase/functions/**` gira su Deno: lì l’estensione `.ts` **resta obbligatoria**. Non applicare questa regola alle Edge Functions.
+
+## Check
+
+`npm run lint -w @musicpro/web` esegue `scripts/check-no-ts-import-extensions.mjs` (bloccante in VAI).

@@ -11,7 +11,7 @@ import {
   normalizePaymentMethodEuroDecimals,
   sortReimbursementsByDocumentDesc,
   type ReimbursementDisplay,
-} from "./reimbursements.ts";
+} from "./reimbursements";
 
 function stubReimbursement(
   overrides: Partial<ReimbursementDisplay> &

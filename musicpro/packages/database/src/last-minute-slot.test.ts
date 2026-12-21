@@ -5,7 +5,7 @@ import {
   isLastMinuteDayEnabled,
   isSlotOpenForLastMinute,
   sameInstant,
-} from "./last-minute-slot.ts";
+} from "./last-minute-slot";
 
 test("sameInstant accetta Z e +00:00", () => {
   assert.equal(
