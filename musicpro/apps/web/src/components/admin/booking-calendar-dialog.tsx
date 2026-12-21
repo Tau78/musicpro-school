@@ -26,11 +26,13 @@ import {
   getMemberCreditBalance,
   getAdminBookingById,
   listMembers,
+  listProviSchedule,
   proviDaSoloDiscountTotalEur,
   romeLocalInputToUtcIso,
   utcIsoToRomeLocalInput,
   type AdminBookingDetail,
   type MemberSummary,
+  type ProviScheduleEntry,
   type Room,
   type SettlementMethod,
 } from "@musicpro/database";
@@ -46,6 +48,7 @@ import { memberPhoneTelHref } from "@/lib/booking/whatsapp-url";
 import { requestBookingCalendarSync } from "@/lib/calendar/sync-booking";
 import { requestBookingConfirmationEmail } from "@/lib/booking/send-confirmation-email";
 import { requestParticipantInviteEmails } from "@/lib/booking/send-participant-invite-emails";
+import { proviDaSoloSlotIssue } from "@/lib/admin/provi-da-solo-slot-issue";
 import { createClient } from "@/lib/supabase/client";
 
 export type BookingCalendarDraft = {
@@ -140,6 +143,7 @@ export function BookingCalendarDialog({
   const [deleting, setDeleting] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [proviSchedule, setProviSchedule] = useState<ProviScheduleEntry[]>([]);
   const [musicaGuests, setMusicaGuests] = useState<
     { firstName: string; lastName: string; email: string }[]
   >([{ firstName: "", lastName: "", email: "" }]);
@@ -236,6 +240,25 @@ export function BookingCalendarDialog({
 
   const selectedRoom =
     rooms.find((room) => room.id === roomId) ?? rooms[0] ?? null;
+
+  useEffect(() => {
+    if (!selectedRoom?.id || !selectedRoom.provi_da_solo_enabled) {
+      setProviSchedule([]);
+      return;
+    }
+    let cancelled = false;
+    void listProviSchedule(supabase, selectedRoom.id)
+      .then((rows) => {
+        if (!cancelled) setProviSchedule(rows);
+      })
+      .catch(() => {
+        if (!cancelled) setProviSchedule([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedRoom?.id, selectedRoom?.provi_da_solo_enabled, supabase]);
+
   const durationOptions = selectedRoom
     ? durationOptionsForRoom(selectedRoom, durationMinutes)
     : [durationMinutes];
@@ -277,6 +300,22 @@ export function BookingCalendarDialog({
   const isMusicaInsiemeCreate =
     mode === "create" && bookingKind === "musica_insieme";
 
+  const proviSlotIssue =
+    !isMusicaInsiemeCreate &&
+    proviDaSolo &&
+    selectedRoom?.provi_da_solo_enabled
+      ? proviDaSoloSlotIssue(
+          startLocal,
+          durationMinutes,
+          selectedRoom.name,
+          proviSchedule,
+        )
+      : null;
+
+  useEffect(() => {
+    setError(null);
+  }, [startLocal, roomId, durationMinutes, proviDaSolo, memberId]);
+
   useEffect(() => {
     if (mode !== "create" || isMusicaInsiemeCreate) return;
     setTotalPriceEur(computedPrice.toFixed(2));
@@ -300,6 +339,11 @@ export function BookingCalendarDialog({
     try {
       const startAt = romeLocalInputToUtcIso(startLocal);
       const endAt = addMinutesIso(startAt, durationMinutes);
+
+      if (proviSlotIssue) {
+        setError(proviSlotIssue);
+        return;
+      }
 
       if (mode === "create") {
         if (bookingKind === "musica_insieme") {
@@ -616,6 +660,7 @@ export function BookingCalendarDialog({
           <p className="mt-4 text-sm text-neutral-500">Caricamento…</p>
         ) : (
           <form
+            noValidate
             onSubmit={(e) => void handleSave(e)}
             className="mt-3 flex min-h-0 min-w-0 max-w-full flex-1 flex-col overflow-hidden"
           >
@@ -959,6 +1004,7 @@ export function BookingCalendarDialog({
                 onApplyComputedPrice={() =>
                   setTotalPriceEur(computedPrice.toFixed(2))
                 }
+                slotWarning={proviSlotIssue}
               />
             ) : (
               <p className="text-sm text-neutral-600">
@@ -1072,12 +1118,16 @@ export function BookingCalendarDialog({
               </label>
             ) : null}
 
+            </div>
+
             {error ? (
-              <p className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-sm text-red-700">
+              <p
+                role="alert"
+                className="mt-2 shrink-0 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-sm text-red-700"
+              >
                 {error}
               </p>
             ) : null}
-            </div>
 
             {deleteConfirmOpen ? (
               <div className="rounded-lg border border-red-200 bg-red-50/60 p-4">
