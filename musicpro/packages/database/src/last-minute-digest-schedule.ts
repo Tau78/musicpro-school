@@ -1,4 +1,4 @@
-import { romeLocalWallClockToUtcIso } from "./rome-wall-clock.ts";
+import { romeLocalWallClockToUtcIso } from "./rome-wall-clock";
 
 /** Orario pubblicazione digest storie LM su Eventi (pranzo Roma). */
 export const LAST_MINUTE_DIGEST_LUNCH_HOUR_ROME = 12;

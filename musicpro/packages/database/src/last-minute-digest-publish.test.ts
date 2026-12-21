@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { lastMinuteDigestPublishAtUtc } from "./last-minute-digest-schedule.ts";
+import { lastMinuteDigestPublishAtUtc } from "./last-minute-digest-schedule";
 
 test("lastMinuteDigestPublishAtUtc prima del pranzo → 12:00 Roma", () => {
   const dayRome = "2026-12-21";
