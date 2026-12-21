@@ -14,7 +14,6 @@ type AdminBookingProviPriceFieldsProps = {
   idPrefix?: string;
   /** Dialog calendario staff: una riga compatta. */
   dense?: boolean;
-  slotWarning?: string | null;
 };
 
 export function AdminBookingProviPriceFields({
@@ -28,7 +27,6 @@ export function AdminBookingProviPriceFields({
   onApplyComputedPrice,
   idPrefix = "admin-booking",
   dense = false,
-  slotWarning = null,
 }: AdminBookingProviPriceFieldsProps) {
   const proviEnabled =
     selectedRoom?.provi_da_solo_enabled ?? false;
@@ -95,9 +93,6 @@ export function AdminBookingProviPriceFields({
             Questa sala non abilita «Provo da solo».
           </p>
         ) : null}
-        {proviDaSolo && slotWarning ? (
-          <p className="text-xs text-red-700">{slotWarning}</p>
-        ) : null}
       </div>
     );
   }
@@ -160,9 +155,6 @@ export function AdminBookingProviPriceFields({
           L&apos;admin può impostare un importo diverso dalla tariffa automatica.
         </p>
       </div>
-      {proviDaSolo && slotWarning ? (
-        <p className="text-xs text-red-700">{slotWarning}</p>
-      ) : null}
     </div>
   );
 }

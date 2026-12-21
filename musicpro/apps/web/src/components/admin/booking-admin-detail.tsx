@@ -17,13 +17,11 @@ import {
   formatDurationLabel,
   formatEuro,
   listBookingAuditLog,
-  listProviSchedule,
   romeLocalInputToUtcIso,
   settlementMethodLabel,
   type AdminBookingDetail,
   type BookingAuditLogEntry,
   type BookingPaymentStatus,
-  type ProviScheduleEntry,
   type Room,
   type SettlementMethod,
   utcIsoToRomeLocalInput,
@@ -37,7 +35,6 @@ import { BookingEmailLogPanel } from "@/components/admin/booking-email-log-panel
 import { SettlementMethodPicker } from "@/components/admin/settlement-method-picker";
 import { requestBookingCalendarSync } from "@/lib/calendar/sync-booking";
 import { requestBookingConfirmationEmail } from "@/lib/booking/send-confirmation-email";
-import { proviDaSoloSlotIssue } from "@/lib/admin/provi-da-solo-slot-issue";
 import { createClient } from "@/lib/supabase/client";
 
 interface BookingAdminDetailProps {
@@ -123,7 +120,6 @@ export function BookingAdminDetail({ booking, rooms }: BookingAdminDetailProps) 
   const [sendEmail, setSendEmail] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
-  const [proviSchedule, setProviSchedule] = useState<ProviScheduleEntry[]>([]);
   const [paymentStatus, setPaymentStatus] = useState<BookingPaymentStatus>(
     booking.payment_status,
   );
@@ -143,25 +139,6 @@ export function BookingAdminDetail({ booking, rooms }: BookingAdminDetailProps) 
   >([]);
 
   const selectedRoom = rooms.find((room) => room.id === roomId) ?? initialRoom;
-
-  useEffect(() => {
-    if (!selectedRoom?.id || !selectedRoom.provi_da_solo_enabled) {
-      setProviSchedule([]);
-      return;
-    }
-    let cancelled = false;
-    void listProviSchedule(supabase, selectedRoom.id)
-      .then((rows) => {
-        if (!cancelled) setProviSchedule(rows);
-      })
-      .catch(() => {
-        if (!cancelled) setProviSchedule([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedRoom?.id, selectedRoom?.provi_da_solo_enabled, supabase]);
-
   const durationOptions = selectedRoom
     ? durationOptionsForRoom(selectedRoom, durationMinutes)
     : [durationMinutes];
@@ -183,19 +160,6 @@ export function BookingAdminDetail({ booking, rooms }: BookingAdminDetailProps) 
   }, [selectedRoom, durationMinutes, proviDaSolo, booking.total_price_eur]);
 
   const parsedTotalPrice = parseAdminTotalPriceEur(totalPriceEur);
-  const proviSlotIssue =
-    proviDaSolo && selectedRoom?.provi_da_solo_enabled
-      ? proviDaSoloSlotIssue(
-          startLocal,
-          durationMinutes,
-          selectedRoom.name,
-          proviSchedule,
-        )
-      : null;
-
-  useEffect(() => {
-    setError(null);
-  }, [startLocal, roomId, durationMinutes, proviDaSolo]);
   const priceChanged =
     parsedTotalPrice != null &&
     Math.abs(parsedTotalPrice - (booking.total_price_eur ?? 0)) > 0.009;
@@ -263,12 +227,6 @@ export function BookingAdminDetail({ booking, rooms }: BookingAdminDetailProps) 
     if (priceChanged && !settlementMethod) {
       setSaving(false);
       setError("Seleziona come saldare la differenza di prezzo.");
-      return;
-    }
-
-    if (proviSlotIssue) {
-      setSaving(false);
-      setError(proviSlotIssue);
       return;
     }
 
@@ -676,7 +634,6 @@ export function BookingAdminDetail({ booking, rooms }: BookingAdminDetailProps) 
           onApplyComputedPrice={() =>
             setTotalPriceEur(computedPrice.toFixed(2))
           }
-          slotWarning={proviSlotIssue}
         />
 
         <div>
