@@ -401,7 +401,14 @@ function MiePrenotazioniContent() {
 
         {!loading && !memberId && (
           <p className="mt-6 text-sm text-neutral-500">
-            <Link href="/login?redirect=/prenotazioni/mie" className="font-medium text-[var(--brand)] underline-offset-2 hover:underline">
+            <Link
+              href={`/login?redirect=${encodeURIComponent(
+                searchParams.get("paga")?.trim()
+                  ? `/prenotazioni/mie?paga=${searchParams.get("paga")!.trim()}`
+                  : "/prenotazioni/mie",
+              )}`}
+              className="font-medium text-[var(--brand)] underline-offset-2 hover:underline"
+            >
               Accedi
             </Link>{" "}
             per vedere le tue prenotazioni.
