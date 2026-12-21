@@ -1588,7 +1588,13 @@ export async function listMyBookings(
     .neq("source", "lesson");
 
   if (filter === "upcoming") {
-    query = query.gte("start_at", now).order("start_at", { ascending: true });
+    // Future slots, plus pending unpaid/link_sent whose start is already past
+    // (still payable until releaseExpiredPendingBookings cancels them).
+    query = query
+      .or(
+        `start_at.gte."${now}",and(status.eq.pending,payment_status.in.(unpaid,link_sent))`,
+      )
+      .order("start_at", { ascending: true });
   } else {
     query = query.lt("start_at", now).order("start_at", { ascending: false });
   }
@@ -1619,10 +1625,21 @@ export async function listMyBookings(
     (rooms ?? []).map((room) => [room.id, room as Pick<Room, "id" | "name" | "slug">]),
   );
 
-  return bookings.map((booking) => ({
+  const withRoom = bookings.map((booking) => ({
     ...booking,
     room: roomById.get(booking.room_id) ?? null,
   }));
+
+  const nowMs = Date.parse(now);
+  if (filter === "upcoming") {
+    return withRoom.filter(
+      (booking) =>
+        Date.parse(booking.start_at) >= nowMs || bookingNeedsPayment(booking),
+    );
+  }
+
+  // Keep unpaid pending out of Storico so they are not duplicated.
+  return withRoom.filter((booking) => !bookingNeedsPayment(booking));
 }
 
 export async function listAdminBookings(
