@@ -1,6 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   ActivityIndicator,
+  Animated,
+  Easing,
   Linking,
   Pressable,
   RefreshControl,
@@ -15,6 +24,7 @@ import {
   type BookingWithRoom,
   type CalendarLesson,
   adminUpdateBooking,
+  bookingNeedsPayment,
   bookingStatusLabel,
   cancelBooking,
   requestBookingConfirmationEmail,
@@ -32,6 +42,7 @@ import {
   listMyBookings,
   minutesToTimeLabel,
   moveLesson,
+  requestRoomBookingPaymentUrl,
   romeLocalInputToUtcIso,
   todayInRome,
 } from "@musicpro/database";
@@ -97,6 +108,80 @@ function dateInRome(iso: string): string {
   }).format(new Date(iso));
 }
 
+function bookingAwaitingCardPayment(booking: BookingWithRoom): boolean {
+  return (
+    bookingNeedsPayment(booking) && Number(booking.credits_held ?? 0) <= 0
+  );
+}
+
+function pickDashboardBooking(
+  upcoming: BookingWithRoom[],
+): BookingWithRoom | null {
+  return (
+    upcoming.find((row) => bookingAwaitingCardPayment(row)) ??
+    upcoming[0] ??
+    null
+  );
+}
+
+function UnpaidBookingPulse({
+  children,
+  onPress,
+  disabled,
+}: {
+  children: ReactNode;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  const pulse = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, {
+          toValue: 1,
+          duration: 700,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: false,
+        }),
+        Animated.timing(pulse, {
+          toValue: 0,
+          duration: 700,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: false,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => {
+      loop.stop();
+    };
+  }, [pulse]);
+
+  const backgroundColor = pulse.interpolate({
+    inputRange: [0, 1],
+    outputRange: ["#fff7ed", "#fdba74"],
+  });
+  const borderColor = pulse.interpolate({
+    inputRange: [0, 1],
+    outputRange: ["#f59e0b", "#c2410c"],
+  });
+
+  return (
+    <Pressable onPress={onPress} disabled={disabled}>
+      <Animated.View
+        style={[
+          styles.heroCard,
+          styles.heroCardUnpaid,
+          { backgroundColor, borderColor },
+        ]}
+      >
+        {children}
+      </Animated.View>
+    </Pressable>
+  );
+}
+
 function WeekNav({
   label,
   onPrev,
@@ -155,6 +240,7 @@ export default function DashboardScreen() {
     notifyFamily: boolean;
   } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [payingId, setPayingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [nextLesson, setNextLesson] = useState<CalendarLesson | null>(null);
@@ -257,7 +343,7 @@ export default function DashboardScreen() {
         } else {
           setNextLessonPackLabel(null);
         }
-        setNextBooking(upcomingMine[0] ?? null);
+        setNextBooking(pickDashboardBooking(upcomingMine));
         setCanReschedule(Boolean(profile?.canReschedule) || isStaff);
         setSelectedBooking((current) =>
           current
@@ -558,6 +644,42 @@ export default function DashboardScreen() {
     return `${weekday} ${time}`;
   }
 
+  async function handlePayBooking(booking: BookingWithRoom) {
+    if (!bookingAwaitingCardPayment(booking)) {
+      router.push("/mie-prenotazioni");
+      return;
+    }
+
+    const apiBaseUrl = process.env.EXPO_PUBLIC_WEB_URL?.trim();
+    if (!apiBaseUrl) {
+      setError("EXPO_PUBLIC_WEB_URL non configurato per il pagamento.");
+      return;
+    }
+
+    setPayingId(booking.id);
+    setMessage(null);
+    setError(null);
+
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+
+    const result = await requestRoomBookingPaymentUrl(booking.id, {
+      apiBaseUrl,
+      accessToken: session?.access_token,
+    });
+
+    setPayingId(null);
+
+    if (!result.success || !result.url) {
+      setError(result.message ?? "Impossibile avviare il pagamento.");
+      return;
+    }
+
+    await Linking.openURL(result.url);
+    setMessage("Pagamento aperto nel browser. Torna qui dopo aver completato.");
+  }
+
   function formatNextBookingWhen(startAt: string, endAt: string): string {
     const start = new Date(startAt);
     const day = new Intl.DateTimeFormat("it-IT", {
@@ -649,23 +771,48 @@ export default function DashboardScreen() {
           {nextBooking ? (
             <View style={styles.homeBlock}>
               <Text style={styles.sectionEyebrow}>SALA PROVE</Text>
-              <Pressable
-                style={styles.heroCard}
-                onPress={() => router.push("/mie-prenotazioni")}
-              >
-                <Text style={[styles.heroEyebrow, { color: "#38764B" }]}>
-                  PROSSIMA PRENOTAZIONE
-                </Text>
-                <Text style={styles.heroTitle}>
-                  {nextBooking.room?.name ?? "Sala"}
-                </Text>
-                <Text style={styles.heroMeta}>
-                  {formatNextBookingWhen(
-                    nextBooking.start_at,
-                    nextBooking.end_at,
-                  )}
-                </Text>
-              </Pressable>
+              {bookingAwaitingCardPayment(nextBooking) ? (
+                <UnpaidBookingPulse
+                  disabled={payingId === nextBooking.id}
+                  onPress={() => void handlePayBooking(nextBooking)}
+                >
+                  <Text style={[styles.heroEyebrow, { color: "#c2410c" }]}>
+                    PAGAMENTO DA COMPLETARE
+                  </Text>
+                  <Text style={styles.heroTitle}>
+                    {nextBooking.room?.name ?? "Sala"}
+                  </Text>
+                  <Text style={styles.heroMeta}>
+                    {formatNextBookingWhen(
+                      nextBooking.start_at,
+                      nextBooking.end_at,
+                    )}
+                  </Text>
+                  <Text style={styles.heroPayHint}>
+                    {payingId === nextBooking.id
+                      ? "Apertura pagamento…"
+                      : "Tocca per pagare"}
+                  </Text>
+                </UnpaidBookingPulse>
+              ) : (
+                <Pressable
+                  style={styles.heroCard}
+                  onPress={() => router.push("/mie-prenotazioni")}
+                >
+                  <Text style={[styles.heroEyebrow, { color: "#38764B" }]}>
+                    PROSSIMA PRENOTAZIONE
+                  </Text>
+                  <Text style={styles.heroTitle}>
+                    {nextBooking.room?.name ?? "Sala"}
+                  </Text>
+                  <Text style={styles.heroMeta}>
+                    {formatNextBookingWhen(
+                      nextBooking.start_at,
+                      nextBooking.end_at,
+                    )}
+                  </Text>
+                </Pressable>
+              )}
             </View>
           ) : null}
 
@@ -1078,6 +1225,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.glassBorder,
     backgroundColor: theme.glass,
+  },
+  heroCardUnpaid: {
+    borderWidth: 2,
+  },
+  heroPayHint: {
+    marginTop: 10,
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#9a3412",
   },
   heroEyebrow: {
     fontSize: 11,

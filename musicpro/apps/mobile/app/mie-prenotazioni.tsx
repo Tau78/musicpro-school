@@ -33,6 +33,12 @@ import {
 import { createClient } from "@/lib/supabase";
 import { BookingExtrasEditPanel } from "@/components/booking-extras-edit-panel";
 
+function bookingAwaitingCardPayment(booking: BookingWithRoom): boolean {
+  return (
+    bookingNeedsPayment(booking) && Number(booking.credits_held ?? 0) <= 0
+  );
+}
+
 function buildCancelSuccessMessage(result: CancelBookingResult): string {
   const parts = ["Prenotazione annullata."];
 
@@ -135,6 +141,11 @@ export default function MiePrenotazioniScreen() {
   }, [loadBookings, memberId]);
 
   async function handlePay(bookingId: string) {
+    const booking = bookings.find((row) => row.id === bookingId);
+    if (!booking || !bookingNeedsPayment(booking)) {
+      return;
+    }
+
     const apiBaseUrl = process.env.EXPO_PUBLIC_WEB_URL?.trim();
     if (!apiBaseUrl) {
       setError("EXPO_PUBLIC_WEB_URL non configurato per il pagamento.");
@@ -265,9 +276,13 @@ export default function MiePrenotazioniScreen() {
       {bookings.map((booking) => {
         const cancellable = canCancelBooking(booking.start_at, cancelSettings);
         const modifiable = canModifyBooking(booking, cancelSettings);
+        const awaitingPay =
+          tab === "upcoming" &&
+          booking.status !== "cancelled" &&
+          bookingAwaitingCardPayment(booking);
 
-        return (
-          <View key={booking.id} style={styles.card}>
+        const cardBody = (
+          <>
             <View style={styles.cardHeader}>
               <View style={styles.cardMain}>
                 <Text style={styles.roomName}>
@@ -358,6 +373,25 @@ export default function MiePrenotazioniScreen() {
                 )}
               </View>
             )}
+          </>
+        );
+
+        if (awaitingPay) {
+          return (
+            <Pressable
+              key={booking.id}
+              disabled={payingId === booking.id}
+              onPress={() => void handlePay(booking.id)}
+              style={[styles.card, styles.cardUnpaid]}
+            >
+              {cardBody}
+            </Pressable>
+          );
+        }
+
+        return (
+          <View key={booking.id} style={styles.card}>
+            {cardBody}
           </View>
         );
       })}
@@ -412,6 +446,11 @@ const styles = StyleSheet.create({
     borderColor: "#e5e5e5",
     backgroundColor: "#fff",
     gap: 12,
+  },
+  cardUnpaid: {
+    borderWidth: 2,
+    borderColor: "#f59e0b",
+    backgroundColor: "#fffbeb",
   },
   cardHeader: {
     flexDirection: "row",
