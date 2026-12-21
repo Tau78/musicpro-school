@@ -9,6 +9,7 @@ export type UnpaidHoldBookingSnapshot = {
   source?: string | null;
   created_at?: string | null;
   cancelled_at?: string | null;
+  cancelled_by?: string | null;
 };
 
 /** Pagata / confermata / crediti in hold: fuori dal flusso sollecito + annullo unpaid. */
@@ -74,12 +75,17 @@ export function isUnpaidHoldEligible(
   return isUnpaidPendingHoldBooking(booking);
 }
 
-/** Annullamento da scadenza hold: cancelled, unpaid, e cancelled_at dopo created_at + hold. */
+/**
+ * Annullamento da scadenza hold: cancelled, unpaid, cancelled_by vuoto
+ * (release di sistema) e cancelled_at dopo created_at + hold.
+ * Annulli socio/staff impostano cancelled_by e restano fuori.
+ */
 export function isUnpaidExpiryCancelEmailDue(input: {
   booking: UnpaidHoldBookingSnapshot;
   holdHours: number;
 }): boolean {
   if (input.booking.source === "lesson") return false;
+  if (input.booking.cancelled_by) return false;
   if (!isUnpaidCancelledHoldBooking(input.booking)) return false;
   const createdMs = new Date(input.booking.created_at ?? "").getTime();
   const cancelledMs = new Date(input.booking.cancelled_at ?? "").getTime();

@@ -1,6 +1,7 @@
 import {
   bookingPaymentMethodLabel,
   formatBookingCancelRefundForAdmin,
+  getBookingSettings,
   parseBookingCancelRefundFromAudit,
   type BookingCancelRefundSummary,
 } from "@musicpro/database";
@@ -8,7 +9,12 @@ import { createClient } from "@supabase/supabase-js";
 
 import { authPublicOrigin } from "@/lib/auth/redirect-url";
 import {
+  roomBookingHasPaidNexiOrder,
+  roomBookingPaymentBlocksUnpaidRelease,
+} from "@/lib/booking/pending-payment-nexi";
+import {
   isUnpaidCancelledHoldBooking,
+  isUnpaidExpiryCancelEmailDue,
   isUnpaidPendingHoldBooking,
 } from "@/lib/booking/pending-payment-window";
 import {
@@ -67,6 +73,10 @@ type BookingRow = {
   payment_status: string | null;
   payment_method: string | null;
   credits_held: number | null;
+  source: string | null;
+  created_at: string | null;
+  cancelled_at: string | null;
+  cancelled_by: string | null;
   provi_da_solo: boolean;
   microphone_count: number | null;
   notes: string | null;
@@ -250,6 +260,10 @@ async function loadBookingForEmail(bookingId: string): Promise<BookingRow | null
       payment_status,
       payment_method,
       credits_held,
+      source,
+      created_at,
+      cancelled_at,
+      cancelled_by,
       provi_da_solo,
       microphone_count,
       notes,
@@ -915,8 +929,28 @@ export async function processBookingEmail(params: {
   }
 
   if (
+    template === "payment_reminder" &&
+    (await roomBookingHasPaidNexiOrder(serviceClient(), bookingId))
+  ) {
+    return {
+      success: true,
+      skipped: true,
+      message: "Sollecito pagamento saltato: pagamento Nexi già registrato",
+      booking_id: bookingId,
+    };
+  }
+
+  if (
     template === "unpaid_cancelled" &&
-    !isUnpaidCancelledHoldBooking(booking)
+    (!isUnpaidCancelledHoldBooking(booking) ||
+      !isUnpaidExpiryCancelEmailDue({
+        booking,
+        holdHours: (await getBookingSettings(serviceClient())).pendingHoldHours,
+      }) ||
+      (await roomBookingPaymentBlocksUnpaidRelease(
+        serviceClient(),
+        bookingId,
+      )))
   ) {
     return {
       success: true,

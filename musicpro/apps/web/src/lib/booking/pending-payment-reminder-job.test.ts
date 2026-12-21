@@ -128,9 +128,24 @@ describe("flusso solo non pagate", () => {
           source: "booking",
           created_at: CREATED,
           cancelled_at: "2026-12-21T14:00:00.000Z",
+          cancelled_by: null,
         },
       }),
     ).toBe(true);
+    expect(
+      isUnpaidExpiryCancelEmailDue({
+        holdHours: 4,
+        booking: {
+          status: "cancelled",
+          payment_status: "unpaid",
+          credits_held: 0,
+          source: "booking",
+          created_at: CREATED,
+          cancelled_at: "2026-12-21T14:05:00.000Z",
+          cancelled_by: "member-1",
+        },
+      }),
+    ).toBe(false);
     expect(
       isUnpaidExpiryCancelEmailDue({
         holdHours: 4,

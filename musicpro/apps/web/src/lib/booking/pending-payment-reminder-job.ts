@@ -11,6 +11,10 @@ import {
   processBookingEmail,
 } from "@/lib/booking/process-booking-email";
 import {
+  roomBookingHasPaidNexiOrder,
+  roomBookingPaymentBlocksUnpaidRelease,
+} from "@/lib/booking/pending-payment-nexi";
+import {
   bookingLooksPaidForUnpaidHold,
   isPendingPaymentReminderDue,
   isUnpaidExpiryCancelEmailDue,
@@ -64,7 +68,7 @@ async function reloadBooking(
   const { data, error } = await service
     .from("bookings")
     .select(
-      "id, status, payment_status, credits_held, source, created_at, cancelled_at",
+      "id, status, payment_status, credits_held, source, created_at, cancelled_at, cancelled_by",
     )
     .eq("id", bookingId)
     .maybeSingle();
@@ -105,7 +109,7 @@ export async function runPendingPaymentReminderJob(
     const { data: pendingRows, error: pendingError } = await service
       .from("bookings")
       .select(
-        "id, status, payment_status, credits_held, source, created_at, cancelled_at",
+        "id, status, payment_status, credits_held, source, created_at, cancelled_at, cancelled_by",
       )
       .eq("status", "pending")
       .in("payment_status", ["unpaid", "link_sent"])
@@ -176,7 +180,8 @@ export async function runPendingPaymentReminderJob(
         if (
           !fresh ||
           bookingLooksPaidForUnpaidHold(fresh) ||
-          !isUnpaidPendingHoldBooking(fresh)
+          !isUnpaidPendingHoldBooking(fresh) ||
+          (await roomBookingHasPaidNexiOrder(service, bookingId))
         ) {
           skipped += 1;
           details.push({
@@ -236,11 +241,12 @@ export async function runPendingPaymentReminderJob(
     const { data: cancelledRows, error: cancelledError } = await service
       .from("bookings")
       .select(
-        "id, status, payment_status, credits_held, source, created_at, cancelled_at",
+        "id, status, payment_status, credits_held, source, created_at, cancelled_at, cancelled_by",
       )
       .eq("status", "cancelled")
       .in("payment_status", ["unpaid", "link_sent"])
       .eq("credits_held", 0)
+      .is("cancelled_by", null)
       .neq("source", "lesson")
       .gte("cancelled_at", lookbackIso)
       .order("cancelled_at", { ascending: true })
@@ -272,12 +278,15 @@ export async function runPendingPaymentReminderJob(
         continue;
       }
 
-      if (bookingLooksPaidForUnpaidHold(fresh)) {
+      if (
+        bookingLooksPaidForUnpaidHold(fresh) ||
+        (await roomBookingPaymentBlocksUnpaidRelease(service, bookingId))
+      ) {
         skipped += 1;
         details.push({
           bookingId,
           outcome: "skip",
-          reason: "rilettura: pagata, niente email annullo unpaid",
+          reason: "rilettura: pagata o pagamento in corso, niente email annullo unpaid",
         });
         continue;
       }
