@@ -257,8 +257,9 @@ function MiePrenotazioniContent() {
     const booking = [...bookingsByTab.upcoming, ...bookingsByTab.past].find(
       (row) => row.id === pagaId,
     );
+    if (!booking) return;
     pagaStartedRef.current = true;
-    if (booking && bookingNeedsPayment(booking)) {
+    if (bookingNeedsPayment(booking)) {
       void handlePay(booking.id);
     }
   }, [bookingsByTab, loading, memberId, searchParams]);

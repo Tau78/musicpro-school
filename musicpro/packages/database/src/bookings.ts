@@ -1579,33 +1579,56 @@ export async function listMyBookings(
   await releaseExpiredPendingBookings(client);
   const now = new Date().toISOString();
 
-  let query = client
-    .from("bookings")
-    .select(BOOKING_SELECT)
-    .eq("member_id", memberId)
-    .neq("status", "cancelled")
-    // source=lesson è l'occupazione sala di una lezione, non una prenotazione sala prove.
-    .neq("source", "lesson");
+  const baseQuery = () =>
+    client
+      .from("bookings")
+      .select(BOOKING_SELECT)
+      .eq("member_id", memberId)
+      .neq("status", "cancelled")
+      // source=lesson è l'occupazione sala di una lezione, non una prenotazione sala prove.
+      .neq("source", "lesson");
+
+  let bookings: Booking[] = [];
 
   if (filter === "upcoming") {
-    // Future slots, plus pending unpaid/link_sent whose start is already past
-    // (still payable until releaseExpiredPendingBookings cancels them).
-    query = query
-      .or(
-        `start_at.gte."${now}",and(status.eq.pending,payment_status.in.(unpaid,link_sent))`,
-      )
-      .order("start_at", { ascending: true });
+    const [futureRes, unpaidPastRes] = await Promise.all([
+      baseQuery().gte("start_at", now).order("start_at", { ascending: true }),
+      // Pending non pagate con inizio già passato: restano pagabili fino al rilascio hold.
+      baseQuery()
+        .lt("start_at", now)
+        .eq("status", "pending")
+        .in("payment_status", ["unpaid", "link_sent"])
+        .order("start_at", { ascending: true }),
+    ]);
+    if (futureRes.error) {
+      throw new Error(
+        `Impossibile caricare le prenotazioni: ${futureRes.error.message}`,
+      );
+    }
+    if (unpaidPastRes.error) {
+      throw new Error(
+        `Impossibile caricare le prenotazioni: ${unpaidPastRes.error.message}`,
+      );
+    }
+    const byId = new Map<string, Booking>();
+    for (const row of [
+      ...((futureRes.data ?? []) as Booking[]),
+      ...((unpaidPastRes.data ?? []) as Booking[]),
+    ]) {
+      byId.set(row.id, row);
+    }
+    bookings = [...byId.values()].sort((a, b) =>
+      a.start_at.localeCompare(b.start_at),
+    );
   } else {
-    query = query.lt("start_at", now).order("start_at", { ascending: false });
+    const { data, error } = await baseQuery()
+      .lt("start_at", now)
+      .order("start_at", { ascending: false });
+    if (error) {
+      throw new Error(`Impossibile caricare le prenotazioni: ${error.message}`);
+    }
+    bookings = (data ?? []) as Booking[];
   }
-
-  const { data, error } = await query;
-
-  if (error) {
-    throw new Error(`Impossibile caricare le prenotazioni: ${error.message}`);
-  }
-
-  const bookings = (data ?? []) as Booking[];
 
   if (bookings.length === 0) {
     return [];

@@ -95,7 +95,13 @@ export async function runPendingPaymentReminderJob(
   let errors = 0;
   let reminderScanned = 0;
 
+  // Prima libera gli scaduti, così il sollecito non resta dietro a pending già fuori hold.
+  const released = await releaseExpiredPendingBookings(service);
+
   if (settings.pendingBlocksSlot) {
+    const holdMs = settings.pendingHoldHours * 3_600_000;
+    const reminderCreatedAfter = new Date(nowMs - holdMs).toISOString();
+    const reminderCreatedBy = new Date(nowMs - holdMs + 3_600_000).toISOString();
     const { data: pendingRows, error: pendingError } = await service
       .from("bookings")
       .select(
@@ -105,6 +111,8 @@ export async function runPendingPaymentReminderJob(
       .in("payment_status", ["unpaid", "link_sent"])
       .eq("credits_held", 0)
       .neq("source", "lesson")
+      .gt("created_at", reminderCreatedAfter)
+      .lte("created_at", reminderCreatedBy)
       .order("created_at", { ascending: true })
       .limit(BATCH_LIMIT);
 
@@ -221,31 +229,34 @@ export async function runPendingPaymentReminderJob(
     }
   }
 
-  const released = await releaseExpiredPendingBookings(service);
   const cancelIds = new Set(released.bookingIds);
 
   const lookbackIso = new Date(nowMs - CANCEL_EMAIL_LOOKBACK_MS).toISOString();
-  const { data: cancelledRows, error: cancelledError } = await service
-    .from("bookings")
-    .select(
-      "id, status, payment_status, credits_held, source, created_at, cancelled_at",
-    )
-    .eq("status", "cancelled")
-    .in("payment_status", ["unpaid", "link_sent"])
-    .eq("credits_held", 0)
-    .neq("source", "lesson")
-    .gte("cancelled_at", lookbackIso)
-    .order("cancelled_at", { ascending: true })
-    .limit(BATCH_LIMIT);
+  for (let from = 0; from < 500; from += BATCH_LIMIT) {
+    const { data: cancelledRows, error: cancelledError } = await service
+      .from("bookings")
+      .select(
+        "id, status, payment_status, credits_held, source, created_at, cancelled_at",
+      )
+      .eq("status", "cancelled")
+      .in("payment_status", ["unpaid", "link_sent"])
+      .eq("credits_held", 0)
+      .neq("source", "lesson")
+      .gte("cancelled_at", lookbackIso)
+      .order("cancelled_at", { ascending: true })
+      .range(from, from + BATCH_LIMIT - 1);
 
-  if (cancelledError) {
-    throw new Error(`Cancelled: ${cancelledError.message}`);
-  }
+    if (cancelledError) {
+      throw new Error(`Cancelled: ${cancelledError.message}`);
+    }
 
-  for (const row of (cancelledRows ?? []) as Array<
-    UnpaidHoldBookingSnapshot & { id: string }
-  >) {
-    cancelIds.add(row.id);
+    const page = (cancelledRows ?? []) as Array<
+      UnpaidHoldBookingSnapshot & { id: string }
+    >;
+    for (const row of page) {
+      cancelIds.add(row.id);
+    }
+    if (page.length < BATCH_LIMIT) break;
   }
 
   for (const bookingId of cancelIds) {
