@@ -38,7 +38,9 @@
       if (!headers.Authorization) headers.Authorization = "Bearer " + cfg.anonKey;
     }
     options.headers = headers;
-    options.credentials = "include";
+    // Supabase risponde Access-Control-Allow-Origin: *. Con credentials include Safari blocca login e REST.
+    var crossOrigin = cfg && url.indexOf(cfg.url) === 0;
+    options.credentials = crossOrigin ? "omit" : "include";
     return fetch(url, options).then(function (res) {
       return res.text().then(function (raw) {
         var data = null;
