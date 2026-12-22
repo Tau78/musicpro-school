@@ -2,11 +2,11 @@
 
 **Account:** docente `andreoni.mauro@gmail.com` · allievo test `mauro.andreoni@gmail.com` (`is_test_account`)  
 **Sala:** solo **Sala test lezioni** (`sandbox-test`)  
-**Smoke:** `npm run smoke:lezioni` · live: `npm run smoke:lezioni -- --live`
+**Smoke:** `npm run smoke:lesson-pack` · `npm run smoke:lezioni` · live: `npm run smoke:lezioni:live`
 
 | # | Step | Esito |
 |---|------|-------|
-| 1 | `supabase db push` (096–098) + deploy web | ☐ |
+| 1 | DB allineato (`095`, `099` sala test, `100` wallet pack, `101` sezionale TEST) + deploy web | ☐ |
 | 2 | Rubrica: allievo test con flag **Account test** attivo | ☐ |
 | 3 | Crea corso individuale test (docente Andreoni, sala test, prezzo > 0) | ☐ |
 | 4 | Iscrivi solo `mauro.andreoni@gmail.com` | ☐ |
