@@ -1,8 +1,17 @@
-import { type Database, romeToday } from "@musicpro/database";
+import {
+  type Database,
+  getAppSettingValue,
+  romeToday,
+  upsertAppSetting,
+} from "@musicpro/database";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 
 import { sendLastMinuteCronReportEmail } from "@/lib/last-minute/cron-report-email";
+import {
+  isLastMinuteDailyCronDue,
+  LAST_MINUTE_DAILY_CRON_DAY_KEY,
+} from "@/lib/last-minute/daily-cron-schedule";
 import { syncLastMinuteForDay } from "@/lib/last-minute/sync-last-minute-day";
 import {
   publishSchoolLastMinuteDigestStories,
@@ -110,6 +119,36 @@ export async function GET(request: Request) {
   const now = new Date();
   const dayRome = romeToday();
   const tomorrowRome = addRomeCalendarDay(dayRome, 1);
+  const force = new URL(request.url).searchParams.get("force") === "1";
+
+  if (!isLastMinuteDailyCronDue(now, force)) {
+    return NextResponse.json({
+      success: true,
+      skipped: true,
+      reason: "before_noon",
+      dayRome,
+    });
+  }
+
+  if (!force) {
+    try {
+      const alreadyRan = await getAppSettingValue(
+        service,
+        LAST_MINUTE_DAILY_CRON_DAY_KEY,
+      );
+      if (alreadyRan === dayRome) {
+        return NextResponse.json({
+          success: true,
+          skipped: true,
+          reason: "already_ran",
+          dayRome,
+        });
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.warn("[cron/last-minute] daily lock read:", message.slice(0, 200));
+    }
+  }
 
   try {
     // Finestra 48h: sync oggi + domani (il digest solo una volta a fine giro).
@@ -165,6 +204,16 @@ export async function GET(request: Request) {
       digest,
       eventiCredsPresent: eventiCredsPresent(),
     });
+
+    const lock = await upsertAppSetting(
+      service,
+      LAST_MINUTE_DAILY_CRON_DAY_KEY,
+      dayRome,
+      "Giorno Roma dell’ultimo cron giornaliero last minute completato.",
+    );
+    if (!lock.success) {
+      console.warn("[cron/last-minute] daily lock write:", lock.errorMessage);
+    }
 
     return NextResponse.json({
       success: true,
