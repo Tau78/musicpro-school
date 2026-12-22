@@ -24,7 +24,7 @@ flowchart LR
 | :--- | :--- | :---: | :---: |
 | Conferma prenotazione serata | `process-booking-email` confirm | sì | sì |
 | Annullamento (admin / associato) | cancel + email cancelled | sì | sì |
-| Cron giornaliero 17:00 Roma | `GET /api/cron/last-minute` | no (anchor) | sì |
+| Cron giornaliero ~10:30–11:30 Roma (09:30 UTC) | `GET /api/cron/last-minute` | no (anchor) | sì (publish IG **12:00 Roma**) |
 | Giorno + sera ogni 30 min (09–22 Roma) | GHA `.github/workflows/last-minute-evening.yml` → `GET /api/cron/last-minute-evening` | sì | sì |
 | Apertura wizard LM | `GET /api/prenotazioni/last-minute-offers` → sync supply debounce 10m (`last_minute_offers_sync_at`) | sì | sì |
 

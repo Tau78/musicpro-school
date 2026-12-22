@@ -531,63 +531,17 @@ function romeWeekdayKeyFromDate(dayRome: string): WeekdayKey {
   );
 }
 
-/** Ora locale Europe/Rome su un giorno `YYYY-MM-DD` → ISO UTC. */
-export function romeLocalWallClockToUtcIso(
-  date: string,
-  hour: number,
-  minute: number,
-): string {
-  const [year, month, day] = date.split("-").map(Number);
-  const guess = Date.UTC(year, month - 1, day, hour, minute);
+export { romeLocalWallClockToUtcIso } from "./rome-wall-clock";
+export {
+  LAST_MINUTE_DIGEST_LUNCH_HOUR_ROME,
+  LAST_MINUTE_DIGEST_LUNCH_MINUTE_ROME,
+  lastMinuteDigestPublishAtUtc,
+  type LastMinuteDigestPublishOptions,
+} from "./last-minute-digest-schedule";
 
-  const formatter = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Europe/Rome",
-    timeZoneName: "shortOffset",
-  });
-
-  const parts = formatter.formatToParts(new Date(guess));
-  const offsetPart = parts.find((p) => p.type === "timeZoneName")?.value ?? "GMT";
-
-  const match = offsetPart.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/);
-  let offsetMinutes = 0;
-
-  if (match) {
-    const sign = match[1] === "+" ? 1 : -1;
-    const hours = Number(match[2]);
-    const minutes = Number(match[3] ?? 0);
-    offsetMinutes = sign * (hours * 60 + minutes);
-  }
-
-  const utcMs = guess - offsetMinutes * 60_000;
-  return new Date(utcMs).toISOString();
-}
+import { romeLocalWallClockToUtcIso } from "./rome-wall-clock";
 
 const lmRomeLocalToUtcIso = romeLocalWallClockToUtcIso;
-
-/** Orario pubblicazione digest storie LM su Eventi (pranzo Roma). */
-export const LAST_MINUTE_DIGEST_LUNCH_HOUR_ROME = 12;
-export const LAST_MINUTE_DIGEST_LUNCH_MINUTE_ROME = 0;
-
-/**
- * Prossima pubblicazione IG per il giorno promo `dayRome`.
- * Se il pranzo di quel giorno non è ancora passato → mezzogiorno Roma; altrimenti tra ~2 min (aggiornamento).
- */
-export function lastMinuteDigestPublishAtUtc(
-  dayRome: string,
-  now = new Date(),
-): string {
-  const lunchIso = romeLocalWallClockToUtcIso(
-    dayRome,
-    LAST_MINUTE_DIGEST_LUNCH_HOUR_ROME,
-    LAST_MINUTE_DIGEST_LUNCH_MINUTE_ROME,
-  );
-  const lunchMs = Date.parse(lunchIso);
-  const soonMs = now.getTime() + 2 * 60 * 1000;
-  if (Number.isFinite(lunchMs) && lunchMs > now.getTime()) {
-    return new Date(lunchMs).toISOString();
-  }
-  return new Date(soonMs).toISOString();
-}
 
 /** Fascia serata intera (es. 20:00–24:00) per LM su giorni futuri senza prenotazioni serali. */
 export function getOperationalBandWindow(
