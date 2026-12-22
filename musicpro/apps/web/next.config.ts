@@ -41,7 +41,20 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_APP_ENV:
       process.env.VERCEL_ENV ?? process.env.NODE_ENV ?? "development",
   },
-  transpilePackages: ["@musicpro/database", "@musicpro/shared"],
+  transpilePackages: [
+    "@musicpro/database",
+    "@musicpro/shared",
+    "@supabase/ssr",
+    "@supabase/supabase-js",
+    "@supabase/auth-js",
+    "@supabase/realtime-js",
+    "@supabase/postgrest-js",
+    "@supabase/storage-js",
+    "@supabase/functions-js",
+    "@supabase/phoenix",
+    "cookie",
+    "iceberg-js",
+  ],
   outputFileTracingRoot: workspaceRoot,
   outputFileTracingIncludes: {
     "/*": [
@@ -62,6 +75,7 @@ const nextConfig: NextConfig = {
   },
   serverExternalPackages: ["nodemailer", "sharp", "@resvg/resvg-js"],
   async rewrites() {
+    // /app è la landing statica (Safari 12 / iOS 12.5.8). Non aggiungere page.tsx su /app: vincerebbe sul rewrite.
     return [{ source: "/app", destination: "/musicproschoolapp.html" }];
   },
   // Evita HTML “stale” che punta a CSS/_next già purgati dopo un deploy.

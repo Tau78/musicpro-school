@@ -13,6 +13,7 @@
 }
 
 html {
+  overflow-x: hidden;
   overflow-x: clip;
   max-width: 100%;
   /* Evita pinch/double-tap zoom che spinge CTA e footer fuori schermo. */
@@ -21,6 +22,7 @@ html {
 }
 
 body {
+  overflow-x: hidden;
   overflow-x: clip;
   max-width: 100%;
   padding-left: env(safe-area-inset-left, 0px);
@@ -43,6 +45,7 @@ textarea {
 .fixed.inset-0 {
   box-sizing: border-box;
   max-width: 100%;
+  max-height: 100vh;
   max-height: 100dvh;
   overflow: hidden;
 }
@@ -53,8 +56,12 @@ textarea {
   box-sizing: border-box;
   min-width: 0;
   max-height: calc(
+    100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 1.5rem
+  );
+  max-height: calc(
     100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 1.5rem
   );
+  overflow-x: hidden;
   overflow-x: clip;
 }
 
