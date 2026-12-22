@@ -658,24 +658,32 @@ export default function DashboardScreen() {
     setMessage(null);
     setError(null);
 
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
 
-    const result = await requestRoomBookingPaymentUrl(booking.id, {
-      apiBaseUrl,
-      accessToken: session?.access_token,
-    });
+      const result = await requestRoomBookingPaymentUrl(booking.id, {
+        apiBaseUrl,
+        accessToken: session?.access_token,
+      });
 
-    setPayingId(null);
+      if (!result.success || !result.url) {
+        setError(result.message ?? "Impossibile avviare il pagamento.");
+        return;
+      }
 
-    if (!result.success || !result.url) {
-      setError(result.message ?? "Impossibile avviare il pagamento.");
-      return;
+      await Linking.openURL(result.url);
+      setMessage("Pagamento aperto nel browser. Torna qui dopo aver completato.");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Impossibile avviare il pagamento.",
+      );
+    } finally {
+      setPayingId(null);
     }
-
-    await Linking.openURL(result.url);
-    setMessage("Pagamento aperto nel browser. Torna qui dopo aver completato.");
   }
 
   function formatNextBookingWhen(startAt: string, endAt: string): string {

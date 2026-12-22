@@ -229,25 +229,35 @@ function MiePrenotazioniContent() {
     setMessage(null);
     setError(null);
 
-    const result = await requestRoomBookingPaymentUrl(bookingId);
+    try {
+      const result = await requestRoomBookingPaymentUrl(bookingId);
 
-    if (!result.success || !result.url) {
-      setPayingId(null);
+      if (!result.success || !result.url) {
+        setError(
+          mapUserFacingError(
+            result.message ?? "",
+            "Impossibile avviare il pagamento.",
+          ),
+        );
+        return;
+      }
+
+      try {
+        sessionStorage.setItem("mp_pending_booking_payment", bookingId);
+      } catch {
+        /* ignore */
+      }
+      window.location.href = result.url;
+    } catch (err) {
       setError(
         mapUserFacingError(
-          result.message ?? "",
+          err instanceof Error ? err.message : "",
           "Impossibile avviare il pagamento.",
         ),
       );
-      return;
+    } finally {
+      setPayingId(null);
     }
-
-    try {
-      sessionStorage.setItem("mp_pending_booking_payment", bookingId);
-    } catch {
-      /* ignore */
-    }
-    window.location.href = result.url;
   }
 
   useEffect(() => {
