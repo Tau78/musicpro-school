@@ -271,10 +271,11 @@ function MiePrenotazioniContent() {
     );
     if (!booking) return;
     pagaStartedRef.current = true;
+    router.replace("/prenotazioni/mie", { scroll: false });
     if (bookingNeedsPayment(booking)) {
       void handlePay(booking.id);
     }
-  }, [bookingsByTab, loading, memberId, searchParams]);
+  }, [bookingsByTab, loading, memberId, router, searchParams]);
 
   async function handlePayWithCredits(booking: BookingWithRoom) {
     if (payingId || payingCreditsId) return;
