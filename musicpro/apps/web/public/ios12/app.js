@@ -14,6 +14,24 @@
       .replace(/"/g, "&quot;");
   }
   function page() { return document.body.getAttribute("data-page") || ""; }
+  function queryParam(name) {
+    var search = location.search || "";
+    if (search.charAt(0) === "?") search = search.substring(1);
+    var parts = search.split("&");
+    var i;
+    for (i = 0; i < parts.length; i++) {
+      var kv = parts[i].split("=");
+      if (decodeURIComponent(kv[0] || "") === name) {
+        return decodeURIComponent((kv[1] || "").replace(/\+/g, " "));
+      }
+    }
+    return "";
+  }
+  function staffLanding() {
+    return request("/api/ios12/staff/me").then(function (me) {
+      return !!(me && me.ok && me.data && me.data.staff);
+    }, function () { return false; });
+  }
   function loadSession() {
     try { session = JSON.parse(localStorage.getItem(STORE) || "null"); }
     catch (e) { session = null; }
@@ -145,12 +163,23 @@
         session.user_id = member.user_id;
         saveSession(session);
       }
+      if (page() === "home" && queryParam("associato") !== "1") {
+        return staffLanding().then(function (isStaff) {
+          if (isStaff) {
+            location.href = "/ios12/segreteria.html";
+            throw new Error("staff");
+          }
+          nav();
+          return member;
+        });
+      }
       nav();
       return member;
     });
   }
 
   function showError(err) {
+    if (err && (err.message === "login" || err.message === "staff")) return;
     var app = $("app") || $("msg");
     if (!app) return;
     if (app.id === "msg") {
@@ -200,7 +229,9 @@
         if (!ok) throw new Error("Sessione non impostata.");
         return rpc("ensure_member_linked", {});
       }).then(function () {
-        location.href = "/ios12/home.html";
+        return staffLanding();
+      }).then(function (isStaff) {
+        location.href = isStaff ? "/ios12/segreteria.html" : "/ios12/home.html";
       }).catch(showError);
     };
     forgot.onsubmit = function (ev) {

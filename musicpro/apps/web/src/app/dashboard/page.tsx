@@ -37,6 +37,7 @@ import {
   canManageBookings,
   canManageMembers,
 } from "@/lib/admin/roles";
+import { isStaffUiView } from "@/lib/admin/ui-view";
 import { getUiContext } from "@/lib/admin/ui-view.server";
 import { getMembershipStatus } from "@/lib/membership";
 import {
@@ -115,10 +116,9 @@ export default async function DashboardPage({ searchParams }: PageProps) {
     (ward) => ward.isEnrollmentDraft || !String(ward.taxCode || "").trim(),
   );
   const anagraficaBanner =
-    ui.view === "admin"
+    isStaffUiView(ui.view)
       ? null
-      :
-    membershipStatus != null && !membershipStatus.formCompleted ? (
+      : membershipStatus != null && !membershipStatus.formCompleted ? (
       <NextActionBanner
         title="Anagrafica incompleta, inserisci i dati mancanti"
         description="Serve il codice fiscale (e il modulo firmato) per chiudere l’iscrizione."

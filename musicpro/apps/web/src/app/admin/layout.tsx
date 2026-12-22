@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 
-import { APP_NAME } from "@musicpro/shared";
+import { APP_NAME, MemberRole } from "@musicpro/shared";
 
 import { AdminNav } from "@/components/admin/admin-nav";
 import { TeacherTabBar } from "@/components/lezioni/teacher-tab-bar";
@@ -135,7 +135,10 @@ export default async function AdminLayout({
               title={
                 member.firstName?.trim()
                   ? `Ciao ${member.firstName.trim()}`
-                  : "Amministrazione"
+                  : member.roles.includes(MemberRole.Segreteria) &&
+                      !member.roles.includes(MemberRole.Admin)
+                    ? "Segreteria"
+                    : "Amministrazione"
               }
               roles={uiSwitch ? undefined : member.roles}
               uiSwitch={uiSwitch}
