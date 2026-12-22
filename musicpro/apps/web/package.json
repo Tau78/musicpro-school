@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build",
-    "postbuild": "node scripts/vercel-seed-school-next.mjs && node scripts/check-safari12-css.mjs && node scripts/check-safari12-js.mjs",
+    "postbuild": "node scripts/vercel-seed-school-next.mjs",
     "start": "next start",
     "lint": "node scripts/check-rsc-client-function-props.mjs && node scripts/check-client-server-boundary.mjs && tsc --noEmit",
     "check:rsc-client-props": "node scripts/check-rsc-client-function-props.mjs",
@@ -27,13 +27,6 @@
     "server-only": "^0.0.1",
     "sharp": "^0.34.5"
   },
-  "browserslist": [
-    "safari >= 12",
-    "ios_saf >= 12",
-    "chrome >= 64",
-    "firefox >= 67",
-    "edge >= 79"
-  ],
   "engines": {
     "node": "24.x"
   },

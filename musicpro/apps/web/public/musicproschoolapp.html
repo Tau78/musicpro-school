@@ -13,9 +13,7 @@
   <meta property="og:site_name" content="MusicPro School">
   <meta property="og:title" content="MusicPro School — sala, lezioni e presenze dal telefono">
   <meta property="og:description" content="Associato, musicista, docente o tutore. Iscrizione, quote, sale, lezioni e pagamenti. Per iPhone e Android.">
-  <meta property="og:url" content="https://school.musicproeventi.it/app">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="MusicPro School">
+  <meta property="og:url" content="https://school.musicproeventi.it/musicproschoolapp.html">
   <meta property="og:locale" content="it_IT">
   <meta property="og:image" content="https://school.musicproeventi.it/app-landing/og-square.jpg?v=20260822s">
   <meta property="og:image:secure_url" content="https://school.musicproeventi.it/app-landing/og-square.jpg?v=20260822s">
@@ -80,7 +78,6 @@
       top: 0;
       z-index: 10;
       background: rgba(13, 13, 15, 0.92);
-      -webkit-backdrop-filter: blur(16px);
       backdrop-filter: blur(16px);
       border-bottom: 1px solid var(--border);
     }
@@ -164,7 +161,6 @@
     }
     h1 {
       margin: 0.55rem 0 0;
-      font-size: 2.1rem;
       font-size: clamp(2.1rem, 5vw, 3.4rem);
       line-height: 1.08;
       letter-spacing: -0.045em;
@@ -401,7 +397,6 @@
     .wrap { max-width: var(--max); margin: 0 auto; }
     h2 {
       margin: 0;
-      font-size: 1.6rem;
       font-size: clamp(1.6rem, 3vw, 2.2rem);
       letter-spacing: -0.035em;
     }
@@ -500,7 +495,6 @@
       justify-content: center;
     }
     .time {
-      font-size: 1.6rem;
       font-size: clamp(1.6rem, 4vw, 2.3rem);
       font-weight: 700;
       letter-spacing: -0.04em;
@@ -534,18 +528,6 @@
     .foot a { color: var(--muted); }
     .foot a:hover { color: var(--text); }
 
-    /* Safari 12 non ha gap sui flex né la shorthand inset (entrambe da Safari 14.1). */
-    @supports not (inset: 0px) {
-      .top > * + *,
-      .brand > * + *,
-      nav > * + *,
-      .actions > * + *,
-      .chips > * + *,
-      .foot > * + * { margin-left: 0.55rem; }
-      .actions > *,
-      .chips > * { margin-top: 0.35rem; }
-    }
-
     @media (max-width: 1100px) {
       .extras { grid-template-columns: 1fr 1fr; }
     }
@@ -578,7 +560,7 @@
         <a class="hide" href="#come">Come si usa</a>
         <a class="hide" href="#ora">Ora in app</a>
         <a href="https://www.musicproeventi.it/privacy-policy/">Privacy</a>
-        <a class="btn btn-sm" href="/login">Accedi</a>
+        <a class="btn btn-sm" href="#scarica">Scarica</a>
       </nav>
     </div>
   </header>
@@ -599,10 +581,10 @@
         <h1>I tuoi dati. La sala. La lezione. Dal telefono.</h1>
         <p class="lede">Entri con l’email. Associato, musicista, docente o tutore: vedi solo quello che ti serve. Iscrizione, quote, prenotazioni, lezioni e pagamenti.</p>
         <div class="actions">
-          <a class="btn" href="/login">Accedi</a>
+          <a class="btn soon" href="#scarica">Presto sull’App Store</a>
           <a class="btn btn-ghost" href="#per-chi">Per chi è</a>
         </div>
-        <p class="meta">Su iPad e iPhone con iOS 12 apri Accedi da Safari, poi Condividi e Aggiungi alla schermata Home. L’app dello Store chiede un iOS più recente.</p>
+        <p class="meta">Già sul web: <a href="https://school.musicproeventi.it">school.musicproeventi.it</a>. Face ID dopo il primo accesso.</p>
       </div>
       <div class="phones" aria-hidden="true">
         <div class="device">
@@ -899,11 +881,11 @@
     <section class="cta" id="scarica">
       <div class="wrap">
         <p class="kicker">iPhone e Android</p>
-        <h2>Entra dall’area riservata.</h2>
-        <p class="sub">Stesso account su Safari, anche su iOS 12.5.8. Poi puoi aggiungerla alla schermata Home.</p>
+        <h2>Presto sull’App Store e su Google Play.</h2>
+        <p class="sub">Nel frattempo la stessa area riservata è già aperta sul web.</p>
         <div class="actions">
-          <a class="btn" href="/login">Accedi</a>
-          <a class="btn btn-ghost" href="https://school.musicproeventi.it/login">Apri il login</a>
+          <span class="btn soon">In arrivo per iPhone e Android</span>
+          <a class="btn btn-ghost" href="https://school.musicproeventi.it">Apri school.musicproeventi.it</a>
         </div>
       </div>
     </section>
