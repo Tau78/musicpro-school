@@ -616,6 +616,7 @@ export function BookingCalendarDialog({
           <p className="mt-4 text-sm text-neutral-500">Caricamento…</p>
         ) : (
           <form
+            noValidate
             onSubmit={(e) => void handleSave(e)}
             className="mt-3 flex min-h-0 min-w-0 max-w-full flex-1 flex-col overflow-hidden"
           >
@@ -1072,12 +1073,16 @@ export function BookingCalendarDialog({
               </label>
             ) : null}
 
+            </div>
+
             {error ? (
-              <p className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-sm text-red-700">
+              <p
+                role="alert"
+                className="mt-2 shrink-0 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-sm text-red-700"
+              >
                 {error}
               </p>
             ) : null}
-            </div>
 
             {deleteConfirmOpen ? (
               <div className="rounded-lg border border-red-200 bg-red-50/60 p-4">
