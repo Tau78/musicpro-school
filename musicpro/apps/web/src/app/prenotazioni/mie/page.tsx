@@ -93,6 +93,7 @@ function MiePrenotazioniContent() {
   });
   const [memberId, setMemberId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [bookingsReady, setBookingsReady] = useState(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [payingId, setPayingId] = useState<string | null>(null);
   const [payingCreditsId, setPayingCreditsId] = useState<string | null>(null);
@@ -186,6 +187,7 @@ function MiePrenotazioniContent() {
       .then(([upcoming, past]) => {
         if (!cancelled) {
           setBookingsByTab({ upcoming, past });
+          setBookingsReady(true);
         }
       })
       .catch((err) => {
@@ -264,7 +266,7 @@ function MiePrenotazioniContent() {
 
   useEffect(() => {
     const pagaId = searchParams.get("paga")?.trim();
-    if (!pagaId || loading || !memberId || pagaStartedRef.current) return;
+    if (!pagaId || !bookingsReady || !memberId || pagaStartedRef.current) return;
 
     const booking = [...bookingsByTab.upcoming, ...bookingsByTab.past].find(
       (row) => row.id === pagaId,
@@ -282,7 +284,7 @@ function MiePrenotazioniContent() {
       return;
     }
     setMessage("Questa prenotazione non è più da pagare.");
-  }, [bookingsByTab, loading, memberId, router, searchParams]);
+  }, [bookingsByTab, bookingsReady, memberId, router, searchParams]);
 
   async function handlePayWithCredits(booking: BookingWithRoom) {
     if (payingId || payingCreditsId) return;
