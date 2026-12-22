@@ -34,9 +34,7 @@ import { createClient } from "@/lib/supabase";
 import { BookingExtrasEditPanel } from "@/components/booking-extras-edit-panel";
 
 function bookingAwaitingCardPayment(booking: BookingWithRoom): boolean {
-  return (
-    bookingNeedsPayment(booking) && Number(booking.credits_held ?? 0) <= 0
-  );
+  return bookingNeedsPayment(booking);
 }
 
 function buildCancelSuccessMessage(result: CancelBookingResult): string {

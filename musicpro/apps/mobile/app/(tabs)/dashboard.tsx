@@ -109,9 +109,7 @@ function dateInRome(iso: string): string {
 }
 
 function bookingAwaitingCardPayment(booking: BookingWithRoom): boolean {
-  return (
-    bookingNeedsPayment(booking) && Number(booking.credits_held ?? 0) <= 0
-  );
+  return bookingNeedsPayment(booking);
 }
 
 function pickDashboardBooking(

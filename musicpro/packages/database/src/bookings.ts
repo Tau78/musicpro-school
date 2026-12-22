@@ -491,6 +491,7 @@ export function bookingOccupiesSlot(
   },
   settings?: Pick<BookingSettings, "pendingBlocksSlot" | "pendingHoldHours">,
   nowMs: number = Date.now(),
+  paymentHoldActive = false,
 ): boolean {
   if (booking.status === "cancelled") return false;
   const payment = booking.payment_status ?? "";
@@ -508,7 +509,8 @@ export function bookingOccupiesSlot(
   const holdHours = normalizePendingHoldHours(settings?.pendingHoldHours ?? 4);
   const createdMs = new Date(booking.created_at).getTime();
   if (!Number.isFinite(createdMs)) return true;
-  return createdMs + holdHours * 3_600_000 > nowMs;
+  if (createdMs + holdHours * 3_600_000 > nowMs) return true;
+  return paymentHoldActive;
 }
 
 export type ReleaseExpiredPendingResult = {
@@ -1332,7 +1334,7 @@ export async function getRoomAvailability(
     );
   }
 
-  const activeBookings = ((bookingsRes.data ?? []) as Array<{
+  const candidateBookings = ((bookingsRes.data ?? []) as Array<{
     id: string;
     start_at: string;
     end_at: string;
@@ -1340,9 +1342,42 @@ export async function getRoomAvailability(
     payment_status?: BookingPaymentStatus | string | null;
     credits_held?: number | null;
     created_at?: string | null;
-  }>)
-    .filter((booking) => !excludeBookingId || booking.id !== excludeBookingId)
-    .filter((booking) => bookingOccupiesSlot(booking, settings));
+  }>).filter((booking) => !excludeBookingId || booking.id !== excludeBookingId);
+
+  const nowMs = Date.now();
+  const expiredUnpaidIds = candidateBookings
+    .filter(
+      (booking) =>
+        !bookingOccupiesSlot(booking, settings, nowMs) &&
+        booking.status === "pending" &&
+        (booking.payment_status === "unpaid" ||
+          booking.payment_status === "link_sent") &&
+        (booking.credits_held ?? 0) === 0,
+    )
+    .map((booking) => booking.id);
+
+  const paymentHoldIds = new Set<string>();
+  if (expiredUnpaidIds.length > 0) {
+    const { data: heldIds, error: holdError } = await client.rpc(
+      "booking_ids_with_active_room_payment",
+      { p_ids: expiredUnpaidIds },
+    );
+    if (holdError) {
+      throw new Error(
+        `Impossibile verificare i pagamenti in corso: ${holdError.message}`,
+      );
+    }
+    for (const id of heldIds ?? []) paymentHoldIds.add(id);
+  }
+
+  const activeBookings = candidateBookings.filter((booking) =>
+    bookingOccupiesSlot(
+      booking,
+      settings,
+      nowMs,
+      paymentHoldIds.has(booking.id),
+    ),
+  );
 
   if (
     supersaasImportOn &&
