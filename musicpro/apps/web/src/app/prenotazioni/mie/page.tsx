@@ -228,6 +228,7 @@ function MiePrenotazioniContent() {
     setPayingId(bookingId);
     setMessage(null);
     setError(null);
+    let redirecting = false;
 
     try {
       const result = await requestRoomBookingPaymentUrl(bookingId);
@@ -247,6 +248,7 @@ function MiePrenotazioniContent() {
       } catch {
         /* ignore */
       }
+      redirecting = true;
       window.location.href = result.url;
     } catch (err) {
       setError(
@@ -256,7 +258,7 @@ function MiePrenotazioniContent() {
         ),
       );
     } finally {
-      setPayingId(null);
+      if (!redirecting) setPayingId(null);
     }
   }
 

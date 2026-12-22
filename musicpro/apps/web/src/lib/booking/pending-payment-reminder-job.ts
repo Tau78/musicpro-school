@@ -236,7 +236,19 @@ export async function runPendingPaymentReminderJob(
 
   const cancelIds = new Set(released.bookingIds);
 
-  const lookbackIso = new Date(nowMs - CANCEL_EMAIL_LOOKBACK_MS).toISOString();
+  const { data: sinceRow, error: sinceError } = await service
+    .from("app_settings")
+    .select("value")
+    .eq("key", "booking_unpaid_cancel_email_since")
+    .maybeSingle();
+  if (sinceError) {
+    throw new Error(`Impostazione email annullo: ${sinceError.message}`);
+  }
+  const sinceMs = new Date(sinceRow?.value ?? "").getTime();
+  const lookbackStartMs = Number.isFinite(sinceMs)
+    ? Math.max(nowMs - CANCEL_EMAIL_LOOKBACK_MS, sinceMs)
+    : nowMs;
+  const lookbackIso = new Date(lookbackStartMs).toISOString();
   for (let from = 0; from < 500; from += BATCH_LIMIT) {
     const { data: cancelledRows, error: cancelledError } = await service
       .from("bookings")

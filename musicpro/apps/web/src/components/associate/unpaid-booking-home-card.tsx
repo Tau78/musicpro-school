@@ -24,6 +24,7 @@ export function UnpaidBookingHomeCard({
 
     setPaying(true);
     setError(null);
+    let redirecting = false;
 
     try {
       const result = await requestRoomBookingPaymentUrl(bookingId);
@@ -43,6 +44,7 @@ export function UnpaidBookingHomeCard({
       } catch {
         /* ignore */
       }
+      redirecting = true;
       window.location.href = result.url;
     } catch (err) {
       setError(
@@ -52,7 +54,7 @@ export function UnpaidBookingHomeCard({
         ),
       );
     } finally {
-      setPaying(false);
+      if (!redirecting) setPaying(false);
     }
   }
 
