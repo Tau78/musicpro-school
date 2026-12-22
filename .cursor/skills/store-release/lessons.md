@@ -182,6 +182,18 @@ Più «Mostra password», così il reviewer digita il demo a mano.
 
 ---
 
+## MusicPro School — 2026-12-22 — App Store richiede iOS 16
+
+**Sintomo:** da Acquisti, download bloccato: «Questo articolo richiede iOS 16.0». Tutte le build Store/TestFlight avevano `minOsVersion` 16.0. Nessuna last compatible version sotto 16.
+
+**Causa:** `IPHONEOS_DEPLOYMENT_TARGET = 16.0` nel guscio `school-shell`. Il sito in WKWebView non c’entra: lo Store rifiuta l’installazione prima.
+
+**Fix:** abbassare il target a **15.0** (SwiftUI `App` + `.foregroundStyle` restano validi; Xcode 26 accetta 15). Nuova build TestFlight e, per chi scarica da App Store, versione + Submit. iPad 2 (iOS 9, 32-bit, no arm64) non è supportabile con questo guscio.
+
+**Regola:** il minimo Store è il deployment target del binary, non la versione del sito. Un OTA TestFlight non sblocca Acquisti finché la versione Store non è approvata.
+
+---
+
 ## MusicPro School — 2026-10-24 — Google Play pubblico (prove)
 
 **Decisione prodotto:** Play **pubblico** (non Unlisted), perché l’app serve ad associarsi e prenotare le sale prova.
