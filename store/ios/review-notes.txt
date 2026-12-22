@@ -17,8 +17,8 @@ Private school roster data — not a public social feed; no report/block flow.
 No ATT, location, contacts, or camera.
 
 2) DEVICES AND OS TESTED BEFORE SUBMISSION
-- Bundle it.musicproeventi.school, ASC id 6806407450, version 1.1.0, TestFlight build 21 (school-shell WKWebView).
-- Tested on physical iPhone via TestFlight before submit; iPad supported (same binary).
+- Bundle it.musicproeventi.school, ASC id 6806407450, version 1.1.2 (school-shell WKWebView). Minimum OS: iOS / iPadOS 15.0.
+- iPad supported (same binary).
 Do not invent device model names beyond what was actually used.
 
 3) WHAT THE APP DOES / WHO IT IS FOR

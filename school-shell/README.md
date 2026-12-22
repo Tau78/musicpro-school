@@ -13,7 +13,8 @@ Login e tutta la UI restano sul sito. Sul telefono compare solo l’icona MusicP
 | Bundle | `it.musicproeventi.school` |
 | ASC | [6806407450](https://appstoreconnect.apple.com/apps/6806407450/testflight/ios) |
 | Team | `YSU7PL673A` |
-| Versione marketing | `1.1.0` (guscio WebView) |
+| Versione marketing | `1.1.2` (guscio WebView) |
+| Minimo | iOS / iPadOS **15.0** (`IPHONEOS_DEPLOYMENT_TARGET`) |
 
 ## Rilascio TestFlight
 
