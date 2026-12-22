@@ -6,7 +6,7 @@ import {
   reimbursementPdfFilename,
   reimbursementStoragePath,
   reimbursementYearFolder,
-} from "./reimbursement-paths.ts";
+} from "./reimbursement-paths";
 
 test("cartella anno è Rimborsi YYYY", () => {
   assert.equal(reimbursementYearFolder(2026), "Rimborsi 2026");

@@ -8,7 +8,7 @@ import {
   isPlausibleEmail,
   POSTGREST_IN_CHUNK,
   resendConfigured,
-} from "./messaging.ts";
+} from "./messaging";
 
 test("chunkArray spezza gli id sotto il limite PostgREST", () => {
   const ids = Array.from({ length: 123 }, (_, i) => `id-${i}`);
