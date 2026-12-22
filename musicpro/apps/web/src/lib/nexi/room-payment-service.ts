@@ -99,6 +99,18 @@ export async function createNexiRoomBookingPaymentSession(
     booking.payment_link_url &&
     booking.payment_status === "link_sent"
   ) {
+    const { error: touchError } = await service
+      .from("nexi_payment_orders")
+      .update({ updated_at: new Date().toISOString() })
+      .eq("booking_id", booking.id)
+      .eq("flow", "room_booking")
+      .eq("status", "pending");
+    if (touchError) {
+      return {
+        success: false,
+        message: "Impossibile riprendere il pagamento. Riprova.",
+      };
+    }
     return {
       success: true,
       url: booking.payment_link_url,

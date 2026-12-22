@@ -157,6 +157,17 @@ Deno.serve(async (req) => {
     );
   }
 
+  if (order.status === 'pending' && order.flow === 'room_booking') {
+    const { error: touchError } = await service
+      .from('nexi_payment_orders')
+      .update({ updated_at: new Date().toISOString() })
+      .eq('id', order.id)
+      .eq('status', 'pending');
+    if (touchError) {
+      console.error('[nexi-xpay-pay] updated_at', touchError.message);
+    }
+  }
+
   const amountCents = Number(order.amount_cents ?? 0);
   if (!Number.isFinite(amountCents) || amountCents <= 0) {
     return html(

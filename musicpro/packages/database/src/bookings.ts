@@ -480,7 +480,8 @@ export function bookingNeedsPayment(booking: Pick<Booking, "status" | "payment_s
 }
 
 /** True se la prenotazione occupa lo slot sala.
- *  Il pending non pagato blocca solo se l'impostazione è attiva e il hold non è scaduto.
+ *  Il pending non pagato blocca se l'impostazione è attiva e il hold non è scaduto,
+ *  oppure se paymentHoldActive (pagamento Nexi sala ancora in corso o già paid).
  */
 export function bookingOccupiesSlot(
   booking: {
@@ -491,6 +492,7 @@ export function bookingOccupiesSlot(
   },
   settings?: Pick<BookingSettings, "pendingBlocksSlot" | "pendingHoldHours">,
   nowMs: number = Date.now(),
+  paymentHoldActive = false,
 ): boolean {
   if (booking.status === "cancelled") return false;
   const payment = booking.payment_status ?? "";
@@ -508,7 +510,8 @@ export function bookingOccupiesSlot(
   const holdHours = normalizePendingHoldHours(settings?.pendingHoldHours ?? 4);
   const createdMs = new Date(booking.created_at).getTime();
   if (!Number.isFinite(createdMs)) return true;
-  return createdMs + holdHours * 3_600_000 > nowMs;
+  if (createdMs + holdHours * 3_600_000 > nowMs) return true;
+  return paymentHoldActive;
 }
 
 export type ReleaseExpiredPendingResult = {
@@ -1332,7 +1335,7 @@ export async function getRoomAvailability(
     );
   }
 
-  const activeBookings = ((bookingsRes.data ?? []) as Array<{
+  const candidateBookings = ((bookingsRes.data ?? []) as Array<{
     id: string;
     start_at: string;
     end_at: string;
@@ -1340,9 +1343,42 @@ export async function getRoomAvailability(
     payment_status?: BookingPaymentStatus | string | null;
     credits_held?: number | null;
     created_at?: string | null;
-  }>)
-    .filter((booking) => !excludeBookingId || booking.id !== excludeBookingId)
-    .filter((booking) => bookingOccupiesSlot(booking, settings));
+  }>).filter((booking) => !excludeBookingId || booking.id !== excludeBookingId);
+
+  const nowMs = Date.now();
+  const expiredUnpaidIds = candidateBookings
+    .filter(
+      (booking) =>
+        !bookingOccupiesSlot(booking, settings, nowMs) &&
+        booking.status === "pending" &&
+        (booking.payment_status === "unpaid" ||
+          booking.payment_status === "link_sent") &&
+        (booking.credits_held ?? 0) === 0,
+    )
+    .map((booking) => booking.id);
+
+  const paymentHoldIds = new Set<string>();
+  if (expiredUnpaidIds.length > 0) {
+    const { data: heldIds, error: holdError } = await client.rpc(
+      "booking_ids_with_active_room_payment",
+      { p_ids: expiredUnpaidIds },
+    );
+    if (holdError) {
+      throw new Error(
+        `Impossibile verificare i pagamenti in corso: ${holdError.message}`,
+      );
+    }
+    for (const id of heldIds ?? []) paymentHoldIds.add(id);
+  }
+
+  const activeBookings = candidateBookings.filter((booking) =>
+    bookingOccupiesSlot(
+      booking,
+      settings,
+      nowMs,
+      paymentHoldIds.has(booking.id),
+    ),
+  );
 
   if (
     supersaasImportOn &&
@@ -1579,27 +1615,56 @@ export async function listMyBookings(
   await releaseExpiredPendingBookings(client);
   const now = new Date().toISOString();
 
-  let query = client
-    .from("bookings")
-    .select(BOOKING_SELECT)
-    .eq("member_id", memberId)
-    .neq("status", "cancelled")
-    // source=lesson è l'occupazione sala di una lezione, non una prenotazione sala prove.
-    .neq("source", "lesson");
+  const baseQuery = () =>
+    client
+      .from("bookings")
+      .select(BOOKING_SELECT)
+      .eq("member_id", memberId)
+      .neq("status", "cancelled")
+      // source=lesson è l'occupazione sala di una lezione, non una prenotazione sala prove.
+      .neq("source", "lesson");
+
+  let bookings: Booking[] = [];
 
   if (filter === "upcoming") {
-    query = query.gte("start_at", now).order("start_at", { ascending: true });
+    const [futureRes, unpaidPastRes] = await Promise.all([
+      baseQuery().gte("start_at", now).order("start_at", { ascending: true }),
+      // Pending non pagate con inizio già passato: restano pagabili fino al rilascio hold.
+      baseQuery()
+        .lt("start_at", now)
+        .eq("status", "pending")
+        .in("payment_status", ["unpaid", "link_sent"])
+        .order("start_at", { ascending: true }),
+    ]);
+    if (futureRes.error) {
+      throw new Error(
+        `Impossibile caricare le prenotazioni: ${futureRes.error.message}`,
+      );
+    }
+    if (unpaidPastRes.error) {
+      throw new Error(
+        `Impossibile caricare le prenotazioni: ${unpaidPastRes.error.message}`,
+      );
+    }
+    const byId = new Map<string, Booking>();
+    for (const row of [
+      ...((futureRes.data ?? []) as Booking[]),
+      ...((unpaidPastRes.data ?? []) as Booking[]),
+    ]) {
+      byId.set(row.id, row);
+    }
+    bookings = [...byId.values()].sort((a, b) =>
+      a.start_at.localeCompare(b.start_at),
+    );
   } else {
-    query = query.lt("start_at", now).order("start_at", { ascending: false });
+    const { data, error } = await baseQuery()
+      .lt("start_at", now)
+      .order("start_at", { ascending: false });
+    if (error) {
+      throw new Error(`Impossibile caricare le prenotazioni: ${error.message}`);
+    }
+    bookings = (data ?? []) as Booking[];
   }
-
-  const { data, error } = await query;
-
-  if (error) {
-    throw new Error(`Impossibile caricare le prenotazioni: ${error.message}`);
-  }
-
-  const bookings = (data ?? []) as Booking[];
 
   if (bookings.length === 0) {
     return [];
@@ -1619,10 +1684,21 @@ export async function listMyBookings(
     (rooms ?? []).map((room) => [room.id, room as Pick<Room, "id" | "name" | "slug">]),
   );
 
-  return bookings.map((booking) => ({
+  const withRoom = bookings.map((booking) => ({
     ...booking,
     room: roomById.get(booking.room_id) ?? null,
   }));
+
+  const nowMs = Date.parse(now);
+  if (filter === "upcoming") {
+    return withRoom.filter(
+      (booking) =>
+        Date.parse(booking.start_at) >= nowMs || bookingNeedsPayment(booking),
+    );
+  }
+
+  // Keep unpaid pending out of Storico so they are not duplicated.
+  return withRoom.filter((booking) => !bookingNeedsPayment(booking));
 }
 
 export async function listAdminBookings(

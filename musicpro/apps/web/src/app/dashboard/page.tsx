@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 
 import {
+  bookingNeedsPayment,
   getCurrentMemberWithRoles,
   getMemberCreditBalance,
   getMyLessonFeesAccess,
@@ -194,7 +195,12 @@ export default async function DashboardPage({ searchParams }: PageProps) {
       getMemberCreditBalance(supabase, member.id).catch(() => null),
     ]);
     const nextAssociateLesson = associateLessons[0] ?? null;
-    const nextAssociateBooking = upcomingBookings[0] ?? null;
+    const unpaidHomeBooking = upcomingBookings
+      .filter(bookingNeedsPayment)
+      .slice()
+      .sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
+    const nextAssociateBooking =
+      unpaidHomeBooking ?? upcomingBookings[0] ?? null;
     const showStudentOnFees =
       new Set(openFees.map((f) => f.memberId)).size > 1;
     const deadlines = openFees.map((fee) =>
@@ -287,11 +293,13 @@ export default async function DashboardPage({ searchParams }: PageProps) {
           nextBooking={
             nextAssociateBooking
               ? {
+                  id: nextAssociateBooking.id,
                   roomName: nextAssociateBooking.room?.name ?? "Sala",
                   whenLabel: formatBookingWhen(
                     nextAssociateBooking.start_at,
                     nextAssociateBooking.end_at,
                   ),
+                  needsPayment: bookingNeedsPayment(nextAssociateBooking),
                 }
               : null
           }

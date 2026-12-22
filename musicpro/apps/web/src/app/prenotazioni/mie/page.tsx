@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   type BookingSettings,
@@ -93,6 +93,7 @@ function MiePrenotazioniContent() {
   });
   const [memberId, setMemberId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [bookingsReady, setBookingsReady] = useState(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [payingId, setPayingId] = useState<string | null>(null);
   const [payingCreditsId, setPayingCreditsId] = useState<string | null>(null);
@@ -105,6 +106,7 @@ function MiePrenotazioniContent() {
     null,
   );
   const [paymentCancelled, setPaymentCancelled] = useState(false);
+  const pagaStartedRef = useRef(false);
 
   const bookings = bookingsByTab[tab];
 
@@ -185,6 +187,7 @@ function MiePrenotazioniContent() {
       .then(([upcoming, past]) => {
         if (!cancelled) {
           setBookingsByTab({ upcoming, past });
+          setBookingsReady(true);
         }
       })
       .catch((err) => {
@@ -227,27 +230,61 @@ function MiePrenotazioniContent() {
     setPayingId(bookingId);
     setMessage(null);
     setError(null);
+    let redirecting = false;
 
-    const result = await requestRoomBookingPaymentUrl(bookingId);
+    try {
+      const result = await requestRoomBookingPaymentUrl(bookingId);
 
-    if (!result.success || !result.url) {
-      setPayingId(null);
+      if (!result.success || !result.url) {
+        setError(
+          mapUserFacingError(
+            result.message ?? "",
+            "Impossibile avviare il pagamento.",
+          ),
+        );
+        return;
+      }
+
+      try {
+        sessionStorage.setItem("mp_pending_booking_payment", bookingId);
+      } catch {
+        /* ignore */
+      }
+      redirecting = true;
+      window.location.href = result.url;
+    } catch (err) {
       setError(
         mapUserFacingError(
-          result.message ?? "",
+          err instanceof Error ? err.message : "",
           "Impossibile avviare il pagamento.",
         ),
       );
+    } finally {
+      if (!redirecting) setPayingId(null);
+    }
+  }
+
+  useEffect(() => {
+    const pagaId = searchParams.get("paga")?.trim();
+    if (!pagaId || !bookingsReady || !memberId || pagaStartedRef.current) return;
+
+    const booking = [...bookingsByTab.upcoming, ...bookingsByTab.past].find(
+      (row) => row.id === pagaId,
+    );
+    pagaStartedRef.current = true;
+    router.replace("/prenotazioni/mie", { scroll: false });
+    if (!booking) {
+      setError(
+        "Questa prenotazione non è più disponibile: il pagamento non può partire.",
+      );
       return;
     }
-
-    try {
-      sessionStorage.setItem("mp_pending_booking_payment", bookingId);
-    } catch {
-      /* ignore */
+    if (bookingNeedsPayment(booking)) {
+      void handlePay(booking.id);
+      return;
     }
-    window.location.href = result.url;
-  }
+    setMessage("Questa prenotazione non è più da pagare.");
+  }, [bookingsByTab, bookingsReady, memberId, router, searchParams]);
 
   async function handlePayWithCredits(booking: BookingWithRoom) {
     if (payingId || payingCreditsId) return;
@@ -327,7 +364,7 @@ function MiePrenotazioniContent() {
         actions={<AssociateHeaderNav />}
       />
 
-      <div className="mx-auto max-w-3xl px-6 py-8">
+      <div className="mx-auto min-w-0 max-w-3xl px-6 py-8">
         {nexiReturnBookingId !== null ? (
           <div className="mb-6">
             <BookingPaymentReturnNotice
@@ -386,7 +423,14 @@ function MiePrenotazioniContent() {
 
         {!loading && !memberId && (
           <p className="mt-6 text-sm text-neutral-500">
-            <Link href="/login?redirect=/prenotazioni/mie" className="font-medium text-[var(--brand)] underline-offset-2 hover:underline">
+            <Link
+              href={`/login?redirect=${encodeURIComponent(
+                searchParams.get("paga")?.trim()
+                  ? `/prenotazioni/mie?paga=${searchParams.get("paga")!.trim()}`
+                  : "/prenotazioni/mie",
+              )}`}
+              className="font-medium text-[var(--brand)] underline-offset-2 hover:underline"
+            >
               Accedi
             </Link>{" "}
             per vedere le tue prenotazioni.
@@ -411,18 +455,42 @@ function MiePrenotazioniContent() {
           </div>
         )}
 
-        <ul className="mt-6 space-y-4">
+        <ul className="mt-6 min-w-0 max-w-full space-y-4">
           {bookings.map((booking) => {
             const cancellable = canCancelBooking(booking.start_at, cancelSettings);
             const modifiable = canModifyBooking(booking, cancelSettings);
+            const needsPayment = bookingNeedsPayment(booking);
 
             return (
               <li
                 key={booking.id}
-                className="rounded-xl border border-neutral-200 bg-white p-5"
+                className={`min-w-0 max-w-full rounded-xl border bg-white p-5 ${
+                  needsPayment
+                    ? "unpaid-booking-pulse cursor-pointer border-amber-700"
+                    : "border-neutral-200"
+                }`}
+                onClick={
+                  needsPayment
+                    ? () => {
+                        void handlePay(booking.id);
+                      }
+                    : undefined
+                }
+                onKeyDown={
+                  needsPayment
+                    ? (event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          void handlePay(booking.id);
+                        }
+                      }
+                    : undefined
+                }
+                role={needsPayment ? "button" : undefined}
+                tabIndex={needsPayment ? 0 : undefined}
               >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
+                <div className="flex min-w-0 max-w-full flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
                     <p className="font-medium text-[var(--brand)]">
                       {booking.room?.name ?? "Sala"}
                     </p>
@@ -434,6 +502,11 @@ function MiePrenotazioniContent() {
                         {formatEuro(booking.total_price_eur)}
                       </p>
                     )}
+                    {needsPayment ? (
+                      <p className="mt-1 text-sm font-medium text-[var(--brand)]">
+                        Pagamento da completare · Tocca per pagare
+                      </p>
+                    ) : null}
                   </div>
                   <span className="rounded-full bg-neutral-100 px-3 py-1 text-xs font-medium text-neutral-700">
                     {bookingStatusLabel(booking.status, booking.payment_status)}
@@ -442,8 +515,12 @@ function MiePrenotazioniContent() {
 
                 {tab === "upcoming" &&
                   booking.status !== "cancelled" &&
-                  bookingNeedsPayment(booking) && (
-                    <div className="mt-4 flex flex-wrap items-center gap-2">
+                  needsPayment && (
+                    <div
+                      className="mt-4 flex min-w-0 max-w-full flex-wrap items-center gap-2"
+                      onClick={(event) => event.stopPropagation()}
+                      onKeyDown={(event) => event.stopPropagation()}
+                    >
                       <button
                         type="button"
                         disabled={
@@ -482,7 +559,11 @@ function MiePrenotazioniContent() {
                   )}
 
                 {tab === "upcoming" && booking.status !== "cancelled" && (
-                  <div className="mt-4 space-y-2">
+                  <div
+                    className="mt-4 min-w-0 max-w-full space-y-2"
+                    onClick={(event) => event.stopPropagation()}
+                    onKeyDown={(event) => event.stopPropagation()}
+                  >
                     {modifiable ? (
                       <>
                         <BookingModifyPanel

@@ -101,6 +101,9 @@ const checks = [
       p_end_at: "2026-01-01T11:00:00.000Z",
       p_duration_minutes: 60,
       p_notes: null,
+      p_settlement_method: null,
+      p_provi_da_solo: null,
+      p_total_price_override: null,
     });
     if (error && !error.message.includes("NOT_AUTHENTICATED") && !error.message.includes("NOT_FOUND")) {
       fail(`admin_update_booking_safe: ${error.message}`);

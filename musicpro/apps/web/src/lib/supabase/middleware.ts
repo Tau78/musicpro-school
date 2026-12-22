@@ -103,24 +103,37 @@ export async function updateSession(request: NextRequest) {
   if (!user && isProtectedPath(pathname)) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
-    loginUrl.searchParams.set("redirect", pathname);
+    loginUrl.search = "";
+    loginUrl.searchParams.set(
+      "redirect",
+      `${pathname}${request.nextUrl.search}`,
+    );
     return NextResponse.redirect(loginUrl);
   }
 
   if (!user && isOnboardingPath(pathname)) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
-    loginUrl.searchParams.set("redirect", pathname);
+    loginUrl.search = "";
+    loginUrl.searchParams.set(
+      "redirect",
+      `${pathname}${request.nextUrl.search}`,
+    );
     return NextResponse.redirect(loginUrl);
   }
 
   if (user && AUTH_PATHS.includes(pathname)) {
     const redirectParam = request.nextUrl.searchParams.get("redirect");
     const destination =
-      redirectParam && redirectParam.startsWith("/") ? redirectParam : "/dashboard";
+      redirectParam &&
+      redirectParam.startsWith("/") &&
+      !redirectParam.startsWith("//")
+        ? redirectParam
+        : "/dashboard";
+    const destUrl = new URL(destination, request.nextUrl.origin);
     const targetUrl = request.nextUrl.clone();
-    targetUrl.pathname = destination;
-    targetUrl.search = "";
+    targetUrl.pathname = destUrl.pathname;
+    targetUrl.search = destUrl.search;
     return NextResponse.redirect(targetUrl);
   }
 

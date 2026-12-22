@@ -33,6 +33,10 @@ import {
 import { createClient } from "@/lib/supabase";
 import { BookingExtrasEditPanel } from "@/components/booking-extras-edit-panel";
 
+function bookingAwaitingCardPayment(booking: BookingWithRoom): boolean {
+  return bookingNeedsPayment(booking);
+}
+
 function buildCancelSuccessMessage(result: CancelBookingResult): string {
   const parts = ["Prenotazione annullata."];
 
@@ -135,6 +139,11 @@ export default function MiePrenotazioniScreen() {
   }, [loadBookings, memberId]);
 
   async function handlePay(bookingId: string) {
+    const booking = bookings.find((row) => row.id === bookingId);
+    if (!booking || !bookingNeedsPayment(booking)) {
+      return;
+    }
+
     const apiBaseUrl = process.env.EXPO_PUBLIC_WEB_URL?.trim();
     if (!apiBaseUrl) {
       setError("EXPO_PUBLIC_WEB_URL non configurato per il pagamento.");
@@ -145,24 +154,32 @@ export default function MiePrenotazioniScreen() {
     setMessage(null);
     setError(null);
 
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
 
-    const result = await requestRoomBookingPaymentUrl(bookingId, {
-      apiBaseUrl,
-      accessToken: session?.access_token,
-    });
+      const result = await requestRoomBookingPaymentUrl(bookingId, {
+        apiBaseUrl,
+        accessToken: session?.access_token,
+      });
 
-    setPayingId(null);
+      if (!result.success || !result.url) {
+        setError(result.message ?? "Impossibile avviare il pagamento.");
+        return;
+      }
 
-    if (!result.success || !result.url) {
-      setError(result.message ?? "Impossibile avviare il pagamento.");
-      return;
+      await Linking.openURL(result.url);
+      setMessage("Pagamento aperto nel browser. Torna qui dopo aver completato.");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Impossibile avviare il pagamento.",
+      );
+    } finally {
+      setPayingId(null);
     }
-
-    await Linking.openURL(result.url);
-    setMessage("Pagamento aperto nel browser. Torna qui dopo aver completato.");
   }
 
   async function handleCancel(bookingId: string) {
@@ -265,9 +282,12 @@ export default function MiePrenotazioniScreen() {
       {bookings.map((booking) => {
         const cancellable = canCancelBooking(booking.start_at, cancelSettings);
         const modifiable = canModifyBooking(booking, cancelSettings);
+        const awaitingPay =
+          tab === "upcoming" &&
+          booking.status !== "cancelled" &&
+          bookingAwaitingCardPayment(booking);
 
-        return (
-          <View key={booking.id} style={styles.card}>
+        const cardHeader = (
             <View style={styles.cardHeader}>
               <View style={styles.cardMain}>
                 <Text style={styles.roomName}>
@@ -288,6 +308,20 @@ export default function MiePrenotazioniScreen() {
                 </Text>
               </View>
             </View>
+        );
+
+        const cardBody = (
+          <>
+            {awaitingPay ? (
+              <Pressable
+                disabled={payingId === booking.id}
+                onPress={() => void handlePay(booking.id)}
+              >
+                {cardHeader}
+              </Pressable>
+            ) : (
+              cardHeader
+            )}
 
             {tab === "upcoming" &&
               booking.status !== "cancelled" &&
@@ -358,6 +392,15 @@ export default function MiePrenotazioniScreen() {
                 )}
               </View>
             )}
+          </>
+        );
+
+        return (
+          <View
+            key={booking.id}
+            style={[styles.card, awaitingPay && styles.cardUnpaid]}
+          >
+            {cardBody}
           </View>
         );
       })}
@@ -412,6 +455,11 @@ const styles = StyleSheet.create({
     borderColor: "#e5e5e5",
     backgroundColor: "#fff",
     gap: 12,
+  },
+  cardUnpaid: {
+    borderWidth: 2,
+    borderColor: "#f59e0b",
+    backgroundColor: "#fffbeb",
   },
   cardHeader: {
     flexDirection: "row",

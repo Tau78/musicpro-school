@@ -2675,6 +2675,10 @@ export interface Database {
         Args: Record<string, never>;
         Returns: Json;
       };
+      booking_ids_with_active_room_payment: {
+        Args: { p_ids: string[] };
+        Returns: string[];
+      };
       deactivate_own_account: {
         Args: Record<string, never>;
         Returns: boolean;

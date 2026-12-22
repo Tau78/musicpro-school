@@ -224,3 +224,32 @@ button.bg-\[var\(--brand\)\],
     animation: none;
   }
 }
+
+/* Prenotazione sala non pagata: pulse + bordo. Solo bookingNeedsPayment. */
+.unpaid-booking-pulse {
+  border-color: #b45309;
+  box-shadow: 0 0 0 2px rgba(180, 83, 9, 0.45);
+  background-color: #fffbeb;
+  animation: unpaid-booking-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes unpaid-booking-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px rgba(180, 83, 9, 0.35);
+    background-color: #fffbeb;
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(180, 83, 9, 0.12);
+    background-color: #fef3c7;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .unpaid-booking-pulse {
+    animation: none;
+    border-color: #b45309;
+    box-shadow: 0 0 0 2px rgba(180, 83, 9, 0.55);
+    background-color: #fef3c7;
+  }
+}

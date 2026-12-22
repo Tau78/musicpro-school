@@ -1,12 +1,22 @@
 import {
   bookingPaymentMethodLabel,
   formatBookingCancelRefundForAdmin,
+  getBookingSettings,
   parseBookingCancelRefundFromAudit,
   type BookingCancelRefundSummary,
 } from "@musicpro/database";
 import { createClient } from "@supabase/supabase-js";
 
 import { authPublicOrigin } from "@/lib/auth/redirect-url";
+import {
+  roomBookingHasPaidNexiOrder,
+  roomBookingPaymentBlocksUnpaidRelease,
+} from "@/lib/booking/pending-payment-nexi";
+import {
+  isUnpaidCancelledHoldBooking,
+  isUnpaidExpiryCancelEmailDue,
+  isUnpaidPendingHoldBooking,
+} from "@/lib/booking/pending-payment-window";
 import {
   escapeEmailHtml,
   schoolEmailHeroHtml,
@@ -24,13 +34,32 @@ import {
 import { triggerLastMinuteSyncAfterBookingConfirm } from "@/lib/last-minute/trigger-sync-after-confirm";
 import { triggerLastMinuteSyncAfterBookingRelease } from "@/lib/last-minute/trigger-sync-after-release";
 
+export {
+  bookingLooksPaidForUnpaidHold,
+  isUnpaidCancelledHoldBooking,
+  isUnpaidPendingHoldBooking,
+} from "@/lib/booking/pending-payment-window";
+
 const ROME = "Europe/Rome";
 
 /** Oggetto email conferma socio (template confirm, senza link pagamento). */
 export const MEMBER_BOOKING_CONFIRM_SUBJECT =
   "La tua prenotazione MusicPro è stata creata";
 
-export type BookingEmailTemplate = "confirm" | "modified" | "cancelled";
+/** Sollecito: 1 ora prima della scadenza del hold di cortesia (solo non pagate). */
+export const MEMBER_BOOKING_PAYMENT_REMINDER_SUBJECT =
+  "Completa il pagamento — la prenotazione verrà annullata";
+
+/** Annullamento per scadenza hold, solo prenotazioni non pagate. */
+export const MEMBER_BOOKING_UNPAID_CANCELLED_SUBJECT =
+  "Prenotazione annullata per mancanza di pagamento";
+
+export type BookingEmailTemplate =
+  | "confirm"
+  | "modified"
+  | "cancelled"
+  | "payment_reminder"
+  | "unpaid_cancelled";
 
 type BookingRow = {
   id: string;
@@ -43,6 +72,11 @@ type BookingRow = {
   duration_minutes: number | null;
   payment_status: string | null;
   payment_method: string | null;
+  credits_held: number | null;
+  source: string | null;
+  created_at: string | null;
+  cancelled_at: string | null;
+  cancelled_by: string | null;
   provi_da_solo: boolean;
   microphone_count: number | null;
   notes: string | null;
@@ -225,6 +259,11 @@ async function loadBookingForEmail(bookingId: string): Promise<BookingRow | null
       duration_minutes,
       payment_status,
       payment_method,
+      credits_held,
+      source,
+      created_at,
+      cancelled_at,
+      cancelled_by,
       provi_da_solo,
       microphone_count,
       notes,
@@ -379,6 +418,129 @@ function buildUpgradeGratuitoEmail(booking: BookingRow): {
     appOrigin: origin,
     preheader: `Upgrade gratuito · ${roomName} · ${whenLine}`,
     title: "Upgrade gratuito",
+    htmlBody,
+    ctas: [{ href: myBookingsUrl, label: "Le tue prenotazioni" }],
+    lockupLine: "SALA PROVE",
+  });
+
+  return { subject, html, text, recipientEmail };
+}
+
+function buildPaymentReminderEmail(booking: BookingRow): {
+  subject: string;
+  html: string;
+  text: string;
+  recipientEmail: string;
+} {
+  const recipientEmail = booking.members?.email?.trim() ?? "";
+  if (!recipientEmail) {
+    throw new Error("Email associato mancante.");
+  }
+
+  const firstName = booking.members?.first_name?.trim() || "associato";
+  const roomName = booking.rooms?.name ?? "Sala";
+  const when = formatWhenParts(booking.start_at, booking.end_at);
+  const whenLine = `${when.dateLine} · ${when.timeLine}`;
+  const price = formatEuro(booking.total_price_eur);
+  const origin = appUrl();
+  const payUrl = `${origin}/prenotazioni/mie?paga=${encodeURIComponent(booking.id)}`;
+  const myBookingsUrl = `${origin}/prenotazioni/mie`;
+  const intro =
+    "se non completi il pagamento la tua prenotazione verrà annullata.";
+  const subject = MEMBER_BOOKING_PAYMENT_REMINDER_SUBJECT;
+
+  const text = [
+    `Ciao ${firstName},`,
+    "",
+    intro,
+    "",
+    `Sala: ${roomName}`,
+    `Quando: ${whenLine}`,
+    `Importo: ${price}`,
+    "",
+    `Paga ora: ${payUrl}`,
+    `Le tue prenotazioni: ${myBookingsUrl}`,
+    schoolEmailTextFooter(),
+  ].join("\n");
+
+  const htmlBody = `
+        <p style="margin:0 0 12px;">Ciao <strong>${escapeHtml(firstName)}</strong>,</p>
+        <p style="margin:0 0 16px;">${escapeHtml(intro)}</p>
+        ${schoolEmailHeroHtml("Sala prove", roomName, when.dateLine, when.timeLine)}
+        ${detailTableHtml([
+          ["Sala", roomName],
+          ["Quando", whenLine],
+          ["Importo", price],
+        ])}`;
+
+  const html = wrapSchoolEmail({
+    appOrigin: origin,
+    preheader: `Completa il pagamento · ${roomName} · ${whenLine}`,
+    title: "Completa il pagamento",
+    htmlBody,
+    ctas: [
+      { href: payUrl, label: "Paga ora" },
+      {
+        href: myBookingsUrl,
+        label: "Le tue prenotazioni",
+        variant: "secondary",
+      },
+    ],
+    lockupLine: "SALA PROVE",
+  });
+
+  return { subject, html, text, recipientEmail };
+}
+
+function buildUnpaidCancelledEmail(booking: BookingRow): {
+  subject: string;
+  html: string;
+  text: string;
+  recipientEmail: string;
+} {
+  const recipientEmail = booking.members?.email?.trim() ?? "";
+  if (!recipientEmail) {
+    throw new Error("Email associato mancante.");
+  }
+
+  const firstName = booking.members?.first_name?.trim() || "associato";
+  const roomName = booking.rooms?.name ?? "Sala";
+  const when = formatWhenParts(booking.start_at, booking.end_at);
+  const whenLine = `${when.dateLine} · ${when.timeLine}`;
+  const price = formatEuro(booking.total_price_eur);
+  const origin = appUrl();
+  const myBookingsUrl = `${origin}/prenotazioni/mie`;
+  const intro =
+    "la tua prenotazione è stata annullata per mancanza di pagamento.";
+  const subject = MEMBER_BOOKING_UNPAID_CANCELLED_SUBJECT;
+
+  const text = [
+    `Ciao ${firstName},`,
+    "",
+    intro,
+    "",
+    `Sala: ${roomName}`,
+    `Quando: ${whenLine}`,
+    `Importo: ${price}`,
+    "",
+    `Le tue prenotazioni: ${myBookingsUrl}`,
+    schoolEmailTextFooter(),
+  ].join("\n");
+
+  const htmlBody = `
+        <p style="margin:0 0 12px;">Ciao <strong>${escapeHtml(firstName)}</strong>,</p>
+        <p style="margin:0 0 16px;">${escapeHtml(intro)}</p>
+        ${schoolEmailHeroHtml("Sala prove", roomName, when.dateLine, when.timeLine)}
+        ${detailTableHtml([
+          ["Sala", roomName],
+          ["Quando", whenLine],
+          ["Importo", price],
+        ])}`;
+
+  const html = wrapSchoolEmail({
+    appOrigin: origin,
+    preheader: `Annullata per mancanza di pagamento · ${roomName}`,
+    title: "Prenotazione annullata",
     htmlBody,
     ctas: [{ href: myBookingsUrl, label: "Le tue prenotazioni" }],
     lockupLine: "SALA PROVE",
@@ -736,7 +898,11 @@ export async function processBookingEmail(params: {
     return { success: false, message: "Prenotazione non trovata", booking_id: bookingId };
   }
 
-  if (booking.status === "cancelled" && template !== "cancelled") {
+  if (
+    booking.status === "cancelled" &&
+    template !== "cancelled" &&
+    template !== "unpaid_cancelled"
+  ) {
     return {
       success: false,
       message: "Prenotazione annullata — email non inviata",
@@ -748,6 +914,49 @@ export async function processBookingEmail(params: {
     return {
       success: false,
       message: "La prenotazione non risulta annullata",
+      booking_id: bookingId,
+    };
+  }
+
+  if (template === "payment_reminder" && !isUnpaidPendingHoldBooking(booking)) {
+    return {
+      success: true,
+      skipped: true,
+      message:
+        "Sollecito pagamento saltato: prenotazione non più pending non pagata",
+      booking_id: bookingId,
+    };
+  }
+
+  if (
+    template === "payment_reminder" &&
+    (await roomBookingHasPaidNexiOrder(serviceClient(), bookingId))
+  ) {
+    return {
+      success: true,
+      skipped: true,
+      message: "Sollecito pagamento saltato: pagamento Nexi già registrato",
+      booking_id: bookingId,
+    };
+  }
+
+  if (
+    template === "unpaid_cancelled" &&
+    (!isUnpaidCancelledHoldBooking(booking) ||
+      !isUnpaidExpiryCancelEmailDue({
+        booking,
+        holdHours: (await getBookingSettings(serviceClient())).pendingHoldHours,
+      }) ||
+      (await roomBookingPaymentBlocksUnpaidRelease(
+        serviceClient(),
+        bookingId,
+      )))
+  ) {
+    return {
+      success: true,
+      skipped: true,
+      message:
+        "Email annullamento unpaid saltata: prenotazione pagata o non annullata per mancato pagamento",
       booking_id: bookingId,
     };
   }
@@ -775,11 +984,15 @@ export async function processBookingEmail(params: {
   try {
     content = upgradeGratuito
       ? buildUpgradeGratuitoEmail(booking)
-      : buildBookingEmailContent(booking, template, {
-          cancelPolicyHours,
-          creditBalance,
-          paymentUrl,
-        });
+      : template === "payment_reminder"
+        ? buildPaymentReminderEmail(booking)
+        : template === "unpaid_cancelled"
+          ? buildUnpaidCancelledEmail(booking)
+          : buildBookingEmailContent(booking, template, {
+              cancelPolicyHours,
+              creditBalance,
+              paymentUrl,
+            });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     await logBookingEmail({
@@ -790,7 +1003,11 @@ export async function processBookingEmail(params: {
           ? "Annullamento prenotazione"
           : template === "modified"
             ? "Modifica prenotazione"
-            : "Conferma prenotazione",
+            : template === "payment_reminder"
+              ? MEMBER_BOOKING_PAYMENT_REMINDER_SUBJECT
+              : template === "unpaid_cancelled"
+                ? MEMBER_BOOKING_UNPAID_CANCELLED_SUBJECT
+                : "Conferma prenotazione",
       status: "failed",
       error: msg,
     });
@@ -816,9 +1033,13 @@ export async function processBookingEmail(params: {
 
       // Anche se la mail all'associato era già partita, prova comunque la notifica admin.
       let adminSent = false;
-      const adminEmails = (await getAdminNotifyEmails()).filter(
-        (email) => email !== content.recipientEmail.toLowerCase(),
-      );
+      const skipAdminNotify =
+        template === "payment_reminder" || template === "unpaid_cancelled";
+      const adminEmails = skipAdminNotify
+        ? []
+        : (await getAdminNotifyEmails()).filter(
+            (email) => email !== content.recipientEmail.toLowerCase(),
+          );
       if (adminEmails.length > 0) {
         const adminContent = buildAdminBookingNotifyContent(booking, template, {
           paymentUrl,
@@ -863,7 +1084,11 @@ export async function processBookingEmail(params: {
     }
   }
 
-  const cc = await getCollaboratorBookingCcEmails(content.recipientEmail || null);
+  const associateOnly =
+    template === "payment_reminder" || template === "unpaid_cancelled";
+  const cc = associateOnly
+    ? []
+    : await getCollaboratorBookingCcEmails(content.recipientEmail || null);
   let to = content.recipientEmail ? [content.recipientEmail] : [];
   let ccList = cc;
   if (to.length === 0) {
@@ -906,7 +1131,12 @@ export async function processBookingEmail(params: {
     preferGoogleSmtp: true,
     attachments: receiptAttachments,
     emailLog: {
-      kind: "booking_confirm",
+      kind:
+        template === "payment_reminder"
+          ? "booking_payment_reminder"
+          : template === "unpaid_cancelled"
+            ? "booking_unpaid_cancelled"
+            : "booking_confirm",
       metadata: { booking_id: booking.id },
     },
   });
@@ -963,9 +1193,13 @@ export async function processBookingEmail(params: {
 
   // Notifica admin/segreteria (impostazioni admin_email / segreteria_email).
   let adminSent = false;
-  const adminEmails = (await getAdminNotifyEmails()).filter(
-    (email) => email !== content.recipientEmail.toLowerCase(),
-  );
+  const skipAdminNotify =
+    template === "payment_reminder" || template === "unpaid_cancelled";
+  const adminEmails = skipAdminNotify
+    ? []
+    : (await getAdminNotifyEmails()).filter(
+        (email) => email !== content.recipientEmail.toLowerCase(),
+      );
   if (adminEmails.length > 0) {
     const adminContent = buildAdminBookingNotifyContent(booking, template, {
       paymentUrl,
