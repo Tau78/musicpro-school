@@ -287,8 +287,7 @@ export default function MiePrenotazioniScreen() {
           booking.status !== "cancelled" &&
           bookingAwaitingCardPayment(booking);
 
-        const cardBody = (
-          <>
+        const cardHeader = (
             <View style={styles.cardHeader}>
               <View style={styles.cardMain}>
                 <Text style={styles.roomName}>
@@ -309,6 +308,20 @@ export default function MiePrenotazioniScreen() {
                 </Text>
               </View>
             </View>
+        );
+
+        const cardBody = (
+          <>
+            {awaitingPay ? (
+              <Pressable
+                disabled={payingId === booking.id}
+                onPress={() => void handlePay(booking.id)}
+              >
+                {cardHeader}
+              </Pressable>
+            ) : (
+              cardHeader
+            )}
 
             {tab === "upcoming" &&
               booking.status !== "cancelled" &&
@@ -382,21 +395,11 @@ export default function MiePrenotazioniScreen() {
           </>
         );
 
-        if (awaitingPay) {
-          return (
-            <Pressable
-              key={booking.id}
-              disabled={payingId === booking.id}
-              onPress={() => void handlePay(booking.id)}
-              style={[styles.card, styles.cardUnpaid]}
-            >
-              {cardBody}
-            </Pressable>
-          );
-        }
-
         return (
-          <View key={booking.id} style={styles.card}>
+          <View
+            key={booking.id}
+            style={[styles.card, awaitingPay && styles.cardUnpaid]}
+          >
             {cardBody}
           </View>
         );
