@@ -1,0 +1,48 @@
+# Last minute giornaliero alle 12:00 Europe/Rome (UTC cambia con ora legale).
+# Vercel Hobby ritarda i cron fino a ~1h: il vecchio 16:00 UTC arrivava verso le 18 Roma.
+name: Last minute daily noon
+
+on:
+  schedule:
+    # 10:00 UTC = 12:00 CEST / 11:00 CET
+    - cron: "0 10 * * *"
+    # 11:00 UTC = 12:00 CET / 13:00 CEST
+    - cron: "0 11 * * *"
+    # Recupero se GitHub ritarda lo slot delle 12 Roma
+    - cron: "20 11 * * *"
+    - cron: "0 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: none
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Sync last minute giornaliero alle 12 Roma
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "Manca il secret GitHub CRON_SECRET (stesso valore di Vercel)." >&2
+            exit 1
+          fi
+          HOUR=$(TZ=Europe/Rome date +%H)
+          QUERY=""
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            QUERY="?force=1"
+          elif [ "$HOUR" -lt 12 ] || [ "$HOUR" -gt 13 ]; then
+            echo "Skip: ora Roma ${HOUR}, last minute parte alle 12."
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error \
+            --max-time 120 \
+            --retry 2 \
+            --retry-delay 5 \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Accept: application/json" \
+            "https://school.musicproeventi.it/api/cron/last-minute${QUERY}"
+          echo
