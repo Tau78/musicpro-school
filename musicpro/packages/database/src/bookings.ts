@@ -480,7 +480,8 @@ export function bookingNeedsPayment(booking: Pick<Booking, "status" | "payment_s
 }
 
 /** True se la prenotazione occupa lo slot sala.
- *  Il pending non pagato blocca solo se l'impostazione è attiva e il hold non è scaduto.
+ *  Il pending non pagato blocca se l'impostazione è attiva e il hold non è scaduto,
+ *  oppure se paymentHoldActive (pagamento Nexi sala ancora in corso o già paid).
  */
 export function bookingOccupiesSlot(
   booking: {
