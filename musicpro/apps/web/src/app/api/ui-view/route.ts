@@ -4,14 +4,10 @@ import { getCurrentMemberWithRoles } from "@musicpro/database";
 
 import {
   UI_VIEW_COOKIE,
+  isUiView,
   switchableUiViews,
-  type UiView,
 } from "@/lib/admin/ui-view";
 import { createClient } from "@/lib/supabase/server";
-
-function isUiView(value: unknown): value is UiView {
-  return value === "admin" || value === "docente" || value === "associato";
-}
 
 export async function POST(request: Request) {
   let view: unknown;

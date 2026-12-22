@@ -116,6 +116,8 @@ export async function POST(request: NextRequest) {
         "/dashboard/rette",
         "/ios12/home.html",
         "/ios12/rette.html",
+        "/ios12/segreteria.html",
+        "/ios12/segreteria-quote.html",
       ]);
       if (allowedReturnPaths.has(candidate)) {
         returnPath = candidate;

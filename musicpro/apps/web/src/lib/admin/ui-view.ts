@@ -4,13 +4,14 @@ import {
   type MemberRoleValue,
 } from "@musicpro/shared";
 
-/** Vista UI per chi ha più di un ruolo tra admin, docente e associato. */
-export type UiView = "admin" | "docente" | "associato";
+/** Vista UI per chi ha più di un ruolo tra admin, segreteria, docente e associato. */
+export type UiView = "admin" | "segreteria" | "docente" | "associato";
 
 export const UI_VIEW_COOKIE = "mps_ui_view";
 
 const VIEW_ROLE: Record<UiView, MemberRole> = {
   admin: MemberRole.Admin,
+  segreteria: MemberRole.Segreteria,
   docente: MemberRole.Docente,
   associato: MemberRole.Associato,
 };
@@ -22,9 +23,24 @@ export type UiSwitchOption = {
   label: string;
 };
 
+export function isUiView(value: unknown): value is UiView {
+  return (
+    value === "admin" ||
+    value === "segreteria" ||
+    value === "docente" ||
+    value === "associato"
+  );
+}
+
+/** Vista staff (chrome amministrazione): Admin o Segreteria. */
+export function isStaffUiView(view: UiView | null): boolean {
+  return view === "admin" || view === "segreteria";
+}
+
 export function switchableUiViews(roles: MemberRoleValue[]): UiView[] {
   const views: UiView[] = [];
   if (roles.includes(MemberRole.Admin)) views.push("admin");
+  else if (roles.includes(MemberRole.Segreteria)) views.push("segreteria");
   if (roles.includes(MemberRole.Docente)) views.push("docente");
   if (roles.includes(MemberRole.Associato)) views.push("associato");
   return views;
@@ -34,11 +50,12 @@ export function canSwitchUi(roles: MemberRoleValue[]): boolean {
   return switchableUiViews(roles).length >= 2;
 }
 
-/** Prima apertura: Admin se c’è, altrimenti la prima vista disponibile. */
+/** Prima apertura: Admin se c’è, altrimenti Segreteria, altrimenti la prima vista. */
 export function defaultUiView(roles: MemberRoleValue[]): UiView | null {
   const views = switchableUiViews(roles);
   if (views.length < 2) return null;
   if (views.includes("admin")) return "admin";
+  if (views.includes("segreteria")) return "segreteria";
   return views[0] ?? null;
 }
 
@@ -48,10 +65,7 @@ export function parseUiView(
 ): UiView | null {
   if (!canSwitchUi(roles)) return null;
   const views = switchableUiViews(roles);
-  if (
-    (raw === "admin" || raw === "docente" || raw === "associato") &&
-    views.includes(raw)
-  ) {
+  if (isUiView(raw) && views.includes(raw)) {
     return raw;
   }
   return defaultUiView(roles);
@@ -81,6 +95,14 @@ export function presentationRoles(
         role !== MemberRole.Tutore,
     );
   }
+  if (view === "segreteria") {
+    return roles.filter(
+      (role) =>
+        role === MemberRole.Segreteria ||
+        role === MemberRole.Collaboratore ||
+        role === MemberRole.Social,
+    );
+  }
   if (view === "docente") {
     return roles.filter(
       (role) => role === MemberRole.Docente || role === MemberRole.Tutore,
@@ -99,7 +121,7 @@ function isPersonalAssociatePath(pathname: string): boolean {
 
 /** Dove andare se la pagina non appartiene alla vista. `null` = resta. */
 export function landingPath(view: UiView, pathname: string): string | null {
-  if (view === "admin") {
+  if (isStaffUiView(view)) {
     if (pathname === "/lezioni" || pathname.startsWith("/lezioni/")) {
       return "/admin/lezioni";
     }
