@@ -10,7 +10,7 @@ Registro delle risposte ai form tappable. L’agente aggiorna questo file dopo o
 
 | Batch | Focus | Stato | Data |
 |-------|--------|-------|------|
-| 1 | Priorità release e sandbox | ☑ | 2026-10-12 |
+| 1 | Priorità release e sandbox | ☑ | 2026-10-12 (rivisto 2026-12-21) |
 | 2 | Wallet, pacchetti, presenze | ☑ | 2026-10-12 |
 | 3 | Nexi, solleciti, rimborsi | ☑ | 2026-10-12 |
 | 4 | Fiscale TEST, ricevute, notule | ☑ | 2026-10-12 |
@@ -30,7 +30,7 @@ Legenda stato: ☐ da fare · ◐ parziale · ☑ registrato
 
 | ID | Scelta |
 |----|--------|
-| `release_scope` | Tutto insieme: lezioni + pagamenti + ricevute/notule |
+| `release_scope` | Tutto insieme (lezioni + pagamenti Nexi pack + ricevute/notule). **2026-12-21:** Mauro — «dovrebbe essere tutto già funzionante»; audit repo: stack implementato su `main`, smoke statici verdi; restano prova **live** checklist + listino pack compilato in prod |
 | `sandbox_strategy` | Solo sala test + account test in prod |
 | `biggest_risk` | Doppio addebito / wallet errato |
 | `stripe_db_cleanup` | Lasciare colonne/RPC stripe_* per storico; codice/UI senza jargon Stripe |
@@ -126,3 +126,14 @@ Alla creazione corso: programmazione lezioni fino a data fine, festività, calen
 ### Navigazione admin (batch 5 / 8)
 
 Tab **Lezioni** nell’area admin; sub-nav Rette / Coda / Oggi; accesso diretto senza solo dashboard → Oggi → Rette.
+
+### Audit «già funzionante» (2026-12-21)
+
+| Area | Stato repo |
+|------|------------|
+| Pagamenti pack | `lib/nexi/*`, `/api/lezioni/checkout`, `apply_nexi_payment` + `lesson_pack` |
+| 4ª presenza → pack | `100_lesson_wallet_pack_at_zero.sql`, `pack-payment/request`, pannelli presenze + Oggi + toast |
+| Test sicuro | `095` `is_test_account`, `099` sala `sandbox-test`, `101` ricevute/notule TEST |
+| Smoke | `npm run smoke:lesson-pack` + `smoke:lezioni` static **PASSED** (live: `--live`) |
+| UI | Admin `/admin/lezioni/*` + sub-nav; associato **Le mie rette** `/dashboard/rette` |
+| Gap noto | Nessun E2E Playwright lezioni; checklist 15 passi ancora manuale; colonne DB `stripe_*` solo storico |

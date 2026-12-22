@@ -13,7 +13,7 @@
 
 **Regole:** opzioni in italiano, 2–4 voci + ultima sempre `Altro (lo scrivo in chat)`; prima opzione consigliata con `(consigliato)` nel label.
 
-**Contesto attuale:** V1 scritta (`docs/PIANO_LEZIONI.md` §41); cutover con VAI; sala test `sandbox-test`; Nexi Classic XPay (pack/rette); wallet pack alla 4ª presenza / saldo ≤ 0; `is_test_account`; sezionale TEST ricevute/notule; sandbox env `docs/LEZIONI_SANDBOX.md`.
+**Contesto attuale (repo `main`, 2026-12-21):** lezioni in **live** di default (`NEXT_PUBLIC_LESSONS_MODULE`); **nessun** `lib/stripe` in web; Nexi pack (`smoke:lesson-pack` statico verde); wallet pack a saldo ≤0 (`100_lesson_wallet_pack_at_zero.sql`); auto richiesta pagamento da presenze/Oggi/toast → `/api/lezioni/pack-payment/request`; sala **`sandbox-test`** (`099`); **`is_test_account`** (`095`); ricevute/notule **TEST** (`101` + `FISCAL_RECEIPT_SECTION.TEST`); assenze consumano credito (`097`); admin **`/admin/lezioni`** + sub-nav; associato **`/dashboard/rette`**; smoke docente+corsi `smoke-docente-course-flows.mjs`; checklist `docs/LEZIONI_CHECKLIST_TEST.md`. **Non ancora in repo:** E2E Playwright lezioni-pack. **Da validare in prod:** checklist 15 passi live, listino `course_pack_prices` compilato, `smoke:*:live`. Sandbox DB separato resta opzionale (`docs/LEZIONI_SANDBOX.md`).
 
 **Obbligatorio per «professionale»:** batch **1 → 4**, poi **6** e **8**. **5** = UI da allineare prima del go-live se qualcuno usa l’area ogni giorno. **7** e **9** = facoltativi (roadmap).
 
@@ -23,7 +23,7 @@
 
 | ID | Domanda | Tipo | Opzioni |
 |----|---------|------|---------|
-| `release_scope` | Cosa deve essere **live** prima di considerare lezioni «professionali»? | single | Tutto insieme: lezioni + pagamenti + ricevute/notule (consigliato) · Solo lezioni interne (presenze/calendario), pagamenti dopo · Solo pagamenti Nexi pack, resto manuale · Altro (lo scrivo in chat) |
+| `release_scope` | Consideri il perimetro **già funzionante** in prod? (audit agente + tua conferma) | single | Sì, tutto insieme già ok — resta solo smoke live/checklist (consigliato se audit verde) · Quasi: manca ancora qualcosa (indico in Altro) · No: tenere pagamenti o ricevute fuori · Altro (lo scrivo in chat) |
 | `sandbox_strategy` | Strategia test vs produzione lezioni | single | Solo sala test + account test in prod (consigliato) · Secondo Supabase sandbox (doc LEZIONI_SANDBOX) · Flag `NEXT_PUBLIC_LESSONS_MODULE=sandbox` su preview · Altro (lo scrivo in chat) |
 | `biggest_risk` | Rischio maggiore da mitigare subito | single | Doppio addebito / wallet errato (consigliato) · Email/link pagamento persi · Blocco sale reali · Dati fiscali TEST in prod · Altro (lo scrivo in chat) |
 | `stripe_db_cleanup` | Rinomina colonne/RPC `stripe_*` in DB | single | Dopo cutover lezioni (consigliato) · Mai, solo alias UI · Subito in migration dedicata · Altro (lo scrivo in chat) |
@@ -124,7 +124,7 @@ Triaging prima del go-live: cosa è accettabile, cosa va chiuso, cosa va in back
 
 | ID | Domanda | Tipo | Opzioni |
 |----|---------|------|---------|
-| `blocker_list` | Cosa **blocca** il go-live lezioni oggi? | multi | Listino pack con prezzi NULL · Smoke Nexi pack mancante · Wallet/pack in caso edge · Ricevute TEST in prod · Email solleciti · Nessun blocker noto (consigliato solo se verificato) · Altro (lo scrivo in chat) |
+| `blocker_list` | Cosa **blocca** ancora il «professionale» dopo l’audit codice? | multi | Solo checklist manuale 15 passi · Listino `course_pack_prices` vuoto in prod · E2E Playwright pack · Cron reminder timezone · Nessun blocker (consigliato solo dopo `smoke:lezioni:live`) · Altro (lo scrivo in chat) |
 | `cron_timezone` | Job reminder/notule (UTC vs Europe/Rome) | single | Verificare e allineare a Rome prima del live (consigliato) · Accettare UTC · Solo manuale staff · Altro (lo scrivo in chat) |
 | `dual_enrollment` | Dual write iscrizione GAS + Supabase | single | Spento fino a VAI env come piano (consigliato) · Accendere con lezioni · Non rilevante · Altro (lo scrivo in chat) |
 | `oggi_hold` | Da Oggi: tap lezione in hold / coda | single | Comportamento attuale (no apertura hold) ok (consigliato) · Link alla coda · Aprire dettaglio hold · Altro (lo scrivo in chat) |
