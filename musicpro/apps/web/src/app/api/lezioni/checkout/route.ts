@@ -21,6 +21,7 @@ import {
 } from "@/lib/lessons-module";
 import { canActorPayLessonFeesForMember } from "@/lib/lezioni/can-actor-pay-lesson-fees";
 import { getApiAuthSupabase } from "@/lib/supabase/api-auth";
+import { ios12ReturnPath } from "@/lib/ios12-return";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +30,7 @@ interface CheckoutBody {
   enrollmentId?: string;
   /** Apre la retta del prossimo pack anche con crediti lezione ancora disponibili. */
   allowPrepaid?: boolean;
+  returnPath?: string;
 }
 
 type UserClient = Awaited<ReturnType<typeof createClient>>;
@@ -310,8 +312,10 @@ export async function POST(request: NextRequest) {
       requestOrigin && !isLocalDevOrigin(requestOrigin)
         ? requestOrigin.replace(/\/$/, "")
         : authPublicOrigin(process.env);
-    const returnPath =
-      isStaff || isTitular
+    const ios12Return = ios12ReturnPath(body.returnPath);
+    const returnPath = ios12Return
+      ? ios12Return
+      : isStaff || isTitular
         ? "/admin/lezioni/rette?pagato=1"
         : "/dashboard/rette?pagato=1";
     const returnUrl = `${origin.replace(/\/$/, "")}${returnPath}`;

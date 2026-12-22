@@ -7,12 +7,14 @@ import {
 
 import { authPublicOrigin, isLocalDevOrigin } from "@/lib/auth/redirect-url";
 import { createNexiCreditShopPaymentLink } from "@/lib/nexi/credit-shop-payment-link";
+import { ios12ReturnPath } from "@/lib/ios12-return";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
 interface PurchaseBody {
   packageId?: string;
+  returnPath?: string;
 }
 
 export async function POST(request: NextRequest) {
@@ -82,7 +84,8 @@ export async function POST(request: NextRequest) {
         ? requestOrigin.replace(/\/$/, "")
         : authPublicOrigin(process.env);
 
-    const returnBase = `${origin.replace(/\/$/, "")}/dashboard/shop`;
+    const ios12Return = ios12ReturnPath(body.returnPath);
+    const returnBase = `${origin.replace(/\/$/, "")}${ios12Return || "/dashboard/shop"}`;
     const memberName = `${member.first_name ?? ""} ${member.last_name ?? ""}`.trim();
 
     const linkRes = await createNexiCreditShopPaymentLink({

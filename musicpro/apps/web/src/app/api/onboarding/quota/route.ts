@@ -114,6 +114,8 @@ export async function POST(request: NextRequest) {
         "/prenotazioni",
         "/dashboard",
         "/dashboard/rette",
+        "/ios12/home.html",
+        "/ios12/rette.html",
       ]);
       if (allowedReturnPaths.has(candidate)) {
         returnPath = candidate;

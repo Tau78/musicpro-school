@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { authPublicOrigin, isLocalDevOrigin } from "@/lib/auth/redirect-url";
 import { createNexiRoomBookingPaymentSession } from "@/lib/nexi/room-payment-service";
+import { ios12ReturnPath } from "@/lib/ios12-return";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 
@@ -72,7 +73,15 @@ export async function POST(
         ? requestOrigin.replace(/\/$/, "")
         : authPublicOrigin(process.env);
 
-    const returnBase = `${origin.replace(/\/$/, "")}/prenotazioni/mie`;
+    let requestedReturn: unknown = "";
+    try {
+      const payload = (await request.json()) as { returnPath?: string };
+      requestedReturn = payload.returnPath;
+    } catch {
+      requestedReturn = "";
+    }
+    const ios12Return = ios12ReturnPath(requestedReturn);
+    const returnBase = `${origin.replace(/\/$/, "")}${ios12Return || "/prenotazioni/mie"}`;
 
     const service = createServiceRoleClient();
     const result = await createNexiRoomBookingPaymentSession(
