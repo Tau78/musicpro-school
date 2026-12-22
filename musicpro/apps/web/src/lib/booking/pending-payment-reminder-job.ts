@@ -106,27 +106,32 @@ export async function runPendingPaymentReminderJob(
     const holdMs = settings.pendingHoldHours * 3_600_000;
     const reminderCreatedAfter = new Date(nowMs - holdMs).toISOString();
     const reminderCreatedBy = new Date(nowMs - holdMs + 3_600_000).toISOString();
-    const { data: pendingRows, error: pendingError } = await service
-      .from("bookings")
-      .select(
-        "id, status, payment_status, credits_held, source, created_at, cancelled_at, cancelled_by",
-      )
-      .eq("status", "pending")
-      .in("payment_status", ["unpaid", "link_sent"])
-      .eq("credits_held", 0)
-      .neq("source", "lesson")
-      .gt("created_at", reminderCreatedAfter)
-      .lte("created_at", reminderCreatedBy)
-      .order("created_at", { ascending: true })
-      .limit(BATCH_LIMIT);
+    const pending: Array<UnpaidHoldBookingSnapshot & { id: string }> = [];
+    for (let from = 0; from < 500; from += BATCH_LIMIT) {
+      const { data: pendingRows, error: pendingError } = await service
+        .from("bookings")
+        .select(
+          "id, status, payment_status, credits_held, source, created_at, cancelled_at, cancelled_by",
+        )
+        .eq("status", "pending")
+        .in("payment_status", ["unpaid", "link_sent"])
+        .eq("credits_held", 0)
+        .neq("source", "lesson")
+        .gt("created_at", reminderCreatedAfter)
+        .lte("created_at", reminderCreatedBy)
+        .order("created_at", { ascending: true })
+        .range(from, from + BATCH_LIMIT - 1);
 
-    if (pendingError) {
-      throw new Error(`Pending: ${pendingError.message}`);
+      if (pendingError) {
+        throw new Error(`Pending: ${pendingError.message}`);
+      }
+
+      const page = (pendingRows ?? []) as Array<
+        UnpaidHoldBookingSnapshot & { id: string }
+      >;
+      pending.push(...page);
+      if (page.length < BATCH_LIMIT) break;
     }
-
-    const pending = (pendingRows ?? []) as Array<
-      UnpaidHoldBookingSnapshot & { id: string }
-    >;
     reminderScanned = pending.length;
 
     for (const row of pending) {

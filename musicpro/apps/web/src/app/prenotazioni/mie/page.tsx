@@ -269,12 +269,19 @@ function MiePrenotazioniContent() {
     const booking = [...bookingsByTab.upcoming, ...bookingsByTab.past].find(
       (row) => row.id === pagaId,
     );
-    if (!booking) return;
     pagaStartedRef.current = true;
     router.replace("/prenotazioni/mie", { scroll: false });
+    if (!booking) {
+      setError(
+        "Questa prenotazione non è più disponibile: il pagamento non può partire.",
+      );
+      return;
+    }
     if (bookingNeedsPayment(booking)) {
       void handlePay(booking.id);
+      return;
     }
+    setMessage("Questa prenotazione non è più da pagare.");
   }, [bookingsByTab, loading, memberId, router, searchParams]);
 
   async function handlePayWithCredits(booking: BookingWithRoom) {
