@@ -10,6 +10,10 @@ import {
   requireCespitiAccess,
   signedPhotoUrl,
 } from "@/lib/admin/cespiti-auth";
+import {
+  generateAndStoreCespitiThumb,
+  removeCespitiThumb,
+} from "@/lib/admin/cespiti-thumbs";
 
 const STORAGE_BUCKET = CESPITI_STORAGE_BUCKET;
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -132,6 +136,7 @@ export async function POST(request: Request, context: RouteContext) {
       .from(STORAGE_BUCKET)
       .remove([asset.photoStoragePath]);
   }
+  await removeCespitiThumb(access.serviceSupabase, id);
 
   const bytes = Buffer.from(await uploaded.arrayBuffer());
   const { error: uploadError } = await access.serviceSupabase.storage
@@ -190,6 +195,12 @@ export async function POST(request: Request, context: RouteContext) {
     );
   }
 
+  try {
+    await generateAndStoreCespitiThumb(access.serviceSupabase, id, bytes);
+  } catch {
+    await removeCespitiThumb(access.serviceSupabase, id);
+  }
+
   const photoUrl = await signedPhotoUrl(access.supabase, storagePath);
 
   return NextResponse.json({
@@ -225,6 +236,7 @@ export async function DELETE(_request: Request, context: RouteContext) {
       .from(STORAGE_BUCKET)
       .remove([asset.photoStoragePath]);
   }
+  await removeCespitiThumb(access.serviceSupabase, id);
 
   const updated = await updateFixedAssetPhotoPath(
     access.serviceSupabase,
