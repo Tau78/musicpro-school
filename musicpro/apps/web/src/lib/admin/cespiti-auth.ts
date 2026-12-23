@@ -130,3 +130,23 @@ export async function withPhotoUrls<T extends { photoStoragePath: string | null 
     })),
   );
 }
+
+export function listPhotoThumbUrl(asset: {
+  id: string;
+  photoStoragePath: string | null;
+}): string | null {
+  if (!asset.photoStoragePath) return null;
+  return `/api/admin/documenti/cespiti/${asset.id}/thumb?v=${encodeURIComponent(asset.photoStoragePath)}`;
+}
+
+export function withListPhotoThumbUrls<
+  T extends {
+    id: string;
+    photoStoragePath: string | null;
+  },
+>(assets: T[]): (T & { photoUrl: string | null })[] {
+  return assets.map((asset) => ({
+    ...asset,
+    photoUrl: listPhotoThumbUrl(asset),
+  }));
+}

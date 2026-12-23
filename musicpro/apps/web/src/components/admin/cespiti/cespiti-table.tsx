@@ -400,6 +400,10 @@ export function CespitiTable({
                               <img
                                 src={asset.photoUrl}
                                 alt=""
+                                width={36}
+                                height={36}
+                                loading="lazy"
+                                decoding="async"
                                 className="h-full w-full object-cover"
                               />
                             ) : (

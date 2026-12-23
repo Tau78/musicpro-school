@@ -21,7 +21,7 @@ import {
   buildDocumentiNavFlags,
   firstDocumentiHref,
 } from "@/lib/admin/documenti-nav";
-import { signedPhotoUrl } from "@/lib/admin/cespiti-auth";
+import { withListPhotoThumbUrls } from "@/lib/admin/cespiti-auth";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function DocumentiLibroCespitiPage() {
@@ -45,13 +45,10 @@ export default async function DocumentiLibroCespitiPage() {
     canSell ? listSaleLedger(supabase).catch(() => []) : Promise.resolve([]),
   ]);
   const selling = new Set(onSale);
-  const initialAssets = await Promise.all(
-    assets.map(async (asset) => ({
-      ...asset,
-      photoUrl: await signedPhotoUrl(supabase, asset.photoStoragePath),
-      onSale: selling.has(asset.id),
-    })),
-  );
+  const initialAssets = withListPhotoThumbUrls(assets).map((asset) => ({
+    ...asset,
+    onSale: selling.has(asset.id),
+  }));
   const salesTotal = ledger.reduce((sum, entry) => sum + entry.amountCents, 0);
   const salesYear = romeCalendarYear();
 
