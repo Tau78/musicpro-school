@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { FixedAsset } from "@musicpro/database";
 
@@ -81,6 +81,7 @@ export function CespitiPanel({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const didSkipInitialLoad = useRef(false);
 
   const [panelOpen, setPanelOpen] = useState(false);
   const [panelMode, setPanelMode] = useState<"add" | "edit">("edit");
@@ -118,11 +119,23 @@ export function CespitiPanel({
   }, [search, filters]);
 
   useEffect(() => {
+    const isDefaultQuery =
+      search.trim() === "" && activeFilterCount(filters) === 0;
+
+    // SSR already hydrated the default list. Do not flip the ref on skip:
+    // React 18 Strict Mode remounts and restores refs, so a flipped flag
+    // would fire GET on the second setup.
+    if (!didSkipInitialLoad.current && isDefaultQuery) {
+      return;
+    }
+
+    didSkipInitialLoad.current = true;
+
     const timer = window.setTimeout(() => {
       void loadAssets();
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [loadAssets]);
+  }, [loadAssets, search, filters]);
 
   const tableAssets = useMemo(() => {
     if (columnSort) return assets;
@@ -234,22 +247,29 @@ export function CespitiPanel({
               : "w-full"
           }`}
         >
-          {loading ? (
+          {loading && assets.length === 0 ? (
             <p className="px-4 py-6 text-sm text-neutral-500">Caricamento…</p>
           ) : tableAssets.length === 0 ? (
             <p className="px-4 py-10 text-center text-sm text-neutral-500">
               Nessun cespite trovato.
             </p>
           ) : (
-            <CespitiTable
-              assets={tableAssets}
-              groupBySala={groupBySala}
-              selectedId={selectedId}
-              panelOpen={panelOpen}
-              onSelect={openEditPanel}
-              columnSort={columnSort}
-              onColumnSortChange={setColumnSort}
-            />
+            <>
+              {loading ? (
+                <p className="px-4 pt-2 text-xs text-neutral-500">
+                  Aggiornamento…
+                </p>
+              ) : null}
+              <CespitiTable
+                assets={tableAssets}
+                groupBySala={groupBySala}
+                selectedId={selectedId}
+                panelOpen={panelOpen}
+                onSelect={openEditPanel}
+                columnSort={columnSort}
+                onColumnSortChange={setColumnSort}
+              />
+            </>
           )}
         </div>
 

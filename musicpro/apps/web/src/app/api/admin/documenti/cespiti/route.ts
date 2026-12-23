@@ -8,7 +8,10 @@ import {
   type LocationPreset,
 } from "@musicpro/database";
 
-import { requireCespitiAccess, withPhotoUrls } from "@/lib/admin/cespiti-auth";
+import {
+  requireCespitiAccess,
+  withListPhotoThumbUrls,
+} from "@/lib/admin/cespiti-auth";
 import { createFixedAssetHandlingDuplicates } from "@/lib/admin/cespiti-mutations";
 
 interface CreateBody extends FixedAssetInput {
@@ -51,10 +54,10 @@ export async function GET(request: Request) {
 
   try {
     const assets = await listFixedAssets(access.supabase, parseListOptions(request));
-    const [assetsWithPhotos, onSale] = await Promise.all([
-      withPhotoUrls(access.supabase, assets),
-      listAssetsOnSale(access.supabase).catch(() => [] as string[]),
-    ]);
+    const assetsWithPhotos = withListPhotoThumbUrls(assets);
+    const onSale = await listAssetsOnSale(access.supabase).catch(
+      () => [] as string[],
+    );
     const selling = new Set(onSale);
     return NextResponse.json({
       success: true,
