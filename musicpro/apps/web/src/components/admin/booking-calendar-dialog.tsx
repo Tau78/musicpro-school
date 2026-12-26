@@ -266,13 +266,27 @@ export function BookingCalendarDialog({
     priceChanged &&
     parsedTotalPrice != null &&
     parsedTotalPrice > (booking?.total_price_eur ?? 0);
-  const creditCost = creditsForBookingPrice(computedPrice);
+  const effectivePriceEurForCredits =
+    mode === "create"
+      ? (parseAdminTotalPriceEur(totalPriceEur) ?? computedPrice)
+      : (parsedTotalPrice ?? computedPrice);
+  const creditCost = creditsForBookingPrice(effectivePriceEurForCredits);
   const creditsToApply =
     creditAvailable == null
       ? 0
       : Math.round(Math.min(creditAvailable, creditCost) * 100) / 100;
   const creditsCoverEstimate =
     creditsToApply > 0 && creditsToApply + 0.001 >= creditCost;
+
+  const confirmEmailCreateHint = useMemo(() => {
+    if (useCredits && creditsCoverEstimate) {
+      return "Prenotazione confermata e pagata: l'email riporta l'addebito crediti sul totale.";
+    }
+    if (useCredits && creditsToApply > 0) {
+      return "Email di conferma con crediti già scalati; per il residuo serve «Aggiungi estremi per pagamento» o altro incasso.";
+    }
+    return "Conferma senza link di pagamento — solo se è già saldata fuori sistema o non va incassata online.";
+  }, [creditsCoverEstimate, creditsToApply, useCredits]);
 
   const isMusicaInsiemeCreate =
     mode === "create" && bookingKind === "musica_insieme";
@@ -376,10 +390,10 @@ export function BookingCalendarDialog({
         }
 
         const createTotal = parseAdminTotalPriceEur(totalPriceEur);
+        let bookingTotalEur = result.totalPriceEur ?? computedPrice;
         if (
           createTotal != null &&
-          Math.abs(createTotal - (result.totalPriceEur ?? computedPrice)) >
-            0.009
+          Math.abs(createTotal - bookingTotalEur) > 0.009
         ) {
           const pricePatch = await adminUpdateBooking(
             supabase,
@@ -400,13 +414,12 @@ export function BookingCalendarDialog({
             );
             return;
           }
+          bookingTotalEur = createTotal;
         }
 
         await requestBookingCalendarSync(result.bookingId);
 
-        const serverCost = creditsForBookingPrice(
-          result.totalPriceEur ?? computedPrice,
-        );
+        const serverCost = creditsForBookingPrice(bookingTotalEur);
         const creditsToDebit =
           useCredits && creditAvailable != null
             ? Math.round(Math.min(creditAvailable, serverCost) * 100) / 100
@@ -1035,8 +1048,7 @@ export function BookingCalendarDialog({
                   <span>
                     Invia email di conferma
                     <span className="mt-0.5 block text-xs text-neutral-500">
-                      Email con dettagli prenotazione, come se fosse già pagata e
-                      confermata.
+                      {confirmEmailCreateHint}
                     </span>
                   </span>
                 </label>
