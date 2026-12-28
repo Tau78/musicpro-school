@@ -15,3 +15,7 @@ Skill `/school` — user store `skills/school/` (MAP_REPO, MAP_DATA, RELEASE); p
 # Agent inbox
 
 A inizio sessione leggi `docs/AGENT_INBOX.md` (voci senza `✓ letto`). Pagamenti Nexi: anche `docs/NEXI_MIGRATION.md`.
+
+# Pulizia chat Cursor
+
+Skill `.cursor/skills/cursor-chat-purge/` — `npm run cursor-purge-chats` (opz. `--dry-run`, `--open-delete-dialog`). Script: `scripts/cursor/purge_old_agent_transcripts.sh`.

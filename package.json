@@ -32,6 +32,7 @@
     "setup:playwright-admin": "node scripts/setup-playwright-admin.mjs",
     "setup:playwright-e2e": "node scripts/setup-playwright-e2e.mjs",
     "vercel:cleanup": "bash scripts/vercel-cleanup.sh",
+    "cursor-purge-chats": "bash scripts/cursor/purge_old_agent_transcripts.sh",
     "import:ss-quotas": "node scripts/import-scuola-semplice-quotas.mjs",
     "import:supersaas": "node scripts/import-supersaas-bookings.mjs",
     "import:supersaas-users": "node scripts/import-supersaas-users.mjs",
