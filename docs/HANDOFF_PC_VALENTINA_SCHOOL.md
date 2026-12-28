@@ -58,6 +58,10 @@ Usa skill **`/school`** e `docs/AGENT_INBOX.md` del monorepo School.
 
 - Scorciatoia **MusicPro School Admin** → Chrome apre `https://school.musicproeventi.it/admin` su **desktop** e in **barra applicazioni** (SSH `MUSICPRO-VAL` / `192.168.1.39`). Script ripetibile: `scripts/pc-valentina/school-admin-shortcuts.ps1`.
 - Se l’icona in barra non compare subito: logout/login o riavvio Explorer sulla postazione.
+- **Chrome predefinito** (`https` → `ChromeHTML`). **Edge:** `msedge.exe` assente sul PC; script `scripts/pc-valentina/chrome-default-remove-edge.ps1`.
+- **Account Valentina** `valentinabellu82@gmail.com` — ruolo **`segreteria`** (già in DB), password reimpostata via service role. Copia locale (gitignored): `scripts/pc-valentina/.credentials.local`. Ripeti: `node scripts/pc-valentina/setup-segreteria-user.mjs <email>`.
+- **Chrome UX:** preferiti in barra (homepage + admin), ripristino sessione all’avvio. **PWA:** dopo deploy con `manifest.ts` + `sw.js`, usare «Installa MusicPro School» (alternativa a `--app` / collegamento manuale). Login sessione: `generate-login-link.mjs` + `open-login-link.ps1` sul PC (link monouso). Script batch: `chrome-school-pwa-bookmarks.ps1`.
+- **Avvio Windows:** collegamento in cartella Startup → admin **a schermo intero** (`chrome-school-startup-fullscreen.ps1`). Usa il profilo Chrome dove Valentina ha già fatto login con password.
 
 ### Accesso prodotto
 
