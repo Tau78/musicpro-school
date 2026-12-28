@@ -5,6 +5,7 @@ import { APP_NAME } from "@musicpro/shared";
 
 import { PasswordChangePrompt } from "@/components/auth/password-change-prompt";
 import { EdgeHistorySwipe } from "@/components/navigation/edge-history-swipe";
+import { RegisterServiceWorker } from "@/components/pwa/register-service-worker";
 import { StyleLoadGuard } from "@/components/style-load-guard";
 import { UsageLogProvider } from "@/components/usage/usage-log-provider";
 
@@ -180,6 +181,7 @@ export default function RootLayout({
         <PasswordChangePrompt />
         <UsageLogProvider />
         <EdgeHistorySwipe />
+        <RegisterServiceWorker />
         {children}
       </body>
     </html>
