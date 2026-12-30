@@ -418,6 +418,7 @@ export {
   associatoOnboardingRedirectPath,
   evaluateTutorAccessGate,
   hasTutorWards,
+  listTutorWardsUnpaidQuota,
 } from "./tutor-access";
 export type { TutorAccessGateEvaluation } from "./tutor-access";
 export {

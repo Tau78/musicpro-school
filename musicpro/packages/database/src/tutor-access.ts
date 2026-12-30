@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { listTutorWards, type TutorWardSummary } from "./members";
+import { currentFiscalYear } from "./quotas";
 import type { Database } from "./types/database";
 
 type TutorAccessClient = SupabaseClient<Database>;
@@ -146,4 +148,31 @@ export function associatoNeedsQuotaRenewalBanner(
     return false;
   }
   return gate.associatoFormOk;
+}
+
+/** Tutorati con quota associativa dell'anno fiscale non ancora versata. */
+export async function listTutorWardsUnpaidQuota(
+  client: TutorAccessClient,
+  tutorMemberId: string,
+  fiscalYear: number = currentFiscalYear(),
+): Promise<TutorWardSummary[]> {
+  const wards = await listTutorWards(client, tutorMemberId);
+  if (wards.length === 0) return [];
+
+  const unpaid: TutorWardSummary[] = [];
+  for (const ward of wards) {
+    const { data: ok, error } = await client.rpc("member_quota_ok", {
+      p_member_id: ward.id,
+      p_fiscal_year: fiscalYear,
+    });
+    if (error) {
+      throw new Error(
+        error.message || "Impossibile verificare le quote dei tutorati.",
+      );
+    }
+    if (!ok) {
+      unpaid.push(ward);
+    }
+  }
+  return unpaid;
 }

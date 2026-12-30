@@ -12,6 +12,7 @@ import {
   getLessonPackProgress,
   listMyEnrollmentWallets,
   listTutorWards,
+  listTutorWardsUnpaidQuota,
   todayInRome,
 } from "@musicpro/database";
 import { MemberRole } from "@musicpro/shared";
@@ -19,6 +20,7 @@ import { MemberRole } from "@musicpro/shared";
 import { AssociatePageShell } from "@/components/associate/associate-page-shell";
 import { MemberHome } from "@/components/associate/member-home";
 import { MemberQuotaAlert } from "@/components/associate/member-quota-alert";
+import { TutorWardQuotaBanner } from "@/components/associate/tutor-ward-quota-banner";
 import {
   deadlinePreviewFromFee,
 } from "@/components/associate/my-deadlines-card";
@@ -109,9 +111,10 @@ export default async function DashboardPage({ searchParams }: PageProps) {
       />
     ) : null;
 
-  const [membershipStatus, tutorWards] = await Promise.all([
+  const [membershipStatus, tutorWards, unpaidWardQuotas] = await Promise.all([
     getMembershipStatus(supabase, member.id).catch(() => null),
     listTutorWards(supabase, member.id).catch(() => []),
+    listTutorWardsUnpaidQuota(supabase, member.id).catch(() => []),
   ]);
   const incompleteWard = tutorWards.find(
     (ward) => ward.isEnrollmentDraft || !String(ward.taxCode || "").trim(),
@@ -142,6 +145,22 @@ export default async function DashboardPage({ searchParams }: PageProps) {
       />
     ) : null;
 
+  const tutorWardQuotaBanner =
+    !isStaffUiView(ui.view) &&
+    membershipStatus &&
+    unpaidWardQuotas.length > 0 ? (
+      <TutorWardQuotaBanner
+        tutorFirstName={member.firstName}
+        fiscalYear={membershipStatus.fiscalYear}
+        wards={unpaidWardQuotas}
+        href={
+          isLessonsModuleEnabled()
+            ? "/dashboard/rette"
+            : "/dashboard/impostazioni#tutorati"
+        }
+      />
+    ) : null;
+
   const quotaRenewalBanner =
     !isStaffUiView(ui.view) && membershipStatus?.needsQuotaRenewalBanner ? (
       <MemberQuotaAlert
@@ -168,6 +187,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
         {paymentNotice}
         {lessonsOffNotice}
         {anagraficaBanner}
+        {tutorWardQuotaBanner}
         {quotaRenewalBanner}
         <TeacherHome
           firstName={member.firstName}
@@ -290,6 +310,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
         {paymentNotice}
         {lessonsOffNotice}
         {anagraficaBanner}
+        {tutorWardQuotaBanner}
         {quotaRenewalBanner}
         <MemberHome
           firstName={member.firstName}

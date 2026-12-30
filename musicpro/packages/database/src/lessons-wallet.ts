@@ -1830,6 +1830,65 @@ export async function canViewMyLessonFees(
   return canView;
 }
 
+/** Quote associative non versate per i membri famiglia, anche senza iscrizione a corso. */
+async function listUnpaidQuotaRowsForMembers(
+  client: WalletClient,
+  memberIds: string[],
+  existing: Map<string, LessonFeeRow>,
+): Promise<LessonFeeRow[]> {
+  if (memberIds.length === 0) return [];
+
+  const year = currentFiscalYear();
+  const withQuotaOpen = new Set(
+    [...existing.values()]
+      .filter((row) => row.kind === "quota")
+      .map((row) => row.memberId),
+  );
+  const candidates = memberIds.filter((id) => !withQuotaOpen.has(id));
+  if (candidates.length === 0) return [];
+
+  const { data: paidRows, error: paidError } = await client
+    .from("member_annual_quotas")
+    .select("member_id")
+    .in("member_id", candidates)
+    .eq("fiscal_year", year)
+    .not("paid_at", "is", null);
+  if (paidError) {
+    throw new Error(paidError.message || "Impossibile verificare le quote.");
+  }
+  const paid = new Set((paidRows ?? []).map((row) => row.member_id));
+  const unpaidIds = candidates.filter((mid) => !paid.has(mid));
+  if (unpaidIds.length === 0) return [];
+
+  const today = todayInRome();
+  const members = await loadMembersById(client, unpaidIds);
+  const rows: LessonFeeRow[] = [];
+  for (const mid of unpaidIds) {
+    const member = members.get(mid);
+    if (!member) continue;
+    const amountEur = await resolveQuotaAmountEur(client, mid);
+    rows.push({
+      id: `quota:${mid}`,
+      courseEnrollmentId: null,
+      memberId: mid,
+      courseId: null,
+      kind: "quota",
+      status: "aperta",
+      amountEur,
+      remainingEur: amountEur,
+      dueOn: today,
+      lastDunningAt: null,
+      dunningCount: 0,
+      note: null,
+      studentLabel: memberLabel(member.last_name, member.first_name),
+      tutorLabel: tutorLabel(member),
+      courseName: "Quota",
+      teacherLabel: "",
+    });
+  }
+  return rows;
+}
+
 /** Rette aperte/parziali per l'associato e i minori della stessa famiglia (RLS own/ward). */
 export async function listMyOpenLessonFees(
   client: WalletClient,
@@ -1850,6 +1909,14 @@ export async function listMyOpenLessonFees(
     for (const fee of list) {
       feeById.set(fee.id, fee);
     }
+  }
+
+  for (const row of await listUnpaidQuotaRowsForMembers(
+    client,
+    memberIds,
+    feeById,
+  )) {
+    feeById.set(row.id, row);
   }
 
   return [...feeById.values()].sort((a, b) => {
