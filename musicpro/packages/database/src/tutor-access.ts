@@ -118,3 +118,32 @@ export async function evaluateTutorAccessGate(
     onboardingComplete,
   };
 }
+
+export type AssociatoOnboardingRedirect = "/onboarding/tutore" | "/onboarding";
+
+/**
+ * Redirect obbligatorio verso onboarding (anagrafica/tutore).
+ * La quota dell'anno in corso mancante non blocca `/dashboard`: banner in home.
+ * L'anno fiscale segue `currentFiscalYear()` (Europe/Rome), quindi dal 1/1 si riattiva da solo.
+ */
+export function associatoOnboardingRedirectPath(
+  gate: TutorAccessGateEvaluation,
+): AssociatoOnboardingRedirect | null {
+  if (gate.hasTutorWards && !gate.tutorFormOk) {
+    return "/onboarding/tutore";
+  }
+  if (!gate.hasTutorWards && !gate.associatoFormOk) {
+    return "/onboarding";
+  }
+  return null;
+}
+
+/** Banner rinnovo quota in dashboard (associato con anagrafica ok, quota anno corrente non versata). */
+export function associatoNeedsQuotaRenewalBanner(
+  gate: TutorAccessGateEvaluation,
+): boolean {
+  if (gate.canSkipOwnQuota || gate.quotaOk) {
+    return false;
+  }
+  return gate.associatoFormOk;
+}

@@ -27,9 +27,5 @@ export default async function OnboardingHubPage() {
     redirect("/onboarding/form");
   }
 
-  if (!status.quotaPaid) {
-    redirect("/onboarding/quota");
-  }
-
   redirect("/dashboard");
 }

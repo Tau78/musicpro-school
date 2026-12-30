@@ -414,6 +414,8 @@ export {
 } from "./members";
 export type { TutorWardSummary, OwnProfilePatch } from "./members";
 export {
+  associatoNeedsQuotaRenewalBanner,
+  associatoOnboardingRedirectPath,
   evaluateTutorAccessGate,
   hasTutorWards,
 } from "./tutor-access";

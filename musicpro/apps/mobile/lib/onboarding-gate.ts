@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
+  associatoOnboardingRedirectPath,
   currentFiscalYear,
   evaluateTutorAccessGate,
   type Database,
@@ -40,21 +41,10 @@ export async function evaluateOnboardingGate(
     currentFiscalYear(),
   );
 
-  if (gate.onboardingComplete) {
-    return { required: false, webPath: null };
+  const redirectPath = associatoOnboardingRedirectPath(gate);
+  if (redirectPath) {
+    return { required: true, webPath: redirectPath };
   }
 
-  if (gate.hasTutorWards) {
-    return { required: true, webPath: "/onboarding/tutore" };
-  }
-
-  if (!gate.associatoFormOk) {
-    return { required: true, webPath: "/onboarding/form" };
-  }
-
-  if (!gate.quotaOk) {
-    return { required: true, webPath: "/onboarding/quota" };
-  }
-
-  return { required: true, webPath: "/onboarding" };
+  return { required: false, webPath: null };
 }

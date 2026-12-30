@@ -1,7 +1,11 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 
-import { currentFiscalYear, evaluateTutorAccessGate } from "@musicpro/database";
+import {
+  associatoOnboardingRedirectPath,
+  currentFiscalYear,
+  evaluateTutorAccessGate,
+} from "@musicpro/database";
 
 import { MemberRole, type MemberRoleValue } from "@musicpro/shared";
 
@@ -161,9 +165,7 @@ export async function updateSession(request: NextRequest) {
       const isAssociato = roles.includes(MemberRole.Associato);
       const skipCheck = shouldSkipOnboardingCheck(roles);
 
-      // Associati puri: form (CF+firma) + quota. Staff/docenti non bloccati.
-      // Tutore con tutorati: entra in dashboard anche senza quota propria, così
-      // può vedere i corsi del minore (la quota del minore non blocca la lettura).
+      // Associati: blocca solo anagrafica/tutore incompleti. Quota anno corrente → banner in dashboard.
       if (isAssociato && !skipCheck) {
         const gate = await evaluateTutorAccessGate(
           supabase,
@@ -171,11 +173,10 @@ export async function updateSession(request: NextRequest) {
           currentFiscalYear(),
         );
 
-        if (!gate.onboardingComplete) {
+        const onboardingRedirect = associatoOnboardingRedirectPath(gate);
+        if (onboardingRedirect) {
           const onboardingUrl = request.nextUrl.clone();
-          onboardingUrl.pathname = gate.hasTutorWards
-            ? "/onboarding/tutore"
-            : "/onboarding";
+          onboardingUrl.pathname = onboardingRedirect;
           onboardingUrl.search = "";
           return NextResponse.redirect(onboardingUrl);
         }

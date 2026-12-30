@@ -18,6 +18,7 @@ import { MemberRole } from "@musicpro/shared";
 
 import { AssociatePageShell } from "@/components/associate/associate-page-shell";
 import { MemberHome } from "@/components/associate/member-home";
+import { MemberQuotaAlert } from "@/components/associate/member-quota-alert";
 import {
   deadlinePreviewFromFee,
 } from "@/components/associate/my-deadlines-card";
@@ -141,6 +142,21 @@ export default async function DashboardPage({ searchParams }: PageProps) {
       />
     ) : null;
 
+  const quotaRenewalBanner =
+    !isStaffUiView(ui.view) && membershipStatus?.needsQuotaRenewalBanner ? (
+      <MemberQuotaAlert
+        variant="landing"
+        firstName={member.firstName}
+        fiscalYear={membershipStatus.fiscalYear}
+        formCompleted={membershipStatus.formCompleted}
+        canPayQuota={membershipStatus.canPayQuota}
+        quotaPaid={membershipStatus.quotaPaid}
+        quotaAmountEur={membershipStatus.quotaAmountEur}
+        canSkipOwnQuota={membershipStatus.canSkipOwnQuota}
+        returnPath="/dashboard"
+      />
+    ) : null;
+
   if (
     lessonsEnabled &&
     showTeacherLessons &&
@@ -152,6 +168,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
         {paymentNotice}
         {lessonsOffNotice}
         {anagraficaBanner}
+        {quotaRenewalBanner}
         <TeacherHome
           firstName={member.firstName}
           actorMemberId={member.id}
@@ -273,6 +290,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
         {paymentNotice}
         {lessonsOffNotice}
         {anagraficaBanner}
+        {quotaRenewalBanner}
         <MemberHome
           firstName={member.firstName}
           showNextLesson={isAllievo}
