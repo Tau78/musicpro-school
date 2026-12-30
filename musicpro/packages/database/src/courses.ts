@@ -2316,8 +2316,11 @@ export async function createTeacherExtraLesson(
       room_id: roomId,
       booking_id: bookingId,
       placement: "scheduled",
-      kind: freeRecovery ? "recupero" : "regular",
-      makeup_member_id: course.courseKind === "gruppo" ? enrollment.member_id : null,
+      kind: "regular",
+      makeup_member_id:
+        course.courseKind === "gruppo" && freeRecovery
+          ? enrollment.member_id
+          : null,
       free_recovery: freeRecovery,
     })
     .select("id")
