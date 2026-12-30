@@ -38,6 +38,8 @@ export type CourseLifecycleNotifyInput = {
   accounting?: LifecycleAccountingLine[];
   note?: string | null;
   familyMemberIds?: string[];
+  /** Se false, non invia email alle famiglie (solo staff). */
+  notifyFamily?: boolean;
 };
 
 function formatEur(value: number): string {
@@ -145,15 +147,56 @@ function familyEmailTitle(kind: LifecycleNotifyKind): string {
   }
 }
 
+function familyAccountingGuidance(rows: LifecycleAccountingLine[]): string {
+  if (rows.length === 0) {
+    return "Non risultano iscritti attivi al momento della chiusura.";
+  }
+  return rows
+    .map((row) => {
+      const parts: string[] = [`• ${row.studentLabel}:`];
+      if (row.creditBalance > 0) {
+        const n =
+          row.creditBalance === 1 ? "1 lezione" : `${row.creditBalance} lezioni`;
+        parts.push(
+          `hai ${n} a credito — passa in segreteria per il saldo o contattaci.`,
+        );
+      } else if (row.creditBalance < 0) {
+        const n = Math.abs(row.creditBalance);
+        parts.push(
+          `risultano ${n} ${n === 1 ? "lezione" : "lezioni"} da regolare con la segreteria.`,
+        );
+      }
+      if (row.openFeeCount > 0) {
+        parts.push(
+          `retta aperta ${formatEur(row.openFeesEur)} — puoi saldare dall’area Rette nell’app o in sede.`,
+        );
+      }
+      if (row.leftoverEurFamily > 0) {
+        parts.push(`acconto famiglia ${formatEur(row.leftoverEurFamily)}.`);
+      }
+      if (parts.length === 1) {
+        parts.push("nessun saldo economico aperto.");
+      }
+      return parts.join(" ");
+    })
+    .join("\n");
+}
+
 function familyCopy(input: CourseLifecycleNotifyInput): {
   subject: string;
   body: string;
 } | null {
   const course = input.courseName.trim() || "corso";
   if (input.kind === "close") {
+    const situazione = familyAccountingGuidance(input.accounting ?? []);
     return {
       subject: `Corso chiuso: ${course}`,
-      body: `Il corso «${course}» è stato chiuso${input.closedOn ? ` il ${input.closedOn}` : ""}.\nPer il saldo o le rette aperte vi contatterà la segreteria.`,
+      body: [
+        `Il corso «${course}» è stato chiuso${input.closedOn ? ` il ${input.closedOn}` : ""}.`,
+        "La programmazione delle lezioni future è terminata.",
+        "",
+        situazione,
+      ].join("\n"),
     };
   }
   if (input.kind === "remove_enrollment") {
@@ -191,6 +234,8 @@ export async function notifyCourseLifecycle(
       body: staff.body,
     });
   }
+
+  if (input.notifyFamily === false) return;
 
   const family = familyCopy(input);
   if (!family || !input.familyMemberIds?.length) return;

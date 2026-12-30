@@ -63,9 +63,20 @@ export function CourseLifecycleActions(props: {
   canCloseCourses: boolean;
   /** Dentro accordion: senza card e titolo duplicato. */
   embedded?: boolean;
+  /** Solo chiusura con saldo (panoramica). */
+  closeOnly?: boolean;
+  /** Chiusura già in panoramica: nascondila nell’accordion. */
+  suppressClose?: boolean;
 }): JSX.Element | null {
-  const { course, actorMemberId, isStaff, canCloseCourses, embedded = false } =
-    props;
+  const {
+    course,
+    actorMemberId,
+    isStaff,
+    canCloseCourses,
+    embedded = false,
+    closeOnly = false,
+    suppressClose = false,
+  } = props;
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const actor = useMemo(
@@ -81,6 +92,7 @@ export function CourseLifecycleActions(props: {
     canMutate &&
     isOpen &&
     (course.courseKind === "individuale" || course.courseKind === "online");
+  const showCloseForm = showClose && !(embedded && suppressClose);
   const activeEnrollments = course.enrollments.filter((row) => !row.leftAt);
   const showRemove =
     canMutate &&
@@ -90,6 +102,7 @@ export function CourseLifecycleActions(props: {
   const showRequest = !canMutate && isOpen;
 
   const [closedOn, setClosedOn] = useState(todayInRome);
+  const [notifyFamily, setNotifyFamily] = useState(true);
   const [requestNote, setRequestNote] = useState("");
   const [undoEvents, setUndoEvents] = useState<CourseLifecycleEvent[] | null>(
     canMutate ? null : [],
@@ -118,29 +131,46 @@ export function CourseLifecycleActions(props: {
     void loadUndo();
   }, [loadUndo, course.status]);
 
+  const loadAccounting = useCallback(
+    async (enrollmentId?: string): Promise<LifecycleAccountingRow[] | null> => {
+      try {
+        const rows = await getCourseAccountingSummary(
+          supabase,
+          course.id,
+          enrollmentId ? { enrollmentId } : undefined,
+        );
+        setAccounting(rows);
+        return rows;
+      } catch {
+        return null;
+      }
+    },
+    [course.id, supabase],
+  );
+
+  useEffect(() => {
+    if (showCloseForm && accounting === null) {
+      void loadAccounting();
+    }
+  }, [showCloseForm, accounting, loadAccounting]);
+
   const showUndo = canMutate && (undoEvents?.length ?? 0) > 0;
   const loadingUndo = canMutate && undoEvents === null;
   const hasActions =
-    showPause || showResume || showClose || showRemove || showRequest || showUndo;
+    showPause ||
+    showResume ||
+    showCloseForm ||
+    showRemove ||
+    showRequest ||
+    showUndo;
 
-  if (course.isTrial) return null;
-  if (!hasActions && !loadingUndo) return null;
+  const shouldRender = course.isTrial
+    ? false
+    : closeOnly
+      ? showCloseForm
+      : hasActions || loadingUndo;
 
-  async function loadAccounting(
-    enrollmentId?: string,
-  ): Promise<LifecycleAccountingRow[] | null> {
-    try {
-      const rows = await getCourseAccountingSummary(
-        supabase,
-        course.id,
-        enrollmentId ? { enrollmentId } : undefined,
-      );
-      setAccounting(rows);
-      return rows;
-    } catch {
-      return null;
-    }
-  }
+  if (!shouldRender) return null;
 
   function applyResult(result: CourseMutationResult, fallback: string) {
     if (!result.success) {
@@ -208,6 +238,7 @@ export function CourseLifecycleActions(props: {
       courseId: course.id,
       closedOn,
       actor,
+      notifyFamily,
     });
     setBusy(null);
     applyResult(result, "Impossibile chiudere il corso.");
@@ -279,7 +310,7 @@ export function CourseLifecycleActions(props: {
       ) : null}
 
       <div className="grid grid-cols-2 gap-3">
-        {undoEvents?.map((event) => (
+        {closeOnly ? null : undoEvents?.map((event) => (
           <div
             key={event.id}
             className="col-span-2 space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
@@ -300,7 +331,7 @@ export function CourseLifecycleActions(props: {
           </div>
         ))}
 
-        {showPause ? (
+        {closeOnly ? null : showPause ? (
           <div className="min-w-0">
             <p className="mb-1 text-xs text-neutral-500">Pausa</p>
             <button
@@ -314,7 +345,7 @@ export function CourseLifecycleActions(props: {
           </div>
         ) : null}
 
-        {showResume ? (
+        {closeOnly ? null : showResume ? (
           <div className="min-w-0">
             <p className="mb-1 text-xs text-neutral-500">Ripresa</p>
             <button
@@ -328,35 +359,13 @@ export function CourseLifecycleActions(props: {
           </div>
         ) : null}
 
-        {showClose ? (
+        {showCloseForm ? (
           <form
             onSubmit={(event) => void handleClose(event)}
-            className="col-span-2 grid grid-cols-2 gap-3"
+            className="col-span-2 space-y-3"
           >
-            <label className="min-w-0 text-sm">
-              <span className="mb-0.5 block text-xs text-neutral-500">
-                Data chiusura
-              </span>
-              <input
-                required
-                type="date"
-                value={closedOn}
-                disabled={busy != null}
-                onChange={(e) => setClosedOn(e.target.value)}
-                className={inputClass}
-              />
-            </label>
-            <div className="flex min-w-0 items-end">
-              <button
-                type="submit"
-                disabled={busy != null}
-                className="w-full rounded-lg border border-red-200 bg-white px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
-              >
-                {busy === "close" ? "Chiusura…" : "Chiudi corso"}
-              </button>
-            </div>
             {accounting ? (
-              <ul className="col-span-2 space-y-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              <ul className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
                 {accounting.length === 0 ? (
                   <li>Nessun iscritto attivo o rette aperte.</li>
                 ) : (
@@ -365,11 +374,47 @@ export function CourseLifecycleActions(props: {
                   ))
                 )}
               </ul>
-            ) : null}
+            ) : (
+              <p className="text-xs text-neutral-500">Caricamento saldo…</p>
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <label className="min-w-0 text-sm">
+                <span className="mb-0.5 block text-xs text-neutral-500">
+                  Data chiusura
+                </span>
+                <input
+                  required
+                  type="date"
+                  value={closedOn}
+                  disabled={busy != null}
+                  onChange={(e) => setClosedOn(e.target.value)}
+                  className={inputClass}
+                />
+              </label>
+              <label className="col-span-2 flex min-w-0 items-center gap-2 text-sm text-neutral-700">
+                <input
+                  type="checkbox"
+                  checked={notifyFamily}
+                  disabled={busy != null}
+                  onChange={(e) => setNotifyFamily(e.target.checked)}
+                  className="rounded border-neutral-300"
+                />
+                Invia email di chiusura con saldo (pagamento o ritiro credito)
+              </label>
+              <div className="col-span-2 flex min-w-0">
+                <button
+                  type="submit"
+                  disabled={busy != null}
+                  className="w-full rounded-lg bg-red-700 px-3 py-2 text-sm font-medium text-white hover:bg-red-700/90 disabled:opacity-50"
+                >
+                  {busy === "close" ? "Chiusura…" : "Chiudi corso"}
+                </button>
+              </div>
+            </div>
           </form>
         ) : null}
 
-        {showRemove ? (
+        {closeOnly ? null : showRemove ? (
           <div className="col-span-2 space-y-2">
             <p className="text-xs font-medium uppercase tracking-wide text-neutral-500">
               Rimuovi iscritto
@@ -411,7 +456,7 @@ export function CourseLifecycleActions(props: {
           </div>
         ) : null}
 
-        {showRequest ? (
+        {closeOnly ? null : showRequest ? (
           <form
             onSubmit={(event) => void handleRequest(event)}
             className="col-span-2 space-y-2"
@@ -443,8 +488,25 @@ export function CourseLifecycleActions(props: {
     </>
   );
 
-  if (embedded) {
-    return <div className="min-w-0">{body}</div>;
+  if (embedded || closeOnly) {
+    return (
+      <div className="min-w-0">
+        {closeOnly ? (
+          <section className="rounded-xl bg-white px-3.5 py-3 shadow-sm ring-1 ring-black/5">
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--brand)]">
+              Chiusura corso
+            </h3>
+            <p className="mb-3 text-sm text-neutral-600">
+              Termina la programmazione. Le lezioni dopo la data indicata vengono
+              annullate se non hanno presenze.
+            </p>
+            {body}
+          </section>
+        ) : (
+          body
+        )}
+      </div>
+    );
   }
 
   return (

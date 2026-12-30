@@ -796,7 +796,13 @@ export async function resumeCourse(
 
 export async function closeCourse(
   client: LifecycleClient,
-  input: { courseId: string; closedOn: string; actor: CourseLifecycleActor },
+  input: {
+    courseId: string;
+    closedOn: string;
+    actor: CourseLifecycleActor;
+    /** Default true: email alle famiglie con saldo/chiusura. */
+    notifyFamily?: boolean;
+  },
 ): Promise<CourseMutationResult> {
   const closedOn = input.closedOn.trim();
   if (!ISO_DATE_RE.test(closedOn)) {
@@ -893,6 +899,7 @@ export async function closeCourse(
     ),
     accounting,
     familyMemberIds: active.map((row) => row.memberId),
+    notifyFamily: input.notifyFamily !== false,
   });
   return ok(eventId);
 }
