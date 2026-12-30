@@ -337,7 +337,7 @@ async function computePreview(
   for (const lesson of candidates) {
     const course = courses.get(lesson.course_id);
     if (!course || course.is_trial) continue;
-    if (lesson.free_recovery) continue;
+    const isFreeRecovery = Boolean(lesson.free_recovery);
     const day = lesson.starts_at ? dateInRome(lesson.starts_at) : monthStart;
     const inNaturalMonth = lesson.starts_at
       ? lesson.starts_at >= startUtc && lesson.starts_at < endUtc
@@ -384,34 +384,38 @@ async function computePreview(
         warnings.push(`${course.name}: manca la tariffa di insegnamento.`);
       } else if (unit === "per_head_per_lesson") {
         if (present > 0) {
-          const amount = toEur(rate * present);
+          const amount = isFreeRecovery ? 0 : toEur(rate * present);
           minutesTeaching += minutes;
           lines.push({
             kind: "insegnamento",
             lessonId: lesson.id,
             courseId: course.id,
             occurredOn: day,
-            description: `${course.name} · ${present} present${present === 1 ? "e" : "i"}`,
+            description: isFreeRecovery
+              ? `${course.name} · recupero gratuito · ${present} present${present === 1 ? "e" : "i"}`
+              : `${course.name} · ${present} present${present === 1 ? "e" : "i"}`,
             minutes,
             quantity: present,
-            unitEur: rate,
+            unitEur: isFreeRecovery ? 0 : rate,
             amountEur: amount,
             sortOrder: sort++,
             isManual: false,
           });
         }
       } else if (present > 0) {
-        const amount = toEur(rate * hours);
+        const amount = isFreeRecovery ? 0 : toEur(rate * hours);
         minutesTeaching += minutes;
         lines.push({
           kind: "insegnamento",
           lessonId: lesson.id,
           courseId: course.id,
           occurredOn: day,
-          description: course.name,
+          description: isFreeRecovery
+            ? `${course.name} · recupero gratuito`
+            : course.name,
           minutes,
           quantity: hours,
-          unitEur: rate,
+          unitEur: isFreeRecovery ? 0 : rate,
           amountEur: amount,
           sortOrder: sort++,
           isManual: false,
@@ -425,7 +429,11 @@ async function computePreview(
         row.role === "coordinatore" &&
         coversDate(row.starts_on, row.ends_on, day),
     );
-    if (coordinator?.member_id === teacherMemberId && present > 0) {
+    if (
+      coordinator?.member_id === teacherMemberId &&
+      present > 0 &&
+      !isFreeRecovery
+    ) {
       const coordRate = coordType ? ownRates.get(coordType.id) ?? 0 : 0;
       if (coordRate <= 0) {
         warnings.push(`${course.name}: manca la tariffa Coordinamento.`);

@@ -83,6 +83,7 @@ function lessonWhenLabel(lesson: Lesson): string {
 }
 
 function compactStatusBadge(lesson: Lesson): string | null {
+  if (lesson.freeRecovery) return "Recupero gratuito";
   if (lesson.parkedReason === "cancellata_scuola") return "Festività";
   if (lesson.parkedReason === "giustificato") return "Saltata";
   if (lesson.placement === "da_piazzare") return "Da piazzare";
