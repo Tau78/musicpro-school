@@ -758,7 +758,8 @@ export function LessonFeesPanel({
             Registra incasso
           </legend>
           <p className="text-sm text-neutral-600">
-            L’importo si spalma in FIFO su tutte le rette aperte della famiglia.
+            L’incasso va sulle rette ancora aperte della famiglia, dalla più
+            vecchia alla più recente.
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block text-sm sm:col-span-2">

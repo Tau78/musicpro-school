@@ -62,6 +62,8 @@ Usa skill **`/school`** e `docs/AGENT_INBOX.md` del monorepo School.
 - **Account Valentina** `valentinabellu82@gmail.com` — ruolo **`segreteria`** (già in DB), password reimpostata via service role. Copia locale (gitignored): `scripts/pc-valentina/.credentials.local`. Ripeti: `node scripts/pc-valentina/setup-segreteria-user.mjs <email>`.
 - **Chrome UX:** preferiti in barra (homepage + admin), ripristino sessione all’avvio. **PWA:** dopo deploy con `manifest.ts` + `sw.js`, usare «Installa MusicPro School» (alternativa a `--app` / collegamento manuale). Login sessione: `generate-login-link.mjs` + `open-login-link.ps1` sul PC (link monouso). Script batch: `chrome-school-pwa-bookmarks.ps1`.
 - **Avvio Windows:** collegamento in cartella Startup → admin **a schermo intero** (`chrome-school-startup-fullscreen.ps1`). Usa il profilo Chrome dove Valentina ha già fatto login con password.
+- **Chrome / «Benvenuto Cervellone»:** il saluto veniva dall’account Google `cervellonegenova@gmail.com` nel browser (non da School). Profilo Chrome rinominato **Valentina**, account Google rimossi da Chrome (`patch-chrome-profile-segreteria.mjs`). Login School resta `valentinabellu82@gmail.com` → in admin deve comparire **Ciao Valentina**.
+- **Avatar Windows:** `MusicPro-School-user-448.jpg` in `C:\Users\Public\` + registro account picture (PNG spesso non compare in login Win11).
 
 ### Accesso prodotto
 
