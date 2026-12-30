@@ -134,6 +134,8 @@ export function CourseDetailView({
     !course.isTrial &&
     (course.status === "attivo" || course.status === "in_pausa") &&
     (course.courseKind === "individuale" || course.courseKind === "online");
+  /** Docente: chiusura solo in accordion Ciclo vita in fondo pagina. */
+  const showCloseCourseAtTop = showCloseCourse && isStaff;
 
   const courseDetailBasePath = isStaff
     ? "/admin/lezioni/corsi"
@@ -302,13 +304,14 @@ export function CourseDetailView({
         <>
       {!course.isTrial ? <CourseEconomicBalance course={course} /> : null}
 
-      {showCloseCourse && actorMemberId ? (
+      {showCloseCourseAtTop && actorMemberId ? (
         <CourseLifecycleActions
           course={course}
           actorMemberId={actorMemberId}
           isStaff={isStaff}
           canCloseCourses={isStaff || canCloseCourses}
           closeOnly
+          hideAccountingPreview
         />
       ) : null}
 
@@ -540,7 +543,8 @@ export function CourseDetailView({
               isStaff={isStaff}
               canCloseCourses={isStaff || canCloseCourses}
               embedded
-              suppressClose={showCloseCourse}
+              suppressClose={showCloseCourseAtTop}
+              hideAccountingPreview
             />
           ) : null}
           {showTransferTitular ? (

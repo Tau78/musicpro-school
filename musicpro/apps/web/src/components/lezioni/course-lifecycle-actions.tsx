@@ -67,6 +67,8 @@ export function CourseLifecycleActions(props: {
   closeOnly?: boolean;
   /** Chiusura già in panoramica: nascondila nell’accordion. */
   suppressClose?: boolean;
+  /** Saldo già in «Saldo economico» sulla panoramica. */
+  hideAccountingPreview?: boolean;
 }): JSX.Element | null {
   const {
     course,
@@ -76,6 +78,7 @@ export function CourseLifecycleActions(props: {
     embedded = false,
     closeOnly = false,
     suppressClose = false,
+    hideAccountingPreview = false,
   } = props;
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
@@ -150,10 +153,10 @@ export function CourseLifecycleActions(props: {
   );
 
   useEffect(() => {
-    if (showCloseForm && accounting === null) {
+    if (showCloseForm && !hideAccountingPreview && accounting === null) {
       void loadAccounting();
     }
-  }, [showCloseForm, accounting, loadAccounting]);
+  }, [showCloseForm, hideAccountingPreview, accounting, loadAccounting]);
 
   const showUndo = canMutate && (undoEvents?.length ?? 0) > 0;
   const loadingUndo = canMutate && undoEvents === null;
@@ -365,19 +368,32 @@ export function CourseLifecycleActions(props: {
             onSubmit={(event) => void handleClose(event)}
             className="col-span-2 space-y-3"
           >
-            {accounting ? (
-              <ul className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                {accounting.length === 0 ? (
-                  <li>Nessun iscritto attivo o rette aperte.</li>
-                ) : (
-                  accounting.map((row) => (
-                    <li key={row.enrollmentId}>{accountingLine(row)}</li>
-                  ))
-                )}
-              </ul>
-            ) : (
-              <p className="text-xs text-neutral-500">Caricamento saldo…</p>
-            )}
+            {embedded && !suppressClose ? (
+              <div className="space-y-1">
+                <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                  Chiusura corso
+                </p>
+                <p className="text-sm text-neutral-600">
+                  Termina la programmazione. Le lezioni dopo la data indicata
+                  vengono annullate se non hanno presenze.
+                </p>
+              </div>
+            ) : null}
+            {!hideAccountingPreview ? (
+              accounting ? (
+                <ul className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                  {accounting.length === 0 ? (
+                    <li>Nessun iscritto attivo o rette aperte.</li>
+                  ) : (
+                    accounting.map((row) => (
+                      <li key={row.enrollmentId}>{accountingLine(row)}</li>
+                    ))
+                  )}
+                </ul>
+              ) : (
+                <p className="text-xs text-neutral-500">Caricamento saldo…</p>
+              )
+            ) : null}
             <div className="grid grid-cols-2 gap-3">
               <label className="min-w-0 text-sm">
                 <span className="mb-0.5 block text-xs text-neutral-500">
@@ -420,7 +436,7 @@ export function CourseLifecycleActions(props: {
             <p className="text-xs font-medium uppercase tracking-wide text-neutral-500">
               Rimuovi iscritto
             </p>
-            {accounting ? (
+            {!hideAccountingPreview && accounting ? (
               <ul className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
                 {accounting.length === 0 ? (
                   <li>Nessun iscritto attivo o rette aperte.</li>
