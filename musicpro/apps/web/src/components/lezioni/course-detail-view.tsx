@@ -30,10 +30,12 @@ import { LessonCalendarDetailDialog } from "@/components/lezioni/lesson-calendar
 import { LessonModalDialog } from "@/components/lezioni/lesson-modal-dialog";
 import { TransferTitularForm } from "@/components/lezioni/transfer-titular-form";
 import { TrialActions } from "@/components/lezioni/trial-actions";
+import { CourseEconomicBalance } from "@/components/lezioni/course-economic-balance";
+import { CoursePaymentsPanel } from "@/components/lezioni/course-payments-panel";
 import { CourseProgrammingPanel } from "@/components/lezioni/course-programming-panel";
 import type { CourseLessonProgrammingHint } from "@/components/lezioni/load-course-page-data";
 
-type CourseDetailTab = "panoramica" | "programmazione";
+type CourseDetailTab = "panoramica" | "programmazione" | "pagamenti";
 
 function courseDetailTabClass(active: boolean): string {
   return [
@@ -125,6 +127,13 @@ export function CourseDetailView({
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
   const [detailTab, setDetailTab] = useState<CourseDetailTab>("panoramica");
   const showProgrammingTab = !course.isTrial;
+  const showPaymentsTab = !course.isTrial && isStaff && Boolean(actorMemberId);
+  const showCloseCourse =
+    canMutate &&
+    (isStaff || canCloseCourses) &&
+    !course.isTrial &&
+    (course.status === "attivo" || course.status === "in_pausa") &&
+    (course.courseKind === "individuale" || course.courseKind === "online");
 
   const courseDetailBasePath = isStaff
     ? "/admin/lezioni/corsi"
@@ -244,6 +253,17 @@ export function CourseDetailView({
             >
               Programmazione
             </button>
+            {showPaymentsTab ? (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={detailTab === "pagamenti"}
+                className={courseDetailTabClass(detailTab === "pagamenti")}
+                onClick={() => setDetailTab("pagamenti")}
+              >
+                Pagamenti
+              </button>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -252,6 +272,13 @@ export function CourseDetailView({
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 shadow-sm ring-1 ring-amber-100">
           Approva dalla Coda
         </p>
+      ) : null}
+
+      {detailTab === "pagamenti" && showPaymentsTab && actorMemberId ? (
+        <CoursePaymentsPanel
+          courseId={course.id}
+          actorMemberId={actorMemberId}
+        />
       ) : null}
 
       {detailTab === "programmazione" && showProgrammingTab ? (
@@ -273,6 +300,18 @@ export function CourseDetailView({
 
       {detailTab === "panoramica" ? (
         <>
+      {!course.isTrial ? <CourseEconomicBalance course={course} /> : null}
+
+      {showCloseCourse && actorMemberId ? (
+        <CourseLifecycleActions
+          course={course}
+          actorMemberId={actorMemberId}
+          isStaff={isStaff}
+          canCloseCourses={isStaff || canCloseCourses}
+          closeOnly
+        />
+      ) : null}
+
       {canEditStaff || canEditTeacher ? (
         <CourseEditSection
           course={course}
@@ -501,6 +540,7 @@ export function CourseDetailView({
               isStaff={isStaff}
               canCloseCourses={isStaff || canCloseCourses}
               embedded
+              suppressClose={showCloseCourse}
             />
           ) : null}
           {showTransferTitular ? (

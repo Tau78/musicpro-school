@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { listTutorWards, type TutorWardSummary } from "./members";
+import { currentFiscalYear } from "./quotas";
 import type { Database } from "./types/database";
 
 type TutorAccessClient = SupabaseClient<Database>;
@@ -117,4 +119,60 @@ export async function evaluateTutorAccessGate(
     canSkipOwnQuota,
     onboardingComplete,
   };
+}
+
+export type AssociatoOnboardingRedirect = "/onboarding/tutore" | "/onboarding";
+
+/**
+ * Redirect obbligatorio verso onboarding (anagrafica/tutore).
+ * La quota dell'anno in corso mancante non blocca `/dashboard`: banner in home.
+ * L'anno fiscale segue `currentFiscalYear()` (Europe/Rome), quindi dal 1/1 si riattiva da solo.
+ */
+export function associatoOnboardingRedirectPath(
+  gate: TutorAccessGateEvaluation,
+): AssociatoOnboardingRedirect | null {
+  if (gate.hasTutorWards && !gate.tutorFormOk) {
+    return "/onboarding/tutore";
+  }
+  if (!gate.hasTutorWards && !gate.associatoFormOk) {
+    return "/onboarding";
+  }
+  return null;
+}
+
+/** Banner rinnovo quota in dashboard (associato con anagrafica ok, quota anno corrente non versata). */
+export function associatoNeedsQuotaRenewalBanner(
+  gate: TutorAccessGateEvaluation,
+): boolean {
+  if (gate.canSkipOwnQuota || gate.quotaOk) {
+    return false;
+  }
+  return gate.associatoFormOk;
+}
+
+/** Tutorati con quota associativa dell'anno fiscale non ancora versata. */
+export async function listTutorWardsUnpaidQuota(
+  client: TutorAccessClient,
+  tutorMemberId: string,
+  fiscalYear: number = currentFiscalYear(),
+): Promise<TutorWardSummary[]> {
+  const wards = await listTutorWards(client, tutorMemberId);
+  if (wards.length === 0) return [];
+
+  const unpaid: TutorWardSummary[] = [];
+  for (const ward of wards) {
+    const { data: ok, error } = await client.rpc("member_quota_ok", {
+      p_member_id: ward.id,
+      p_fiscal_year: fiscalYear,
+    });
+    if (error) {
+      throw new Error(
+        error.message || "Impossibile verificare le quote dei tutorati.",
+      );
+    }
+    if (!ok) {
+      unpaid.push(ward);
+    }
+  }
+  return unpaid;
 }

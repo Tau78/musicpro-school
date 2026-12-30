@@ -66,7 +66,7 @@ export async function loadCourseLessons(
   const { data, error } = await client
     .from("lessons")
     .select(
-      "id, course_id, sequence_number, starts_at, ends_at, room_id, booking_id, placement, cancelled_at, kind, recovered_from_lesson_id, makeup_member_id, parked_reason, original_starts_at, created_at, updated_at",
+      "id, course_id, sequence_number, starts_at, ends_at, room_id, booking_id, placement, cancelled_at, kind, recovered_from_lesson_id, makeup_member_id, parked_reason, original_starts_at, free_recovery, created_at, updated_at",
     )
     .eq("course_id", courseId)
     .is("cancelled_at", null)
@@ -91,6 +91,7 @@ export async function loadCourseLessons(
     makeupMemberId: row.makeup_member_id,
     parkedReason: row.parked_reason,
     originalStartsAt: row.original_starts_at,
+    freeRecovery: Boolean(row.free_recovery),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }));

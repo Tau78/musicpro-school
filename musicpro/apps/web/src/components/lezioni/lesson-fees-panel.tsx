@@ -24,7 +24,7 @@ import { SettingsPageHeader } from "@/components/admin/settings-page-chrome";
 import { createClient } from "@/lib/supabase/client";
 
 type StatusFilter = "default" | "open" | "paid" | "all";
-type CollectionMethod = "bonifico" | "altro";
+type CollectionMethod = "bonifico" | "contanti" | "altro";
 
 const inputClass =
   "w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:border-[var(--brand)] focus:outline-none focus:ring-1 focus:ring-[var(--brand)] disabled:bg-neutral-50 disabled:text-neutral-500";
@@ -119,6 +119,12 @@ export function LessonFeesPanel({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [waiveId, setWaiveId] = useState<string | null>(null);
   const [waiveNote, setWaiveNote] = useState("");
+  const [collectRowId, setCollectRowId] = useState<string | null>(null);
+  const [rowCollectAmount, setRowCollectAmount] = useState("");
+  const [rowCollectDate, setRowCollectDate] = useState(todayInRome);
+  const [rowCollectMethod, setRowCollectMethod] =
+    useState<CollectionMethod>("bonifico");
+  const [rowCollectCro, setRowCollectCro] = useState("");
   const [bulkBusy, setBulkBusy] = useState(false);
 
   const [collectQuery, setCollectQuery] = useState("");
@@ -326,6 +332,61 @@ export function LessonFeesPanel({
     if (historyMemberId) {
       await loadHistory(historyMemberId);
     }
+  }
+
+  function openRowCollect(row: LessonFeeRow) {
+    setWaiveId(null);
+    setWaiveNote("");
+    setCollectRowId(row.id);
+    setRowCollectAmount(
+      row.remainingEur.toFixed(2).replace(".", ","),
+    );
+    setRowCollectDate(todayInRome());
+    setRowCollectMethod("bonifico");
+    setRowCollectCro("");
+    setError(null);
+  }
+
+  async function handleRowCollect(row: LessonFeeRow) {
+    const amount = parseEuroAmount(rowCollectAmount);
+    if (amount == null) {
+      setError("Inserisci un importo in euro maggiore di zero.");
+      return;
+    }
+    if (row.kind === "pack" && !row.courseEnrollmentId) {
+      setError("Manca l'iscrizione al corso per questa retta pack.");
+      return;
+    }
+
+    setBusyId(row.id);
+    setError(null);
+    setNotice(null);
+
+    const result = await registerFamilyCollection(supabase, {
+      memberId: row.memberId,
+      enrollmentId: row.courseEnrollmentId ?? undefined,
+      amountEur: amount,
+      method: rowCollectMethod,
+      paidOn: rowCollectDate,
+      note:
+        row.kind === "quota"
+          ? "Incasso quota da elenco rette"
+          : `Incasso ${row.courseName || "pacchetto"} da elenco rette`,
+      cro: rowCollectCro.trim() || undefined,
+      actorMemberId,
+    });
+
+    setBusyId(null);
+
+    if (!result.success) {
+      setError(result.errorMessage ?? "Impossibile registrare l’incasso.");
+      return;
+    }
+
+    setCollectRowId(null);
+    setRowCollectAmount("");
+    setRowCollectCro("");
+    await afterSuccessfulCollection(result.id);
   }
 
   async function handleCollect(e: React.FormEvent) {
@@ -562,7 +623,16 @@ export function LessonFeesPanel({
                           </button>
                           <button
                             type="button"
+                            onClick={() => openRowCollect(row)}
+                            disabled={busyId === row.id}
+                            className="text-sm font-medium text-[var(--brand)] hover:underline disabled:opacity-50"
+                          >
+                            Incasso
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => {
+                              setCollectRowId(null);
                               setWaiveId(row.id);
                               setWaiveNote("");
                               setError(null);
@@ -573,6 +643,73 @@ export function LessonFeesPanel({
                             Abbuono
                           </button>
                         </div>
+                        {collectRowId === row.id ? (
+                          <div className="space-y-2 rounded-lg border border-neutral-200 bg-neutral-50 p-2">
+                            <div className="flex min-w-0 max-w-full flex-wrap gap-2">
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                value={rowCollectAmount}
+                                onChange={(e) =>
+                                  setRowCollectAmount(e.target.value)
+                                }
+                                placeholder="Importo €"
+                                className={`${inputClass} min-w-0 w-24`}
+                              />
+                              <input
+                                type="date"
+                                value={rowCollectDate}
+                                onChange={(e) =>
+                                  setRowCollectDate(e.target.value)
+                                }
+                                className={`${inputClass} min-w-0 w-[9.5rem]`}
+                              />
+                              <select
+                                value={rowCollectMethod}
+                                onChange={(e) =>
+                                  setRowCollectMethod(
+                                    e.target.value as CollectionMethod,
+                                  )
+                                }
+                                className={`${inputClass} min-w-0 w-28`}
+                              >
+                                <option value="bonifico">Bonifico</option>
+                                <option value="contanti">Contanti</option>
+                                <option value="altro">Altro</option>
+                              </select>
+                              {rowCollectMethod === "bonifico" ? (
+                                <input
+                                  value={rowCollectCro}
+                                  onChange={(e) =>
+                                    setRowCollectCro(e.target.value)
+                                  }
+                                  placeholder="CRO"
+                                  className={`${inputClass} min-w-0 flex-1`}
+                                />
+                              ) : null}
+                            </div>
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                onClick={() => void handleRowCollect(row)}
+                                disabled={busyId === row.id}
+                                className="btn-brand rounded-lg px-3 py-1.5 text-xs font-medium disabled:opacity-50"
+                              >
+                                {busyId === row.id ? "…" : "Registra"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCollectRowId(null);
+                                  setRowCollectCro("");
+                                }}
+                                className="text-xs text-neutral-600 hover:underline"
+                              >
+                                Annulla
+                              </button>
+                            </div>
+                          </div>
+                        ) : null}
                         {waiveId === row.id ? (
                           <div className="space-y-2 rounded-lg border border-neutral-200 bg-neutral-50 p-2">
                             <input
@@ -716,18 +853,21 @@ export function LessonFeesPanel({
                 className={inputClass}
               >
                 <option value="bonifico">Bonifico</option>
+                <option value="contanti">Contanti</option>
                 <option value="altro">Altro</option>
               </select>
             </label>
-            <label className="block text-sm">
-              <span className="mb-1 block text-neutral-600">CRO</span>
-              <input
-                value={collectCro}
-                onChange={(e) => setCollectCro(e.target.value)}
-                placeholder="Opzionale"
-                className={inputClass}
-              />
-            </label>
+            {collectMethod === "bonifico" ? (
+              <label className="block text-sm">
+                <span className="mb-1 block text-neutral-600">CRO</span>
+                <input
+                  value={collectCro}
+                  onChange={(e) => setCollectCro(e.target.value)}
+                  placeholder="Opzionale"
+                  className={inputClass}
+                />
+              </label>
+            ) : null}
             <label className="block text-sm sm:col-span-2">
               <span className="mb-1 block text-neutral-600">Nota</span>
               <input

@@ -20,6 +20,7 @@ import {
   type AttendanceToastLesson,
 } from "@/components/lezioni/attendance-toast-stack";
 import { TeacherAbsenceOpenButton } from "@/components/lezioni/teacher-absent-actions";
+import { TeacherExtraLessonOpenButton } from "@/components/lezioni/teacher-extra-lesson-dialog";
 import {
   CollapsibleHomeSection,
   UpcomingLessonsSection,
@@ -113,6 +114,18 @@ export function TeacherHome({
           Ciao, {firstName}
         </h1>
         <p className="mt-1 text-sm text-neutral-600">La tua giornata in scuola</p>
+        <div className="mt-3 flex min-w-0 max-w-full flex-wrap gap-2">
+          <TeacherAbsenceOpenButton
+            actorMemberId={actorMemberId}
+            isStaff={false}
+          />
+          {data.courses.length > 0 ? (
+            <TeacherExtraLessonOpenButton
+              actorMemberId={actorMemberId}
+              rooms={data.rooms}
+            />
+          ) : null}
+        </div>
       </div>
 
       {showAttendanceToasts ? (
@@ -151,13 +164,6 @@ export function TeacherHome({
           lesson,
         }))}
       />
-
-      <div>
-        <TeacherAbsenceOpenButton
-          actorMemberId={actorMemberId}
-          isStaff={false}
-        />
-      </div>
 
       <HomeSection
         title="Da piazzare"

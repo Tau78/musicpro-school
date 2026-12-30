@@ -33,7 +33,7 @@ export type PrepaidPackRow = {
 
 export function LessonFeePayButton({
   fee,
-  label = "Paga",
+  label = "Versa",
   prominent = false,
 }: {
   fee: LessonFeeRow;

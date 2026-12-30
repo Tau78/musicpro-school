@@ -25,7 +25,7 @@ type LessonRow = Database["public"]["Tables"]["lessons"]["Row"];
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const LESSON_COLUMNS =
-  "id, course_id, sequence_number, starts_at, ends_at, room_id, booking_id, placement, cancelled_at, kind, recovered_from_lesson_id, makeup_member_id, parked_reason, original_starts_at, created_at, updated_at";
+  "id, course_id, sequence_number, starts_at, ends_at, room_id, booking_id, placement, cancelled_at, kind, recovered_from_lesson_id, makeup_member_id, parked_reason, original_starts_at, free_recovery, created_at, updated_at";
 
 export type ListLessonsCalendarOptions = {
   titularMemberId?: string;
@@ -120,6 +120,7 @@ function mapLesson(row: LessonRow): Lesson {
     makeupMemberId: row.makeup_member_id,
     parkedReason: row.parked_reason,
     originalStartsAt: row.original_starts_at,
+    freeRecovery: Boolean(row.free_recovery),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -949,6 +950,7 @@ async function listHoldCardsInRange(
       makeupMemberId: null,
       parkedReason: null,
       originalStartsAt: null,
+      freeRecovery: false,
       createdAt: course.id,
       updatedAt: course.id,
       courseName: course.name,

@@ -414,8 +414,11 @@ export {
 } from "./members";
 export type { TutorWardSummary, OwnProfilePatch } from "./members";
 export {
+  associatoNeedsQuotaRenewalBanner,
+  associatoOnboardingRedirectPath,
   evaluateTutorAccessGate,
   hasTutorWards,
+  listTutorWardsUnpaidQuota,
 } from "./tutor-access";
 export type { TutorAccessGateEvaluation } from "./tutor-access";
 export {
@@ -689,6 +692,9 @@ export {
   placeLesson,
   retryPlaceLessonAtPlannedSlot,
   suggestPlaceLessonAlternatives,
+  suggestExtraLessonSlotAlternatives,
+  listTitularActiveEnrollments,
+  createTeacherExtraLesson,
   rejectCourse,
   repairAllCourseLessonCalendarTimes,
   repairCourseLessonCalendarTimes,
@@ -725,6 +731,7 @@ export type {
   ListCoursesOptions,
   PlaceLessonSuggestion,
   PlaceLessonSuggestionKind,
+  TitularEnrollmentOption,
 } from "./courses";
 export {
   listPendingLessonChangeRequests,
@@ -782,6 +789,7 @@ export {
   getEnrollmentWallet,
   getMemberLessonPaymentHistory,
   listEnrollmentWalletsForCourse,
+  listCoursePayments,
   listLessonFees,
   listMyEnrollmentWallets,
   listMyOpenLessonFees,
@@ -824,6 +832,8 @@ export type {
   LessonFeeKind,
   LessonFeeRow,
   LessonFeeStatus,
+  CoursePaymentReceiptSummary,
+  CoursePaymentRow,
   LessonPackPaymentHistoryRow,
   LessonPackPaymentMethod,
   MemberEnrollmentWallet,

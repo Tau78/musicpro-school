@@ -48,7 +48,7 @@ export type LessonRoster = {
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const LESSON_COLUMNS =
-  "id, course_id, sequence_number, starts_at, ends_at, room_id, booking_id, placement, cancelled_at, kind, recovered_from_lesson_id, makeup_member_id, parked_reason, original_starts_at, created_at, updated_at";
+  "id, course_id, sequence_number, starts_at, ends_at, room_id, booking_id, placement, cancelled_at, kind, recovered_from_lesson_id, makeup_member_id, parked_reason, original_starts_at, free_recovery, created_at, updated_at";
 
 const ATTENDANCE_STATUSES = new Set<AttendanceStatus>([
   "presente",
@@ -86,6 +86,7 @@ function mapLesson(row: LessonRow): Lesson {
     makeupMemberId: row.makeup_member_id,
     parkedReason: row.parked_reason,
     originalStartsAt: row.original_starts_at,
+    freeRecovery: Boolean(row.free_recovery),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -513,6 +514,74 @@ export async function parkScheduledLesson(
   return ok(lessonId);
 }
 
+/** Annulla e rimuove dal calendario (non da recuperare). */
+export async function discardScheduledLessonBySchool(
+  client: AttendanceClient,
+  lessonId: string,
+): Promise<CourseMutationResult> {
+  if (lessonId.startsWith("hold:")) {
+    return fail("Non si può annullare un hold come lezione.");
+  }
+
+  const loaded = await loadLesson(client, lessonId);
+  if (loaded.errorMessage) return fail(loaded.errorMessage);
+  if (!loaded.lesson) return fail("Lezione non trovata.");
+
+  const lesson = loaded.lesson;
+  if (lesson.cancelledAt) {
+    return fail("La lezione è già annullata.");
+  }
+  if (lesson.placement !== "scheduled") {
+    return fail("Si possono annullare solo le lezioni in calendario.");
+  }
+
+  const { data: attendanceRows, error: attendanceError } = await client
+    .from("lesson_attendances")
+    .select("lesson_id")
+    .eq("lesson_id", lessonId)
+    .limit(1);
+  if (attendanceError) {
+    return fail(
+      attendanceError.message || "Impossibile verificare le presenze.",
+    );
+  }
+  if ((attendanceRows ?? []).length > 0) {
+    return fail(
+      "Lezione già presenziata: sblocca la presenza prima di annullarla.",
+    );
+  }
+
+  if (lesson.bookingId) {
+    const cancelError = await cancelHoldBooking(client, lesson.bookingId);
+    if (cancelError) return fail(cancelError);
+  }
+
+  const nowIso = new Date().toISOString();
+  const { error } = await client
+    .from("lessons")
+    .update({
+      cancelled_at: nowIso,
+      starts_at: null,
+      ends_at: null,
+      booking_id: null,
+      room_id: null,
+      parked_reason: null,
+    })
+    .eq("id", lessonId);
+
+  if (error) {
+    return fail(error.message || "Impossibile annullare la lezione.");
+  }
+
+  void notifyLessonScheduleChange(client, {
+    lessonId,
+    kind: "cancelled",
+    notifyTeachers: true,
+  }).catch(() => undefined);
+
+  return ok(lessonId);
+}
+
 export async function saveLessonAttendance(
   client: AttendanceClient,
   input: {
@@ -787,7 +856,10 @@ export async function cancelLessonAsSchool(
     return fail("Solo il titolare o lo staff possono cancellare la lezione.");
   }
 
-  return parkScheduledLesson(client, lessonId, "cancellata_scuola");
+  if (actor.isStaff) {
+    return parkScheduledLesson(client, lessonId, "cancellata_scuola");
+  }
+  return discardScheduledLessonBySchool(client, lessonId);
 }
 
 export async function markTeacherAbsent(

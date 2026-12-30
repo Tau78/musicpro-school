@@ -248,7 +248,7 @@ async function computePreview(
   const { data: lessonRows, error: lessonError } = await client
     .from("lessons")
     .select(
-      "id, course_id, starts_at, ends_at, kind, placement, cancelled_at",
+      "id, course_id, starts_at, ends_at, kind, placement, cancelled_at, free_recovery",
     )
     .eq("placement", "scheduled")
     .is("cancelled_at", null)
@@ -267,7 +267,7 @@ async function computePreview(
     const { data } = await client
       .from("lessons")
       .select(
-        "id, course_id, starts_at, ends_at, kind, placement, cancelled_at",
+        "id, course_id, starts_at, ends_at, kind, placement, cancelled_at, free_recovery",
       )
       .in("id", extraIds)
       .eq("placement", "scheduled")
@@ -337,6 +337,7 @@ async function computePreview(
   for (const lesson of candidates) {
     const course = courses.get(lesson.course_id);
     if (!course || course.is_trial) continue;
+    if (lesson.free_recovery) continue;
     const day = lesson.starts_at ? dateInRome(lesson.starts_at) : monthStart;
     const inNaturalMonth = lesson.starts_at
       ? lesson.starts_at >= startUtc && lesson.starts_at < endUtc

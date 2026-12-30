@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
   currentFiscalYear,
+  associatoNeedsQuotaRenewalBanner,
   evaluateTutorAccessGate,
   type Database,
   listAnnualQuotaSettings,
@@ -26,6 +27,8 @@ export interface MembershipStatus {
   tutorFormOk: boolean;
   /** Dashboard / gate: associato completo oppure tutore con tutorati. */
   onboardingComplete: boolean;
+  /** Home/dashboard: quota anno fiscale corrente da versare (rinnovo dal 1/1). */
+  needsQuotaRenewalBanner: boolean;
   /** Iscrizione ok in app ma modulo FTP/PDF non inviato per l'anno in corso. */
   formalEnrollmentModuleMissing: boolean;
   quotaAmountEur: number | null;
@@ -174,6 +177,7 @@ export async function getMembershipStatus(
     hasTutorWards: tutorGate.hasTutorWards,
     tutorFormOk: tutorGate.tutorFormOk,
     onboardingComplete: tutorGate.onboardingComplete,
+    needsQuotaRenewalBanner: associatoNeedsQuotaRenewalBanner(tutorGate),
     formalEnrollmentModuleMissing:
       formCompleted && quotaPaid && formalEnrollmentModuleMissing,
     quotaAmountEur: setting?.amountEur ?? null,

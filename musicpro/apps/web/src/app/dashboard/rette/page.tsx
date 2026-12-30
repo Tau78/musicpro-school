@@ -37,9 +37,7 @@ export default async function DashboardRettePage({ searchParams }: PageProps) {
   const ui = await redirectForUiView(member.roles, "/dashboard/rette");
 
   const lessonsEnabled = isLessonsModuleEnabled();
-  const feesAccess = lessonsEnabled
-    ? await getMyLessonFeesAccess(supabase, member.id)
-    : { canView: false, openFees: [] };
+  const feesAccess = await getMyLessonFeesAccess(supabase, member.id);
   const canViewFees = feesAccess.canView;
 
   const params = await searchParams;
@@ -141,10 +139,10 @@ export default async function DashboardRettePage({ searchParams }: PageProps) {
           </div>
         ) : null}
 
-        {lessonsEnabled && canViewFees && !loadError ? (
+        {canViewFees && !loadError ? (
           <MyLessonFeesPanel
             fees={fees}
-            prepaidPacks={prepaidPacks}
+            prepaidPacks={lessonsEnabled ? prepaidPacks : []}
             paymentComplete={paymentComplete}
           />
         ) : null}

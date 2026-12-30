@@ -1312,7 +1312,7 @@ export async function registerFamilyCollection(
      */
     enrollmentId?: string;
     amountEur: number;
-    method: "bonifico" | "altro";
+    method: "bonifico" | "contanti" | "altro";
     paidOn: string;
     note?: string;
     cro?: string;
@@ -1332,7 +1332,11 @@ export async function registerFamilyCollection(
   if (!ISO_DATE_RE.test(input.paidOn)) {
     return fail("La data di pagamento non è valida.");
   }
-  if (input.method !== "bonifico" && input.method !== "altro") {
+  if (
+    input.method !== "bonifico" &&
+    input.method !== "contanti" &&
+    input.method !== "altro"
+  ) {
     return fail("Metodo di pagamento non valido.");
   }
 
@@ -1830,6 +1834,65 @@ export async function canViewMyLessonFees(
   return canView;
 }
 
+/** Quote associative non versate per i membri famiglia, anche senza iscrizione a corso. */
+async function listUnpaidQuotaRowsForMembers(
+  client: WalletClient,
+  memberIds: string[],
+  existing: Map<string, LessonFeeRow>,
+): Promise<LessonFeeRow[]> {
+  if (memberIds.length === 0) return [];
+
+  const year = currentFiscalYear();
+  const withQuotaOpen = new Set(
+    [...existing.values()]
+      .filter((row) => row.kind === "quota")
+      .map((row) => row.memberId),
+  );
+  const candidates = memberIds.filter((id) => !withQuotaOpen.has(id));
+  if (candidates.length === 0) return [];
+
+  const { data: paidRows, error: paidError } = await client
+    .from("member_annual_quotas")
+    .select("member_id")
+    .in("member_id", candidates)
+    .eq("fiscal_year", year)
+    .not("paid_at", "is", null);
+  if (paidError) {
+    throw new Error(paidError.message || "Impossibile verificare le quote.");
+  }
+  const paid = new Set((paidRows ?? []).map((row) => row.member_id));
+  const unpaidIds = candidates.filter((mid) => !paid.has(mid));
+  if (unpaidIds.length === 0) return [];
+
+  const today = todayInRome();
+  const members = await loadMembersById(client, unpaidIds);
+  const rows: LessonFeeRow[] = [];
+  for (const mid of unpaidIds) {
+    const member = members.get(mid);
+    if (!member) continue;
+    const amountEur = await resolveQuotaAmountEur(client, mid);
+    rows.push({
+      id: `quota:${mid}`,
+      courseEnrollmentId: null,
+      memberId: mid,
+      courseId: null,
+      kind: "quota",
+      status: "aperta",
+      amountEur,
+      remainingEur: amountEur,
+      dueOn: today,
+      lastDunningAt: null,
+      dunningCount: 0,
+      note: null,
+      studentLabel: memberLabel(member.last_name, member.first_name),
+      tutorLabel: tutorLabel(member),
+      courseName: "Quota",
+      teacherLabel: "",
+    });
+  }
+  return rows;
+}
+
 /** Rette aperte/parziali per l'associato e i minori della stessa famiglia (RLS own/ward). */
 export async function listMyOpenLessonFees(
   client: WalletClient,
@@ -1852,10 +1915,185 @@ export async function listMyOpenLessonFees(
     }
   }
 
+  for (const row of await listUnpaidQuotaRowsForMembers(
+    client,
+    memberIds,
+    feeById,
+  )) {
+    feeById.set(row.id, row);
+  }
+
   return [...feeById.values()].sort((a, b) => {
     const byDue = a.dueOn.localeCompare(b.dueOn);
     if (byDue !== 0) return byDue;
     return a.studentLabel.localeCompare(b.studentLabel, "it");
+  });
+}
+
+export type CoursePaymentReceiptSummary = {
+  id: string;
+  code: string;
+  issuedOn: string;
+  status: "emessa" | "sostituita" | "annullata";
+  emailedAt: string | null;
+};
+
+export type CoursePaymentRow = {
+  paymentId: string;
+  memberId: string;
+  studentLabel: string;
+  amountEur: number;
+  allocatedEur: number;
+  method: LessonPackPaymentMethod;
+  paidOn: string | null;
+  createdAt: string;
+  note: string | null;
+  cro: string | null;
+  lessonsCovered: number;
+  receipt: CoursePaymentReceiptSummary | null;
+};
+
+/** Incassi allocati su rette di questo corso. */
+export async function listCoursePayments(
+  client: WalletClient,
+  courseId: string,
+): Promise<CoursePaymentRow[]> {
+  const cid = courseId.trim();
+  if (!cid) return [];
+
+  const { data: fees, error: feeError } = await client
+    .from("lesson_fees")
+    .select("id, member_id")
+    .eq("course_id", cid);
+  if (feeError) {
+    throw new Error(feeError.message || "Impossibile caricare le rette del corso.");
+  }
+  const feeRows = fees ?? [];
+  if (feeRows.length === 0) return [];
+
+  const feeIds = feeRows.map((row) => row.id);
+  const feeMemberById = new Map(feeRows.map((row) => [row.id, row.member_id]));
+
+  const { data: allocations, error: allocError } = await client
+    .from("lesson_fee_allocations")
+    .select("payment_id, fee_id, amount_eur")
+    .in("fee_id", feeIds);
+  if (allocError) {
+    throw new Error(
+      allocError.message || "Impossibile caricare le allocazioni pagamento.",
+    );
+  }
+  if (!allocations?.length) return [];
+
+  const allocatedByPayment = new Map<
+    string,
+    { amountEur: number; memberId: string }
+  >();
+  for (const row of allocations) {
+    const paymentId = row.payment_id;
+    const prev = allocatedByPayment.get(paymentId);
+    const add = Number(row.amount_eur);
+    const memberId = feeMemberById.get(row.fee_id) ?? "";
+    if (!prev) {
+      allocatedByPayment.set(paymentId, { amountEur: add, memberId });
+    } else {
+      prev.amountEur += add;
+      if (!prev.memberId && memberId) prev.memberId = memberId;
+    }
+  }
+
+  const paymentIds = [...allocatedByPayment.keys()];
+  const [paymentsRes, receiptsRes, ledgerRes] = await Promise.all([
+    client
+      .from("lesson_pack_payments")
+      .select(
+        "id, member_id, amount_eur, method, paid_on, created_at, note, cro, status",
+      )
+      .in("id", paymentIds)
+      .eq("status", "completed")
+      .order("created_at", { ascending: false }),
+    client
+      .from("fiscal_receipts")
+      .select("id, payment_id, code, issued_on, status, emailed_at")
+      .in("payment_id", paymentIds)
+      .eq("status", "emessa"),
+    client
+      .from("lesson_credit_ledger")
+      .select("lesson_payment_id, delta")
+      .eq("course_id", cid)
+      .in("lesson_payment_id", paymentIds)
+      .eq("kind", "pack"),
+  ]);
+
+  if (paymentsRes.error) {
+    throw new Error(
+      paymentsRes.error.message || "Impossibile caricare gli incassi.",
+    );
+  }
+  if (receiptsRes.error) {
+    throw new Error(
+      receiptsRes.error.message || "Impossibile caricare le ricevute.",
+    );
+  }
+  if (ledgerRes.error) {
+    throw new Error(
+      ledgerRes.error.message || "Impossibile caricare i crediti lezione.",
+    );
+  }
+
+  const receiptByPayment = new Map(
+    (receiptsRes.data ?? []).map((row) => [
+      row.payment_id,
+      {
+        id: row.id,
+        code: row.code,
+        issuedOn: row.issued_on,
+        status: row.status as CoursePaymentReceiptSummary["status"],
+        emailedAt: row.emailed_at,
+      },
+    ]),
+  );
+
+  const lessonsByPayment = new Map<string, number>();
+  for (const row of ledgerRes.data ?? []) {
+    const pid = row.lesson_payment_id;
+    if (!pid) continue;
+    const delta = Number(row.delta);
+    if (delta <= 0) continue;
+    lessonsByPayment.set(pid, (lessonsByPayment.get(pid) ?? 0) + delta);
+  }
+
+  const memberIds = [
+    ...new Set((paymentsRes.data ?? []).map((row) => row.member_id)),
+  ];
+  const { data: members } = await client
+    .from("members")
+    .select("id, first_name, last_name")
+    .in("id", memberIds);
+  const labels = new Map(
+    (members ?? []).map((row) => [
+      row.id,
+      `${row.last_name} ${row.first_name}`.trim(),
+    ]),
+  );
+
+  return (paymentsRes.data ?? []).map((row) => {
+    const alloc = allocatedByPayment.get(row.id);
+    const lessons = lessonsByPayment.get(row.id) ?? 0;
+    return {
+      paymentId: row.id,
+      memberId: row.member_id,
+      studentLabel: labels.get(row.member_id) || "Allievo",
+      amountEur: Number(row.amount_eur),
+      allocatedEur: Math.round((alloc?.amountEur ?? 0) * 100) / 100,
+      method: row.method,
+      paidOn: row.paid_on,
+      createdAt: row.created_at,
+      note: row.note,
+      cro: row.cro,
+      lessonsCovered: lessons,
+      receipt: receiptByPayment.get(row.id) ?? null,
+    };
   });
 }
 

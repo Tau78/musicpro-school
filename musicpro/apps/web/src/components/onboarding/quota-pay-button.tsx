@@ -12,7 +12,7 @@ interface QuotaPayButtonProps {
 
 export function QuotaPayButton({
   disabled = false,
-  label = "Paga quota associativa",
+  label = "Versa quota associativa",
   className = "rounded-lg bg-[var(--brand)] px-5 py-2.5 text-sm font-medium text-white hover:bg-[var(--brand)]/90 disabled:opacity-60",
   returnPath,
 }: QuotaPayButtonProps) {

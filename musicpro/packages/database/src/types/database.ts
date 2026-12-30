@@ -1773,6 +1773,7 @@ export interface Database {
             | "docente_assente"
             | null;
           original_starts_at: string | null;
+          free_recovery: boolean;
           created_at: string;
           updated_at: string;
         };
@@ -1795,6 +1796,7 @@ export interface Database {
             | "docente_assente"
             | null;
           original_starts_at?: string | null;
+          free_recovery?: boolean;
         };
         Update: Partial<Database["public"]["Tables"]["lessons"]["Insert"]>;
         Relationships: [];

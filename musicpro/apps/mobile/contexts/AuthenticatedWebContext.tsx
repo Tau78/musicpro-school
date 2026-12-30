@@ -10,7 +10,10 @@ import {
 import { useRouter, useSegments } from "expo-router";
 
 import { AuthenticatedWebSheet } from "@/components/authenticated-web-sheet";
-import { evaluateOnboardingGate } from "@/lib/onboarding-gate";
+import {
+  evaluateOnboardingGate,
+  type QuotaAttentionKind,
+} from "@/lib/onboarding-gate";
 import { createClient } from "@/lib/supabase";
 
 import { useAuth } from "@/contexts/AuthContext";
@@ -27,6 +30,9 @@ type AuthenticatedWebContextValue = {
   refreshOnboardingGate: () => Promise<void>;
   onboardingRequired: boolean;
   onboardingWebPath: string | null;
+  needsQuotaAttention: boolean;
+  quotaAttentionWebPath: string | null;
+  quotaAttentionKind: QuotaAttentionKind | null;
 };
 
 const AuthenticatedWebContext =
@@ -56,17 +62,29 @@ export function AuthenticatedWebProvider({ children }: { children: ReactNode }) 
   const [onboardingWebPath, setOnboardingWebPath] = useState<string | null>(
     null,
   );
+  const [needsQuotaAttention, setNeedsQuotaAttention] = useState(false);
+  const [quotaAttentionWebPath, setQuotaAttentionWebPath] = useState<
+    string | null
+  >(null);
+  const [quotaAttentionKind, setQuotaAttentionKind] =
+    useState<QuotaAttentionKind | null>(null);
 
   const refreshOnboardingGate = useCallback(async () => {
     if (!member?.id || !session) {
       setOnboardingRequired(false);
       setOnboardingWebPath(null);
+      setNeedsQuotaAttention(false);
+      setQuotaAttentionWebPath(null);
+      setQuotaAttentionKind(null);
       return;
     }
 
     const gate = await evaluateOnboardingGate(supabase, member.id, roles);
     setOnboardingRequired(gate.required);
     setOnboardingWebPath(gate.webPath);
+    setNeedsQuotaAttention(gate.needsQuotaAttention);
+    setQuotaAttentionWebPath(gate.quotaAttentionWebPath);
+    setQuotaAttentionKind(gate.quotaAttentionKind);
   }, [member?.id, roles, session, supabase]);
 
   useEffect(() => {
@@ -122,22 +140,26 @@ export function AuthenticatedWebProvider({ children }: { children: ReactNode }) 
 
   const handleWebPathChange = useCallback(
     (path: string) => {
+      if (segments[0] !== "onboarding-gate" || !member?.id) {
+        return;
+      }
       if (
-        !member?.id ||
-        (!path.startsWith("/dashboard") && !path.startsWith("/onboarding"))
+        !path.startsWith("/dashboard") &&
+        !path.startsWith("/onboarding")
       ) {
         return;
       }
 
       void (async () => {
         const gate = await evaluateOnboardingGate(supabase, member.id, roles);
+        setOnboardingRequired(gate.required);
+        setOnboardingWebPath(gate.webPath);
+        setNeedsQuotaAttention(gate.needsQuotaAttention);
+        setQuotaAttentionWebPath(gate.quotaAttentionWebPath);
+        setQuotaAttentionKind(gate.quotaAttentionKind);
         if (!gate.required) {
-          setOnboardingRequired(false);
-          setOnboardingWebPath(null);
           closeWeb();
-          if (segments[0] === "onboarding-gate") {
-            router.replace("/(tabs)/dashboard");
-          }
+          router.replace("/(tabs)/dashboard");
         }
       })();
     },
@@ -156,6 +178,9 @@ export function AuthenticatedWebProvider({ children }: { children: ReactNode }) 
         const gate = await evaluateOnboardingGate(supabase, member.id, roles);
         setOnboardingRequired(gate.required);
         setOnboardingWebPath(gate.webPath);
+        setNeedsQuotaAttention(gate.needsQuotaAttention);
+        setQuotaAttentionWebPath(gate.quotaAttentionWebPath);
+        setQuotaAttentionKind(gate.quotaAttentionKind);
         if (!gate.required && segments[0] === "onboarding-gate") {
           router.replace("/(tabs)/dashboard");
         }
@@ -185,12 +210,18 @@ export function AuthenticatedWebProvider({ children }: { children: ReactNode }) 
       refreshOnboardingGate,
       onboardingRequired,
       onboardingWebPath,
+      needsQuotaAttention,
+      quotaAttentionWebPath,
+      quotaAttentionKind,
     }),
     [
       closeWeb,
+      needsQuotaAttention,
       onboardingRequired,
       onboardingWebPath,
       openAuthenticatedWeb,
+      quotaAttentionKind,
+      quotaAttentionWebPath,
       refreshOnboardingGate,
     ],
   );
