@@ -1312,7 +1312,7 @@ export async function registerFamilyCollection(
      */
     enrollmentId?: string;
     amountEur: number;
-    method: "bonifico" | "altro";
+    method: "bonifico" | "contanti" | "altro";
     paidOn: string;
     note?: string;
     cro?: string;
@@ -1332,7 +1332,11 @@ export async function registerFamilyCollection(
   if (!ISO_DATE_RE.test(input.paidOn)) {
     return fail("La data di pagamento non è valida.");
   }
-  if (input.method !== "bonifico" && input.method !== "altro") {
+  if (
+    input.method !== "bonifico" &&
+    input.method !== "contanti" &&
+    input.method !== "altro"
+  ) {
     return fail("Metodo di pagamento non valido.");
   }
 
