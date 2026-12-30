@@ -44,6 +44,7 @@ import {
   moveLesson,
   requestRoomBookingPaymentUrl,
   romeLocalInputToUtcIso,
+  currentFiscalYear,
   todayInRome,
 } from "@musicpro/database";
 import { MemberRole } from "@musicpro/shared";
@@ -204,7 +205,14 @@ function WeekNav({
 
 export default function DashboardScreen() {
   const router = useRouter();
-  const { openAuthenticatedWeb } = useAuthenticatedWeb();
+  const {
+    openAuthenticatedWeb,
+    needsQuotaAttention,
+    quotaAttentionWebPath,
+    quotaAttentionKind,
+    refreshOnboardingGate,
+  } = useAuthenticatedWeb();
+  const quotaFiscalYear = currentFiscalYear();
   const { member, roles, isLoading: authLoading } = useAuth();
   const supabase = useMemo(() => createClient(), []);
   const isDocente = roles.includes(MemberRole.Docente);
@@ -362,6 +370,7 @@ export default function DashboardScreen() {
       } finally {
         setLoading(false);
         setRefreshing(false);
+        void refreshOnboardingGate();
       }
     },
     [
@@ -371,6 +380,7 @@ export default function DashboardScreen() {
       lezioniWeekStart,
       manageSala,
       member?.id,
+      refreshOnboardingGate,
       salaWeekStart,
       supabase,
       today,
@@ -743,6 +753,26 @@ export default function DashboardScreen() {
           <Text style={styles.homeSubtitle}>
             Benvenuto nella tua area personale
           </Text>
+
+          {needsQuotaAttention && quotaAttentionWebPath ? (
+            <Pressable
+              style={styles.quotaBanner}
+              onPress={() =>
+                openAuthenticatedWeb(quotaAttentionWebPath, {
+                  title: "Quota associativa",
+                })
+              }
+            >
+              <Text style={styles.quotaBannerText}>
+                {quotaAttentionKind === "wards"
+                  ? `Ciao${member?.firstName ? ` ${member.firstName}` : ""}, ci sono quote associative ${quotaFiscalYear} da versare per i tutorati. È urgente.`
+                  : quotaAttentionKind === "both"
+                    ? `Ciao${member?.firstName ? ` ${member.firstName}` : ""}, devi versare quote associative ${quotaFiscalYear} (tua e tutorati).`
+                    : `Ciao${member?.firstName ? ` ${member.firstName}` : ""}, per proseguire devi versare la quota associativa ${quotaFiscalYear}.`}
+              </Text>
+              <Text style={styles.quotaBannerCta}>Vai a versare →</Text>
+            </Pressable>
+          ) : null}
 
           {isAllievo ? (
             <View style={styles.homeBlock}>
@@ -1404,6 +1434,26 @@ const styles = StyleSheet.create({
   flagBoxOn: { backgroundColor: "#1e3a5f" },
   flagTick: { color: "#fff", fontSize: 11, fontWeight: "700" },
   flagLabel: { fontSize: 13, color: "#222" },
+  quotaBanner: {
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 10,
+    backgroundColor: "#fffbeb",
+    borderWidth: 1,
+    borderColor: "#fcd34d",
+  },
+  quotaBannerText: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: "#78350f",
+    fontWeight: "500",
+  },
+  quotaBannerCta: {
+    marginTop: 8,
+    fontSize: 13,
+    color: "#1e3a5f",
+    fontWeight: "600",
+  },
   alertError: {
     marginTop: 16,
     padding: 12,

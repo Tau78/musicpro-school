@@ -142,6 +142,7 @@ export function CourseLifecycleActions(props: {
         setAccounting(rows);
         return rows;
       } catch {
+        setAccounting([]);
         return null;
       }
     },

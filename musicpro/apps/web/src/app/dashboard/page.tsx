@@ -153,11 +153,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
         tutorFirstName={member.firstName}
         fiscalYear={membershipStatus.fiscalYear}
         wards={unpaidWardQuotas}
-        href={
-          isLessonsModuleEnabled()
-            ? "/dashboard/rette"
-            : "/dashboard/impostazioni#tutorati"
-        }
+        href="/dashboard/rette"
       />
     ) : null;
 
