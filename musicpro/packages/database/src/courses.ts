@@ -195,6 +195,7 @@ export interface Lesson {
   makeupMemberId: string | null;
   parkedReason: LessonParkedReason | null;
   originalStartsAt: string | null;
+  freeRecovery: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -247,7 +248,7 @@ const ENROLLMENT_COLUMNS =
   "id, course_id, member_id, opening_prepaid_lessons, left_at, created_at, updated_at";
 
 const LESSON_COLUMNS =
-  "id, course_id, sequence_number, starts_at, ends_at, room_id, booking_id, placement, cancelled_at, kind, recovered_from_lesson_id, makeup_member_id, parked_reason, original_starts_at, created_at, updated_at";
+  "id, course_id, sequence_number, starts_at, ends_at, room_id, booking_id, placement, cancelled_at, kind, recovered_from_lesson_id, makeup_member_id, parked_reason, original_starts_at, free_recovery, created_at, updated_at";
 
 function fail(errorMessage: string, extras: Partial<CourseMutationResult> = {}): CourseMutationResult {
   return { success: false, errorMessage, ...extras };
@@ -354,6 +355,7 @@ function mapLesson(row: LessonRow): Lesson {
     makeupMemberId: row.makeup_member_id,
     parkedReason: row.parked_reason,
     originalStartsAt: row.original_starts_at,
+    freeRecovery: Boolean(row.free_recovery),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -2060,6 +2062,275 @@ export async function suggestPlaceLessonAlternatives(
   }
 
   return suggestions;
+}
+
+export type TitularEnrollmentOption = {
+  enrollmentId: string;
+  courseId: string;
+  courseName: string;
+  courseKind: CourseKind;
+  memberId: string;
+  studentLabel: string;
+  durationMinutes: number;
+  defaultRoomId: string | null;
+};
+
+export async function listTitularActiveEnrollments(
+  client: CoursesClient,
+  titularMemberId: string,
+): Promise<TitularEnrollmentOption[]> {
+  const courses = await listCourses(client, {
+    titularMemberId,
+    status: "attivo",
+  });
+  const out: TitularEnrollmentOption[] = [];
+  for (const course of courses) {
+    if (course.isTrial) continue;
+    const detail = await getCourse(client, course.id);
+    if (!detail) continue;
+    for (const enrollment of detail.enrollments) {
+      if (enrollment.leftAt) continue;
+      out.push({
+        enrollmentId: enrollment.id,
+        courseId: detail.id,
+        courseName: detail.name,
+        courseKind: detail.courseKind,
+        memberId: enrollment.memberId,
+        studentLabel: `${enrollment.lastName} ${enrollment.firstName}`.trim(),
+        durationMinutes: detail.durationMinutes,
+        defaultRoomId: detail.roomId,
+      });
+    }
+  }
+  out.sort((a, b) =>
+    a.studentLabel.localeCompare(b.studentLabel, "it"),
+  );
+  return out;
+}
+
+export async function suggestExtraLessonSlotAlternatives(
+  client: CoursesClient,
+  input: {
+    courseId: string;
+    roomId: string;
+    startsAt: string;
+    limit?: number;
+  },
+): Promise<PlaceLessonSuggestion[]> {
+  const course = await loadCourse(client, input.courseId);
+  if (!course || course.courseKind === "online" || course.status !== "attivo") {
+    return [];
+  }
+  const startsMs = Date.parse(input.startsAt);
+  if (!Number.isFinite(startsMs)) {
+    return [];
+  }
+  const startsAt = new Date(startsMs).toISOString();
+  const primaryRoomId = input.roomId;
+  const durationMinutes = course.durationMinutes;
+  const limit = input.limit ?? 6;
+  const rooms = await listRoomsForLessons(client);
+  const roomNameById = new Map(rooms.map((room) => [room.id, room.name]));
+  const suggestions: PlaceLessonSuggestion[] = [];
+  const seen = new Set<string>();
+
+  function pushSuggestion(
+    kind: PlaceLessonSuggestionKind,
+    roomId: string,
+    slotStart: string,
+    label: string,
+  ) {
+    if (suggestions.length >= limit) return;
+    const key = `${roomId}|${slotStart}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const roomName = roomNameById.get(roomId) ?? "Sala";
+    suggestions.push({
+      id: key,
+      kind,
+      roomId,
+      roomName,
+      startsAt: slotStart,
+      endsAt: addMinutesIso(slotStart, durationMinutes),
+      label,
+    });
+  }
+
+  for (const room of rooms) {
+    if (room.id === primaryRoomId) continue;
+    const free = await isLessonSlotAvailable(
+      client,
+      room.id,
+      startsAt,
+      durationMinutes,
+    );
+    if (free) {
+      pushSuggestion(
+        "same_time_other_room",
+        room.id,
+        startsAt,
+        `${room.name} · stesso orario`,
+      );
+    }
+  }
+
+  const offsets = [15, -15, 30, -30, 45, -45, 60, -60, 90, -90];
+  for (const minutes of offsets) {
+    if (suggestions.length >= limit) break;
+    const candidate = addMinutesIso(startsAt, minutes);
+    if (dateInRome(candidate) < todayInRome()) continue;
+    const free = await isLessonSlotAvailable(
+      client,
+      primaryRoomId,
+      candidate,
+      durationMinutes,
+    );
+    if (!free) continue;
+    const roomName = roomNameById.get(primaryRoomId) ?? "Sala";
+    const timeLabel = new Date(candidate).toLocaleString("it-IT", {
+      timeZone: "Europe/Rome",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    const sign = minutes > 0 ? "+" : "";
+    pushSuggestion(
+      "nearby_time_same_room",
+      primaryRoomId,
+      candidate,
+      `${roomName} · ${timeLabel} (${sign}${minutes} min)`,
+    );
+  }
+
+  return suggestions;
+}
+
+export async function createTeacherExtraLesson(
+  client: CoursesClient,
+  input: {
+    enrollmentId: string;
+    startsAt: string;
+    roomId: string | null;
+    freeRecovery?: boolean;
+    actor: LessonScheduleActor;
+  },
+): Promise<CourseMutationResult> {
+  const startsMs = Date.parse(input.startsAt);
+  if (!Number.isFinite(startsMs)) {
+    return fail("Data e ora della lezione non valide.");
+  }
+
+  const { data: enrollment, error: enrollError } = await client
+    .from("course_enrollments")
+    .select("id, course_id, member_id, left_at")
+    .eq("id", input.enrollmentId)
+    .maybeSingle();
+  if (enrollError || !enrollment) {
+    return fail(enrollError?.message || "Iscrizione non trovata.");
+  }
+  if (enrollment.left_at) {
+    return fail("L’allievo non è più iscritto al corso.");
+  }
+
+  const course = await loadCourse(client, enrollment.course_id);
+  if (!course || course.status !== "attivo" || course.isTrial) {
+    return fail("Corso non disponibile per lezioni extra.");
+  }
+  if (course.titularMemberId !== input.actor.memberId && !input.actor.isStaff) {
+    return fail("Solo il titolare del corso può aggiungere una lezione extra.");
+  }
+
+  const roomId = course.courseKind === "online" ? null : input.roomId;
+  if (course.courseKind !== "online" && !roomId) {
+    return fail("La sala è obbligatoria.");
+  }
+
+  let startsAt = new Date(startsMs).toISOString();
+  if (dateInRome(startsAt) < todayInRome()) {
+    return fail("Non si programma una lezione nel passato.");
+  }
+
+  if (roomId) {
+    startsAt = await alignLessonSlotToRoomGrid(
+      client,
+      roomId,
+      startsAt,
+      course.durationMinutes,
+    );
+    const free = await isLessonSlotAvailable(
+      client,
+      roomId,
+      startsAt,
+      course.durationMinutes,
+    );
+    if (!free) {
+      return fail("La sala non è libera in quell’orario.");
+    }
+  }
+
+  const endsAt = addMinutesIso(startsAt, course.durationMinutes);
+  let bookingId: string | null = null;
+
+  if (roomId) {
+    bookingId = await findAdoptableLessonBooking(client, {
+      roomId,
+      titularMemberId: course.titularMemberId,
+      startsAt,
+      endsAt,
+    });
+    if (!bookingId) {
+      const booked = await createLessonBooking(client, {
+        roomId,
+        memberId: course.titularMemberId,
+        startAt: startsAt,
+        endAt: endsAt,
+        title: await resolveLessonCalendarTitle(client, course.id),
+      });
+      if (!booked.bookingId) {
+        return fail(
+          booked.errorCode === "SLOT_TAKEN"
+            ? "La sala non è libera in quell’orario."
+            : booked.errorMessage || "Impossibile prenotare la sala.",
+        );
+      }
+      bookingId = booked.bookingId;
+    }
+  }
+
+  const { data: maxRow } = await client
+    .from("lessons")
+    .select("sequence_number")
+    .eq("course_id", course.id)
+    .order("sequence_number", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const sequenceNumber = (maxRow?.sequence_number ?? 0) + 1;
+
+  const freeRecovery = input.freeRecovery === true;
+  const { data: inserted, error: insertError } = await client
+    .from("lessons")
+    .insert({
+      course_id: course.id,
+      sequence_number: sequenceNumber,
+      starts_at: startsAt,
+      ends_at: endsAt,
+      room_id: roomId,
+      booking_id: bookingId,
+      placement: "scheduled",
+      kind: freeRecovery ? "recupero" : "regular",
+      makeup_member_id: course.courseKind === "gruppo" ? enrollment.member_id : null,
+      free_recovery: freeRecovery,
+    })
+    .select("id")
+    .single();
+
+  if (insertError || !inserted) {
+    if (bookingId) {
+      await cancelHoldBooking(client, bookingId);
+    }
+    return fail(insertError?.message || "Impossibile creare la lezione.");
+  }
+
+  return ok(inserted.id);
 }
 
 export async function getLessonById(

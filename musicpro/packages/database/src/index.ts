@@ -692,6 +692,9 @@ export {
   placeLesson,
   retryPlaceLessonAtPlannedSlot,
   suggestPlaceLessonAlternatives,
+  suggestExtraLessonSlotAlternatives,
+  listTitularActiveEnrollments,
+  createTeacherExtraLesson,
   rejectCourse,
   repairAllCourseLessonCalendarTimes,
   repairCourseLessonCalendarTimes,
@@ -728,6 +731,7 @@ export type {
   ListCoursesOptions,
   PlaceLessonSuggestion,
   PlaceLessonSuggestionKind,
+  TitularEnrollmentOption,
 } from "./courses";
 export {
   listPendingLessonChangeRequests,

@@ -106,7 +106,7 @@ const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const UNDO_MS = 24 * 60 * 60 * 1000;
 
 const LESSON_COLUMNS =
-  "id, course_id, sequence_number, starts_at, ends_at, room_id, booking_id, placement, cancelled_at, kind, recovered_from_lesson_id, makeup_member_id, parked_reason, original_starts_at, created_at, updated_at";
+  "id, course_id, sequence_number, starts_at, ends_at, room_id, booking_id, placement, cancelled_at, kind, recovered_from_lesson_id, makeup_member_id, parked_reason, original_starts_at, free_recovery, created_at, updated_at";
 
 function fail(
   errorMessage: string,
