@@ -8,11 +8,9 @@ import {
   listIntentsForTeacher,
   listLessonsInRange,
   listRoomsForLessons,
-  listUnplacedLessons,
   todayInRome,
   type CalendarLesson,
   type Course,
-  type Lesson,
 } from "@musicpro/database";
 
 import {
@@ -33,7 +31,6 @@ const PREVIEW = 4;
 export type TeacherHomeData = {
   attendance: CalendarLesson[];
   upcoming: CalendarLesson[];
-  unplaced: Lesson[];
   courses: Course[];
   coordinatedCount: number;
   enrollmentIntentCount: number;
@@ -46,7 +43,7 @@ export async function loadTeacherHomeData(
 ): Promise<TeacherHomeData> {
   const supabase = await createClient();
   const today = todayInRome();
-  const [past, upcoming, unplaced, courses, coordinated, enrollmentIntents, rooms, profile] =
+  const [past, upcoming, courses, coordinated, enrollmentIntents, rooms, profile] =
     await Promise.all([
     listLessonsInRange(supabase, {
       from: addRomeDays(today, -14),
@@ -58,7 +55,6 @@ export async function loadTeacherHomeData(
       to: addRomeDays(today, 14),
       titularMemberId: memberId,
     }),
-    listUnplacedLessons(supabase, { titularMemberId: memberId }),
     listCourses(supabase, { titularMemberId: memberId, status: "attivo" }),
     listCoordinatedCourses(supabase, memberId),
     listIntentsForTeacher(supabase).catch(() => []),
@@ -77,7 +73,6 @@ export async function loadTeacherHomeData(
     upcoming: upcoming.filter(
       (lesson) => lesson.startsAt && !lesson.id.startsWith("hold:"),
     ),
-    unplaced,
     courses,
     coordinatedCount: coordinated.length,
     enrollmentIntentCount: enrollmentIntents.filter(
@@ -164,31 +159,6 @@ export function TeacherHome({
           lesson,
         }))}
       />
-
-      <HomeSection
-        title="Da piazzare"
-        href="/lezioni/calendario"
-        count={data.unplaced.length}
-        empty="Nessuna lezione da mettere in calendario."
-      >
-        {data.unplaced.slice(0, PREVIEW).map((lesson) => {
-          const courseName =
-            data.courses.find((course) => course.id === lesson.courseId)?.name ??
-            "Corso";
-          return (
-            <HomeRow
-              key={lesson.id}
-              href={`/lezioni/corsi/${lesson.courseId}`}
-              title={`${courseName} · #${lesson.sequenceNumber}`}
-              meta={
-                lesson.placement === "da_recuperare"
-                  ? "Da recuperare — scegli data/ora dal calendario"
-                  : "Da piazzare — scegli data/ora dal calendario"
-              }
-            />
-          );
-        })}
-      </HomeSection>
 
       <CollapsibleHomeSection
         title="Corsi attivi"
