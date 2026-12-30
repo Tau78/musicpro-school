@@ -64,6 +64,7 @@ Usa skill **`/school`** e `docs/AGENT_INBOX.md` del monorepo School.
 - **Avvio Windows:** collegamento in cartella Startup → admin **a schermo intero** (`chrome-school-startup-fullscreen.ps1`). Usa il profilo Chrome dove Valentina ha già fatto login con password.
 - **Chrome / «Benvenuto Cervellone»:** il saluto veniva dall’account Google `cervellonegenova@gmail.com` nel browser (non da School). Profilo Chrome rinominato **Valentina**, account Google rimossi da Chrome (`patch-chrome-profile-segreteria.mjs`). Login School resta `valentinabellu82@gmail.com` → in admin deve comparire **Ciao Valentina**.
 - **Avatar Windows:** `MusicPro-School-user-448.jpg` in `C:\Users\Public\` + registro account picture (PNG spesso non compare in login Win11).
+- **Barra applicazioni (2026-12-30):** script `scripts/pc-valentina/pin-taskbar-segreteria.ps1` — **MusicPro School** (finestra app `/admin`) + **Scuola Semplice** (`https://musicproeventi.scuolasemplice.it/login`). Su Win11 il pin via cartella non basta: lo script usa verbo «Aggiungi alla barra» e refresh Explorer. Se il PC non è in LAN: copia lo script su `C:\Users\Public\` ed eseguilo loggati come **Vale**.
 
 ### Accesso prodotto
 
