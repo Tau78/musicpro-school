@@ -26,7 +26,7 @@ export function EnrollmentModuleSignClient({
 }) {
   const padRef = useRef<PayrollSignPadHandle>(null);
   const router = useRouter();
-  const [saving, setSaving] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [showNewSignature, setShowNewSignature] = useState(
@@ -40,7 +40,8 @@ export function EnrollmentModuleSignClient({
       setError("Disegna la firma sul riquadro prima di salvare.");
       return;
     }
-    setSaving(true);
+    setSubmitting(true);
+    setDone(true);
     try {
       const res = await fetch("/api/onboarding/enrollment-module", {
         method: "POST",
@@ -52,26 +53,26 @@ export function EnrollmentModuleSignClient({
         message?: string;
       };
       if (!res.ok || !data.success) {
+        setDone(false);
         setError(data.message || "Salvataggio non riuscito.");
-        setSaving(false);
         return;
       }
-      setDone(true);
-      setSaving(false);
       router.refresh();
     } catch {
+      setDone(false);
       setError("Errore di rete. Riprova.");
-      setSaving(false);
+    } finally {
+      setSubmitting(false);
     }
   }
 
   if (done) {
     return (
       <section className="rounded-xl border border-green-200 bg-green-50 p-6">
-        <h2 className="text-lg font-medium text-green-950">Modulo inviato</h2>
+        <h2 className="text-lg font-medium text-green-950">Modulo completato</h2>
         <p className="mt-2 text-sm text-green-900">
-          La firma è stata registrata. Riceverai il PDF via email; la segreteria
-          è stata avvisata.
+          Abbiamo registrato la tua firma. A breve riceverai via email il modulo
+          completo in PDF da conservare{submitting ? " (invio in corso…)" : ""}.
         </p>
         <Link
           href="/dashboard"
@@ -126,7 +127,7 @@ export function EnrollmentModuleSignClient({
               Firma con il dito o il mouse nel riquadro sotto (come sul modulo
               cartaceo).
             </p>
-            <PayrollSignPad ref={padRef} disabled={saving} />
+            <PayrollSignPad ref={padRef} disabled={submitting} />
             {existingSignatureData ? (
               <button
                 type="button"
@@ -144,11 +145,11 @@ export function EnrollmentModuleSignClient({
         {showNewSignature || !existingSignatureData ? (
           <button
             type="button"
-            disabled={saving}
+            disabled={submitting}
             onClick={() => void handleSave()}
             className="mt-4 inline-flex rounded-lg bg-[var(--brand)] px-5 py-2.5 text-sm font-medium text-white hover:bg-[var(--brand)]/90 disabled:opacity-60"
           >
-            {saving ? "Invio in corso…" : "Conferma firma e invia modulo"}
+            Conferma firma e invia modulo
           </button>
         ) : null}
       </section>
