@@ -27,6 +27,18 @@ import { createClient } from "@/lib/supabase/client";
 
 const DRAFT_KEY = "mps-course-create-draft-v2";
 
+type QuotaSettlement = "online" | "cash" | "bonifico";
+
+type StudentPromoConfig = {
+  quotaSettlement: QuotaSettlement;
+  quotaPaidAt: string;
+};
+
+type TutorPromoDialogState = {
+  memberId: string;
+  label: string;
+};
+
 type CourseCreateDraft = {
   kind: CourseKind;
   subjectId: string;
@@ -211,6 +223,11 @@ export function CourseCreateForm({
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [draftReady, setDraftReady] = useState(false);
   const [invitedMembers, setInvitedMembers] = useState<MemberSummary[]>([]);
+  const [studentPromoById, setStudentPromoById] = useState<
+    Record<string, StudentPromoConfig>
+  >({});
+  const [tutorPromoDialog, setTutorPromoDialog] =
+    useState<TutorPromoDialogState | null>(null);
   const [inviteNotice, setInviteNotice] = useState<{
     kind: "ok" | "err";
     text: string;
@@ -378,8 +395,82 @@ export function CourseCreateForm({
     setStudentQuery("");
   }
 
+  async function tryAddStudent(id: string) {
+    if (!isStaff) {
+      addStudent(id);
+      return;
+    }
+    const summary = membersById.get(id);
+    try {
+      const res = await fetch(
+        `/api/lezioni/member-enrollment-profile?memberId=${encodeURIComponent(id)}`,
+      );
+      const data = (await res.json()) as {
+        success?: boolean;
+        profile?: { needsPromoFlow?: boolean };
+      };
+      if (
+        res.ok &&
+        data.success &&
+        data.profile?.needsPromoFlow &&
+        summary
+      ) {
+        setTutorPromoDialog({
+          memberId: id,
+          label: memberLabel(summary),
+        });
+        return;
+      }
+    } catch {
+      /* fallback: aggiungi senza dialog */
+    }
+    addStudent(id);
+  }
+
+  function confirmTutorPromoDialog() {
+    if (!tutorPromoDialog) return;
+    const { memberId } = tutorPromoDialog;
+    setStudentPromoById((prev) => ({
+      ...prev,
+      [memberId]: {
+        quotaSettlement: "online",
+        quotaPaidAt: todayInRome(),
+      },
+    }));
+    addStudent(memberId);
+    setTutorPromoDialog(null);
+  }
+
   function removeStudent(id: string) {
     setStudentIds((prev) => prev.filter((row) => row !== id));
+    setStudentPromoById((prev) => {
+      if (!prev[id]) return prev;
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+  }
+
+  function updateStudentPromoSettlement(
+    memberId: string,
+    quotaSettlement: QuotaSettlement,
+  ) {
+    setStudentPromoById((prev) => {
+      const row = prev[memberId];
+      if (!row) return prev;
+      return {
+        ...prev,
+        [memberId]: { ...row, quotaSettlement },
+      };
+    });
+  }
+
+  function updateStudentPromoPaidAt(memberId: string, quotaPaidAt: string) {
+    setStudentPromoById((prev) => {
+      const row = prev[memberId];
+      if (!row) return prev;
+      return { ...prev, [memberId]: { ...row, quotaPaidAt } };
+    });
   }
 
   function handleKindChange(next: CourseKind) {
@@ -449,30 +540,72 @@ export function CourseCreateForm({
       { memberId: actorMemberId, isStaff, canCreateCourses },
     );
 
-    setSaving(false);
-
     if (!result.success) {
+      setSaving(false);
       setError(result.errorMessage ?? "Impossibile creare il corso.");
       return;
     }
 
-    if (result.warnings?.length && result.id) {
+    const courseId = result.id ?? null;
+    const promoWarns: string[] = [];
+    if (isStaff && courseId) {
+      const promoIds = studentIds.filter((id) => studentPromoById[id]);
+      const courseLabel =
+        isMusicaInsiemeGruppo && courseName.trim()
+          ? courseName.trim()
+          : selectedSubject?.name ?? "Corso";
+      for (const memberId of promoIds) {
+        const cfg = studentPromoById[memberId];
+        const student = membersById.get(memberId);
+        const label = student ? memberLabel(student) : memberId;
+        try {
+          const res = await fetch("/api/lezioni/course-enrollment-promo", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              memberId,
+              courseId,
+              courseName: courseLabel,
+              quotaSettlement: cfg.quotaSettlement,
+              quotaPaidAt: cfg.quotaPaidAt,
+            }),
+          });
+          const promo = (await res.json()) as {
+            success?: boolean;
+            message?: string;
+            emailSent?: boolean;
+            emailError?: string | null;
+          };
+          if (!res.ok || !promo.success) {
+            promoWarns.push(
+              `${label}: ${promo.message ?? "Invio link iscrizione fallito."}`,
+            );
+          } else if (promo.emailSent === false) {
+            promoWarns.push(
+              `${label}: email non inviata${
+                promo.emailError ? ` (${promo.emailError})` : ""
+              }.`,
+            );
+          }
+        } catch {
+          promoWarns.push(`${label}: errore di rete sull'invio email.`);
+        }
+      }
+    }
+
+    setSaving(false);
+
+    const allWarnings = [...(result.warnings ?? []), ...promoWarns];
+    if (allWarnings.length > 0) {
       clearDraft();
-      router.push(detailHref(result.id));
-      router.refresh();
+      setWarnings(allWarnings);
+      setCreatedId(courseId);
       return;
     }
 
-    if (result.warnings?.length) {
+    if (courseId) {
       clearDraft();
-      setWarnings(result.warnings);
-      setCreatedId(result.id ?? null);
-      return;
-    }
-
-    if (result.id) {
-      clearDraft();
-      router.push(detailHref(result.id));
+      router.push(detailHref(courseId));
       router.refresh();
     }
   }
@@ -507,6 +640,7 @@ export function CourseCreateForm({
   }
 
   return (
+    <>
     <form onSubmit={handleSubmit} className="space-y-6">
       {error ? (
         <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -631,6 +765,53 @@ export function CourseCreateForm({
               ))}
             </ul>
           ) : null}
+          {isStaff &&
+          selectedStudents.some((student) => studentPromoById[student.id]) ? (
+            <div className="space-y-2 rounded-lg border border-amber-100 bg-amber-50/60 p-3">
+              <p className="text-sm font-medium text-neutral-800">
+                Quota al primo corso
+              </p>
+              {selectedStudents
+                .filter((student) => studentPromoById[student.id])
+                .map((student) => {
+                  const cfg = studentPromoById[student.id];
+                  return (
+                    <div
+                      key={student.id}
+                      className="flex min-w-0 max-w-full flex-wrap items-center gap-2 text-sm"
+                    >
+                      <span className="min-w-0 flex-1 truncate font-medium text-neutral-800">
+                        {memberLabel(student)}
+                      </span>
+                      <select
+                        value={cfg.quotaSettlement}
+                        onChange={(e) =>
+                          updateStudentPromoSettlement(
+                            student.id,
+                            e.target.value as QuotaSettlement,
+                          )
+                        }
+                        className="min-w-0 max-w-full rounded-md border border-neutral-300 bg-white px-2 py-1"
+                      >
+                        <option value="online">Quota online (link)</option>
+                        <option value="cash">Contanti sportello</option>
+                        <option value="bonifico">Bonifico</option>
+                      </select>
+                      {cfg.quotaSettlement !== "online" ? (
+                        <input
+                          type="date"
+                          value={cfg.quotaPaidAt}
+                          onChange={(e) =>
+                            updateStudentPromoPaidAt(student.id, e.target.value)
+                          }
+                          className="min-w-0 max-w-full rounded-md border border-neutral-300 px-2 py-1"
+                        />
+                      ) : null}
+                    </div>
+                  );
+                })}
+            </div>
+          ) : null}
           {studentIds.length < maxSelectable ? (
             <div className="space-y-1.5">
               <input
@@ -651,7 +832,7 @@ export function CourseCreateForm({
                       <li key={member.id}>
                         <button
                           type="button"
-                          onClick={() => addStudent(member.id)}
+                          onClick={() => void tryAddStudent(member.id)}
                           className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-neutral-50"
                         >
                           <span>{memberLabel(member)}</span>
@@ -862,6 +1043,50 @@ export function CourseCreateForm({
         </Link>
       </div>
     </form>
+    {tutorPromoDialog ? (
+      <div
+        className="fixed inset-0 z-50 flex min-w-0 items-end justify-center bg-black/40 p-4 sm:items-center"
+        role="presentation"
+        onClick={() => setTutorPromoDialog(null)}
+      >
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="tutor-promo-title"
+          className="max-h-[min(100dvh,28rem)] w-full max-w-md min-w-0 overflow-y-auto rounded-xl bg-white p-4 shadow-lg"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <h2
+            id="tutor-promo-title"
+            className="text-base font-semibold text-neutral-900"
+          >
+            Allievo del corso
+          </h2>
+          <p className="mt-2 text-sm text-neutral-700">
+            <strong>{tutorPromoDialog.label}</strong> non risulta ancora
+            associato completo. Dopo &quot;Crea corso&quot; invieremo un link per
+            anagrafica, quota e primo pacchetto lezioni.
+          </p>
+          <div className="mt-4 flex min-w-0 max-w-full flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={confirmTutorPromoDialog}
+              className="rounded-lg bg-[var(--brand)] px-3 py-1.5 text-sm font-medium text-white hover:bg-[var(--brand)]/90"
+            >
+              Aggiungi come allievo
+            </button>
+            <button
+              type="button"
+              onClick={() => setTutorPromoDialog(null)}
+              className="rounded-lg border border-neutral-300 px-3 py-1.5 text-sm text-neutral-800"
+            >
+              Annulla
+            </button>
+          </div>
+        </div>
+      </div>
+    ) : null}
+    </>
   );
 }
 

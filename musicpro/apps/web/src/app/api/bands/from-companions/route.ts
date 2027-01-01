@@ -58,6 +58,8 @@ export async function POST(request: Request) {
     );
   }
 
+  const service = createServiceRoleClient();
+
   const { data: inviteRows, error: inviteError } = await service
     .from("booking_companion_invites")
     .select("matched_member_id")
@@ -76,6 +78,7 @@ export async function POST(request: Request) {
       .map((row) => row.matched_member_id)
       .filter((id): id is string => Boolean(id)),
   );
+  allowedIds.add(current.id);
 
   for (const id of uniqueIds) {
     if (!allowedIds.has(id)) {
@@ -107,8 +110,6 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
-
-  const service = createServiceRoleClient();
 
   for (const memberId of memberSet) {
     const { data: quotaOk, error } = await service.rpc("member_quota_ok", {

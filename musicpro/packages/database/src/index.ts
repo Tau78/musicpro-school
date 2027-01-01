@@ -425,6 +425,13 @@ export {
 } from "./tutor-access";
 export type { TutorAccessGateEvaluation } from "./tutor-access";
 export {
+  classifyMemberForCourseEnrollment,
+} from "./member-course-enrollment";
+export type {
+  MemberCourseEnrollmentKind,
+  MemberCourseEnrollmentProfile,
+} from "./member-course-enrollment";
+export {
   findDuplicateMembers,
   mergeDuplicateMembers,
 } from "./members-merge";
