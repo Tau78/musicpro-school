@@ -19,12 +19,16 @@ export default async function OnboardingHubPage() {
     redirect("/dashboard");
   }
 
-  if (status.hasTutorWards) {
+  if (status.hasTutorWards && !status.tutorFormOk) {
     redirect("/onboarding/tutore");
   }
 
-  if (!status.formCompleted) {
+  if (!status.canPayQuota) {
     redirect("/onboarding/form");
+  }
+
+  if (!status.quotaPaid && !status.canSkipOwnQuota) {
+    redirect("/onboarding/quota");
   }
 
   redirect("/dashboard");

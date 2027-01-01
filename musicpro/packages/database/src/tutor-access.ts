@@ -121,11 +121,13 @@ export async function evaluateTutorAccessGate(
   };
 }
 
-export type AssociatoOnboardingRedirect = "/onboarding/tutore" | "/onboarding";
+export type AssociatoOnboardingRedirect =
+  | "/onboarding/tutore"
+  | "/onboarding"
+  | "/onboarding/quota";
 
 /**
- * Redirect obbligatorio verso onboarding (anagrafica/tutore).
- * La quota dell'anno in corso mancante non blocca `/dashboard`: banner in home.
+ * Redirect obbligatorio verso onboarding (anagrafica/tutore/quota).
  * L'anno fiscale segue `currentFiscalYear()` (Europe/Rome), quindi dal 1/1 si riattiva da solo.
  */
 export function associatoOnboardingRedirectPath(
@@ -136,6 +138,13 @@ export function associatoOnboardingRedirectPath(
   }
   if (!gate.hasTutorWards && !gate.associatoFormOk) {
     return "/onboarding";
+  }
+  if (
+    gate.associatoFormOk &&
+    !gate.quotaOk &&
+    !gate.canSkipOwnQuota
+  ) {
+    return "/onboarding/quota";
   }
   return null;
 }
