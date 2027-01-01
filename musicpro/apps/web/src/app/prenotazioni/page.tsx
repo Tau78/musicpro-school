@@ -1223,17 +1223,29 @@ function PrenotazioniPageInner() {
       if (!isProvi) {
         const savedDeclaration: CompanionDeclaration =
           companionDeclaration === "need_quota" &&
-          (companionInviteIds.length > 0 || companionQuotaOkCount > 0)
+          (companionInviteIds.length > 0 ||
+            companionQuotaOkCount > 0 ||
+            companionMemberIds.length > 0)
             ? "need_quota"
             : "all_ok";
+        const useDeclaredMembers =
+          bandMandatoryFeb &&
+          standardSessionChoice === "group" &&
+          groupPath === "associates" &&
+          companionMemberIds.length > 0;
         void fetch("/api/prenotazioni/companion-invites", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "same-origin",
           body: JSON.stringify({
             bookingId: result.bookingId,
-            inviteIds: companionInviteIds,
-            declaration: savedDeclaration,
+            inviteIds: useDeclaredMembers ? [] : companionInviteIds,
+            declaredMemberIds: useDeclaredMembers
+              ? companionMemberIds
+              : undefined,
+            declaration: useDeclaredMembers
+              ? "need_quota"
+              : savedDeclaration,
           }),
         });
       }
@@ -1922,7 +1934,10 @@ function PrenotazioniPageInner() {
               onSelectBand={setSelectedBandId}
               onContinue={() => goToStepIndex(stepIndex + 1)}
               onBack={() => goToStepIndex(stepIndex - 1)}
-              onSkip={() => goToStepIndex(stepIndex + 1)}
+              onSkip={() => {
+                setSelectedBandId("");
+                goToStepIndex(stepIndex + 1);
+              }}
               quotaStatus={quotaStatus}
             />
           </div>

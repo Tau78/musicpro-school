@@ -453,6 +453,62 @@ export async function sendCompanionInvites(params: {
   return results;
 }
 
+export async function attachDeclaredCompanionMembersToBooking(
+  db: Db,
+  invitedByMemberId: string,
+  bookingId: string,
+  memberIds: string[],
+  declaration: "all_ok" | "need_quota",
+): Promise<void> {
+  await attachCompanionInvitesToBooking(
+    db,
+    invitedByMemberId,
+    bookingId,
+    [],
+    declaration,
+  );
+
+  const unique = [...new Set(memberIds.filter(Boolean))].filter(
+    (id) => id !== invitedByMemberId,
+  );
+  if (unique.length === 0) return;
+
+  const { data: members, error: loadError } = await db
+    .from("members")
+    .select("id, first_name, last_name, email")
+    .in("id", unique);
+
+  if (loadError) {
+    console.error("[companion-invites] declared members", loadError.message);
+    return;
+  }
+
+  for (const member of members ?? []) {
+    const email = (member.email ?? "").trim().toLowerCase();
+    if (!email || emailDomainError(email)) {
+      console.error(
+        "[companion-invites] declared members skip",
+        member.id,
+        "invalid email",
+      );
+      continue;
+    }
+    const { error } = await db.from("booking_companion_invites").insert({
+      invited_by_member_id: invitedByMemberId,
+      booking_id: bookingId,
+      first_name: member.first_name,
+      last_name: member.last_name,
+      email,
+      path: "existing_member",
+      matched_member_id: member.id,
+      status: "sent",
+    });
+    if (error) {
+      console.error("[companion-invites] declared insert", error.message);
+    }
+  }
+}
+
 export async function attachCompanionInvitesToBooking(
   db: Db,
   invitedByMemberId: string,

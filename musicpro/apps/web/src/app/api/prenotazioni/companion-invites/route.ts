@@ -4,6 +4,7 @@ import { getCurrentMemberWithRoles } from "@musicpro/database";
 
 import {
   attachCompanionInvitesToBooking,
+  attachDeclaredCompanionMembersToBooking,
   lookupCompanionQuota,
   parseCompanionGuests,
   sendCompanionInvites,
@@ -61,6 +62,7 @@ export async function POST(request: Request) {
     guests?: CompanionGuestInput[];
     bookingId?: string;
     inviteIds?: string[];
+    declaredMemberIds?: string[];
     declaration?: "all_ok" | "need_quota";
   };
   try {
@@ -77,13 +79,28 @@ export async function POST(request: Request) {
   if (body.bookingId) {
     const declaration =
       body.declaration === "need_quota" ? "need_quota" : "all_ok";
-    await attachCompanionInvitesToBooking(
-      service,
-      current.id,
-      body.bookingId.trim(),
-      body.inviteIds ?? [],
-      declaration,
+    const bookingId = body.bookingId.trim();
+    const declaredMemberIds = (body.declaredMemberIds ?? []).filter(
+      (id): id is string => typeof id === "string" && id.length > 0,
     );
+
+    if (declaredMemberIds.length > 0) {
+      await attachDeclaredCompanionMembersToBooking(
+        service,
+        current.id,
+        bookingId,
+        declaredMemberIds,
+        declaration,
+      );
+    } else {
+      await attachCompanionInvitesToBooking(
+        service,
+        current.id,
+        bookingId,
+        body.inviteIds ?? [],
+        declaration,
+      );
+    }
     return NextResponse.json({ success: true });
   }
 

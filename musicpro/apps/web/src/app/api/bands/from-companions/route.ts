@@ -95,7 +95,7 @@ export async function POST(request: Request) {
       joined_at: new Date().toISOString(),
     });
     if (error) {
-      await supabase.from("bands").delete().eq("id", bandId);
+      await service.from("bands").delete().eq("id", bandId);
       return NextResponse.json(
         { success: false, message: error.message },
         { status: 400 },
