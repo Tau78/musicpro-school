@@ -76,7 +76,7 @@ Piano implementativo: vedi backlog ONDA in fondo. Registro decisioni: [`PRENOTAZ
 | `/dashboard/band`, inviti | Pronto |
 | Wizard standard `/prenotazioni` | **Manca** step modalità, band su path standard, salva Band post-booking |
 | `BandSelectStep` | Solo Musica di Insieme oggi |
-| Mobile prenotazioni | Gap parità |
+| Mobile prenotazioni | WebView parità band (gen banner, feb solo wizard web) |
 
 ---
 
@@ -92,7 +92,7 @@ C1 Step modalità PROVI vs gruppo · C2 Ramo Band esistente · C3 Ramo associati
 Smoke band + PROVI · Playwright associato · Mobile (WebView o scope) · Aggiornare MAP skill · Runbook segreteria 1 feb.
 
 **Open**  
-- Mobile WebView: parità wizard band (dopo web).
+- ~~Mobile WebView: parità wizard band~~ (Wave D — `(tabs)/prenotazioni` + `AuthenticatedWebSheet`).
 
 ---
 

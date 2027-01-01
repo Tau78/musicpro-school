@@ -50,3 +50,8 @@ export {
   normalizeMemberSearchText,
 } from "./member-search";
 export type { MemberSearchFields } from "./member-search";
+export { romeCalendarParts } from "./rome-calendar";
+export {
+  isBandAlignmentJanuaryRome,
+  isBandBookingMandatoryRome,
+} from "./band-rollout-rome";
