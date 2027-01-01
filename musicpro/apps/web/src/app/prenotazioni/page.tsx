@@ -1243,9 +1243,7 @@ function PrenotazioniPageInner() {
             declaredMemberIds: useDeclaredMembers
               ? companionMemberIds
               : undefined,
-            declaration: useDeclaredMembers
-              ? "need_quota"
-              : savedDeclaration,
+            declaration: savedDeclaration,
           }),
         });
       }

@@ -84,22 +84,27 @@ export async function POST(request: Request) {
       (id): id is string => typeof id === "string" && id.length > 0,
     );
 
-    if (declaredMemberIds.length > 0) {
-      await attachDeclaredCompanionMembersToBooking(
-        service,
-        current.id,
-        bookingId,
-        declaredMemberIds,
-        declaration,
-      );
-    } else {
-      await attachCompanionInvitesToBooking(
-        service,
-        current.id,
-        bookingId,
-        body.inviteIds ?? [],
-        declaration,
-      );
+    try {
+      if (declaredMemberIds.length > 0) {
+        await attachDeclaredCompanionMembersToBooking(
+          service,
+          current.id,
+          bookingId,
+          declaredMemberIds,
+          declaration,
+        );
+      } else {
+        await attachCompanionInvitesToBooking(
+          service,
+          current.id,
+          bookingId,
+          body.inviteIds ?? [],
+          declaration,
+        );
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      return NextResponse.json({ success: false, message }, { status: 400 });
     }
     return NextResponse.json({ success: true });
   }

@@ -460,6 +460,19 @@ export async function attachDeclaredCompanionMembersToBooking(
   memberIds: string[],
   declaration: "all_ok" | "need_quota",
 ): Promise<void> {
+  const { data: booking, error: bookingError } = await db
+    .from("bookings")
+    .select("member_id")
+    .eq("id", bookingId)
+    .maybeSingle();
+
+  if (bookingError) {
+    throw new Error(bookingError.message);
+  }
+  if (!booking || booking.member_id !== invitedByMemberId) {
+    throw new Error("Prenotazione non trovata.");
+  }
+
   await attachCompanionInvitesToBooking(
     db,
     invitedByMemberId,
@@ -471,7 +484,9 @@ export async function attachDeclaredCompanionMembersToBooking(
   const unique = [...new Set(memberIds.filter(Boolean))].filter(
     (id) => id !== invitedByMemberId,
   );
-  if (unique.length === 0) return;
+  if (unique.length === 0) {
+    throw new Error("Nessun associato dichiarato.");
+  }
 
   const { data: members, error: loadError } = await db
     .from("members")
@@ -479,18 +494,26 @@ export async function attachDeclaredCompanionMembersToBooking(
     .in("id", unique);
 
   if (loadError) {
-    console.error("[companion-invites] declared members", loadError.message);
-    return;
+    throw new Error(loadError.message);
   }
 
+  let attached = 0;
   for (const member of members ?? []) {
+    const { data: quotaOk, error: quotaError } = await db.rpc(
+      "member_quota_ok",
+      { p_member_id: member.id },
+    );
+    if (quotaError) {
+      throw new Error(quotaError.message);
+    }
+    if (quotaOk !== true) {
+      throw new Error(
+        "Un associato dichiarato non ha la quota in regola.",
+      );
+    }
+
     const email = (member.email ?? "").trim().toLowerCase();
     if (!email || emailDomainError(email)) {
-      console.error(
-        "[companion-invites] declared members skip",
-        member.id,
-        "invalid email",
-      );
       continue;
     }
     const { error } = await db.from("booking_companion_invites").insert({
@@ -504,8 +527,15 @@ export async function attachDeclaredCompanionMembersToBooking(
       status: "sent",
     });
     if (error) {
-      console.error("[companion-invites] declared insert", error.message);
+      throw new Error(error.message);
     }
+    attached += 1;
+  }
+
+  if (attached === 0) {
+    throw new Error(
+      "Impossibile registrare gli associati dichiarati per questa prenotazione.",
+    );
   }
 }
 
