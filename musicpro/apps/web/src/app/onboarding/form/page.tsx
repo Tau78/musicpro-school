@@ -6,16 +6,25 @@ import { APP_NAME } from "@musicpro/shared";
 
 import { AssociateHeaderNav } from "@/components/dashboard/associate-header-nav";
 import { OnboardingProfileSection } from "@/components/onboarding/onboarding-profile-section";
+import { appendOnboardingReturnHref } from "@/lib/associato-onboarding-redirect";
 import { getMembershipStatus } from "@/lib/membership";
 import { createClient } from "@/lib/supabase/server";
 
-export default async function OnboardingFormPage() {
+interface FormPageProps {
+  searchParams: Promise<{ redirect?: string }>;
+}
+
+export default async function OnboardingFormPage({ searchParams }: FormPageProps) {
   const supabase = await createClient();
   const member = await getCurrentMemberWithRoles(supabase);
 
   if (!member) {
     redirect("/login?redirect=/onboarding/form");
   }
+
+  const params = await searchParams;
+  const returnAfter = params.redirect;
+  const quotaHref = appendOnboardingReturnHref("/onboarding/quota", returnAfter);
 
   const status = await getMembershipStatus(supabase, member.id);
   if (status.onboardingComplete) {
@@ -27,7 +36,7 @@ export default async function OnboardingFormPage() {
   }
 
   if (status.formCompleted && !status.canSkipOwnQuota && !status.quotaPaid) {
-    redirect("/onboarding/quota");
+    redirect(quotaHref);
   }
 
   if (status.quotaPaid && !status.formCompleted) {
@@ -84,7 +93,7 @@ export default async function OnboardingFormPage() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-3xl min-w-0 px-6 py-8 space-y-6">
+      <div className="mx-auto max-w-3xl min-w-0 space-y-6 px-6 py-8">
         <OnboardingProfileSection
           supabase={supabase}
           memberId={member.id}
@@ -96,7 +105,7 @@ export default async function OnboardingFormPage() {
         {canSkipToQuota ? (
           <div className="flex min-w-0 max-w-full flex-wrap gap-3">
             <Link
-              href="/onboarding/quota"
+              href={quotaHref}
               className="inline-flex rounded-lg border border-neutral-300 px-5 py-2.5 text-sm font-medium text-neutral-800 hover:bg-neutral-50"
             >
               Vai al pagamento quota

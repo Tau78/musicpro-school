@@ -55,3 +55,17 @@ export function safeRelativeRedirectPath(
   }
   return trimmed;
 }
+
+/** Propaga ?redirect= attraverso step onboarding → quota. */
+export function appendOnboardingReturnHref(
+  basePath: string,
+  returnAfter: string | null | undefined,
+): string {
+  const safe = safeRelativeRedirectPath(returnAfter);
+  if (!safe) {
+    return basePath;
+  }
+  const params = new URLSearchParams();
+  params.set("redirect", safe);
+  return `${basePath}?${params.toString()}`;
+}
