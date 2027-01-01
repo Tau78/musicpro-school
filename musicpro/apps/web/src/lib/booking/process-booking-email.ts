@@ -799,11 +799,18 @@ async function loadAdminBookingNotifyContext(
 function adminPaymentDetailLine(
   booking: BookingRow,
   paymentUrl: string | null,
+  template: BookingEmailTemplate,
 ): string {
   const chunks: string[] = [];
   const summary = paymentSummaryLine(booking, paymentUrl);
   if (summary) chunks.push(summary);
   for (const line of describeBookingPaymentForAdmin(booking)) {
+    if (
+      template !== "cancelled" &&
+      /annullamento/i.test(line)
+    ) {
+      continue;
+    }
     chunks.push(line);
   }
   return chunks.length > 0 ? chunks.join(" · ") : "—";
@@ -832,7 +839,7 @@ function buildAdminBookingNotifyContent(
     : statusLabel(booking.status, booking.payment_status);
   const origin = appUrl();
   const adminUrl = `${origin}/admin/prenotazioni/${booking.id}`;
-  const paymentLine = adminPaymentDetailLine(booking, paymentUrl);
+  const paymentLine = adminPaymentDetailLine(booking, paymentUrl, template);
   const { bandLine, quotaLine, creditBalanceLine } = options.notifyContext;
 
   const subject =

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   adminUpdateBooking,
@@ -146,11 +146,48 @@ export function BookingAdminDetail({ booking, rooms }: BookingAdminDetailProps) 
   const effectiveProviDaSolo =
     proviDaSolo && (selectedRoom?.provi_da_solo_enabled ?? false);
 
+  const resetPriceAfterProviClearRef = useRef(false);
+
   useEffect(() => {
-    if (!(selectedRoom?.provi_da_solo_enabled ?? false)) {
-      setProviDaSolo(false);
+    if (selectedRoom?.provi_da_solo_enabled) {
+      resetPriceAfterProviClearRef.current = false;
+      return;
     }
+    setProviDaSolo((prev) => {
+      if (prev) resetPriceAfterProviClearRef.current = true;
+      return false;
+    });
   }, [selectedRoom?.id, selectedRoom?.provi_da_solo_enabled]);
+
+  useEffect(() => {
+    if (!resetPriceAfterProviClearRef.current || !selectedRoom) return;
+    resetPriceAfterProviClearRef.current = false;
+    const parsed = parseAdminTotalPriceEur(totalPriceEur);
+    const fullTariff = calculateBookingPrice(selectedRoom, durationMinutes);
+    let discountedTariff = fullTariff;
+    if (selectedRoom.provi_da_solo_discount_eur > 0) {
+      discountedTariff = Math.max(
+        0,
+        fullTariff -
+          proviDaSoloDiscountTotalEur(
+            selectedRoom.provi_da_solo_discount_eur,
+            durationMinutes,
+          ),
+      );
+    }
+    const matchedProviDiscount =
+      parsed != null && Math.abs(parsed - discountedTariff) < 0.02;
+    const matchedFull =
+      parsed != null && Math.abs(parsed - fullTariff) < 0.02;
+    if (
+      parsed == null ||
+      totalPriceEur.trim() === "" ||
+      matchedProviDiscount ||
+      matchedFull
+    ) {
+      setTotalPriceEur(String(fullTariff));
+    }
+  }, [durationMinutes, proviDaSolo, selectedRoom, totalPriceEur]);
 
   const computedPrice = useMemo(() => {
     if (!selectedRoom) return booking.total_price_eur ?? 0;
