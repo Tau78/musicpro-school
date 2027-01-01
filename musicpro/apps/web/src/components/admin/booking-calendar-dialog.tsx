@@ -240,10 +240,19 @@ export function BookingCalendarDialog({
     ? durationOptionsForRoom(selectedRoom, durationMinutes)
     : [durationMinutes];
 
+  const effectiveProviDaSolo =
+    proviDaSolo && (selectedRoom?.provi_da_solo_enabled ?? false);
+
+  useEffect(() => {
+    if (!(selectedRoom?.provi_da_solo_enabled ?? false)) {
+      setProviDaSolo(false);
+    }
+  }, [selectedRoom?.id, selectedRoom?.provi_da_solo_enabled]);
+
   const computedPrice = useMemo(() => {
     if (!selectedRoom) return booking?.total_price_eur ?? 0;
     let price = calculateBookingPrice(selectedRoom, durationMinutes);
-    if (proviDaSolo && selectedRoom.provi_da_solo_discount_eur > 0) {
+    if (effectiveProviDaSolo && selectedRoom.provi_da_solo_discount_eur > 0) {
       price = Math.max(
         0,
         price -
@@ -254,7 +263,12 @@ export function BookingCalendarDialog({
       );
     }
     return price;
-  }, [booking?.total_price_eur, durationMinutes, proviDaSolo, selectedRoom]);
+  }, [
+    booking?.total_price_eur,
+    durationMinutes,
+    effectiveProviDaSolo,
+    selectedRoom,
+  ]);
 
   const parsedTotalPrice = parseAdminTotalPriceEur(totalPriceEur);
   const priceChanged =
@@ -378,7 +392,7 @@ export function BookingCalendarDialog({
           endAt,
           notes,
           microphoneCount,
-          proviDaSolo,
+          proviDaSolo: effectiveProviDaSolo,
         });
         if (!result.success) {
           setError(result.errorMessage ?? "Creazione non riuscita.");
@@ -403,7 +417,7 @@ export function BookingCalendarDialog({
               startAt,
               endAt,
               notes,
-              proviDaSolo,
+              proviDaSolo: effectiveProviDaSolo,
               totalPriceOverrideEur: createTotal,
             },
           );
@@ -491,7 +505,7 @@ export function BookingCalendarDialog({
         endAt,
         notes,
         microphoneCount,
-        proviDaSolo,
+        proviDaSolo: effectiveProviDaSolo,
         totalPriceOverrideEur: parsedTotalPrice,
         settlementMethod: priceChanged ? settlementMethod ?? undefined : undefined,
       });
