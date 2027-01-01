@@ -13,6 +13,23 @@ Registro risposte ai form tappable. Aggiornare dopo ogni batch.
 | Batch | Focus | Stato | Data |
 |-------|--------|-------|------|
 | 1 | Musica di Insieme — scope e regole | ☑ | 2026-11-29 |
+| 2 | Band sale prova — rollout 2027 | ☑ | 2027-01-01 |
+
+---
+
+## Batch 2 — Band sale prova (2027-01-01)
+
+| ID | Scelta | Note |
+|----|--------|------|
+| `rollout_jan` | **Gennaio facoltativo** | CTA + Band opzionale; messaggio *fino a fine gennaio prenoti come oggi*. |
+| `rollout_feb` | **1 febbraio obbligatorio** | Step modalità; no «solo» in fascia normale senza PROVI. |
+| `mode_provi` | **PROVI da solo** | Flusso esistente; unica eccezione al gruppo. |
+| `mode_group` | **Provo con Band** | Band prenotabile a cui appartengo **oppure** scegli associati (≥2) → a fine prenotazione *Salva come Band?* + nome; poi tutti i membri la vedono nel wizard. |
+| `band_min_members` | **Minimo 2** | No band monocomponente; pannello info morbido su iscrizione/quote e verifica accessi in sede. |
+| `copy_ui` | Banner + pannello | Vedi [`plans/band-rollout-2027-PLAN.md`](./plans/band-rollout-2027-PLAN.md). |
+| `musica_insieme` | **Invariato batch 1** | Policy ibrida MI resta separata dal wizard standard. |
+
+Piano: [`plans/band-rollout-2027-PLAN.md`](./plans/band-rollout-2027-PLAN.md).
 
 ---
 

@@ -65,6 +65,8 @@ Usa skill **`/school`** e `docs/AGENT_INBOX.md` del monorepo School.
 - **Chrome / «Benvenuto Cervellone»:** il saluto veniva dall’account Google `cervellonegenova@gmail.com` nel browser (non da School). Profilo Chrome rinominato **Valentina**, account Google rimossi da Chrome (`patch-chrome-profile-segreteria.mjs`). Login School resta `valentinabellu82@gmail.com` → in admin deve comparire **Ciao Valentina**.
 - **Avatar Windows:** `MusicPro-School-user-448.jpg` in `C:\Users\Public\` + registro account picture (PNG spesso non compare in login Win11).
 - **Barra applicazioni (2026-12-30):** script `scripts/pc-valentina/pin-taskbar-segreteria.ps1` — **MusicPro School** (finestra app `/admin`) + **Scuola Semplice** (`https://musicproeventi.scuolasemplice.it/login`). Su Win11 il pin via cartella non basta: lo script usa verbo «Aggiungi alla barra» e refresh Explorer. Se il PC non è in LAN: copia lo script su `C:\Users\Public\` ed eseguilo loggati come **Vale**.
+- **Debloat segreteria (2026-12-30):** `debloat-segreteria-vale.ps1` + report `audit-startup.ps1` → `C:\Users\Public\audit-startup-last.txt`. Disabilitati task Pulsantiere/idle/lab; rimossi collegamenti barra animatore; Appx consumer (Xbox, Your Phone, ecc.). **Tenuti:** School avvio, Chrome, Drive, `CervelloneDriveSync` (lettera G:).
+- **Debloat passata 2–3:** AnyDesk rimosso; `debloat-segreteria-pass3.ps1` / `debloat-segreteria-pass3-finish.ps1` — Win11 Installation Assistant, Adobe Acrobat + Refresh Manager, task update Adobe, **stisvc** disabilitato, Appx Copilot/Bing/Dev Home/OneNote/Xbox residui dove presenti. Log: `C:\Users\Public\debloat-pass3-last.txt`.
 
 ### Accesso prodotto
 
