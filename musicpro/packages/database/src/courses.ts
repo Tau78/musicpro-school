@@ -196,6 +196,7 @@ export interface Lesson {
   parkedReason: LessonParkedReason | null;
   originalStartsAt: string | null;
   freeRecovery: boolean;
+  teacherGoogleEventId?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -248,7 +249,7 @@ const ENROLLMENT_COLUMNS =
   "id, course_id, member_id, opening_prepaid_lessons, left_at, created_at, updated_at";
 
 const LESSON_COLUMNS =
-  "id, course_id, sequence_number, starts_at, ends_at, room_id, booking_id, placement, cancelled_at, kind, recovered_from_lesson_id, makeup_member_id, parked_reason, original_starts_at, free_recovery, created_at, updated_at";
+  "id, course_id, sequence_number, starts_at, ends_at, room_id, booking_id, placement, cancelled_at, kind, recovered_from_lesson_id, makeup_member_id, parked_reason, original_starts_at, free_recovery, teacher_google_event_id, created_at, updated_at";
 
 function fail(errorMessage: string, extras: Partial<CourseMutationResult> = {}): CourseMutationResult {
   return { success: false, errorMessage, ...extras };
@@ -356,6 +357,7 @@ function mapLesson(row: LessonRow): Lesson {
     parkedReason: row.parked_reason,
     originalStartsAt: row.original_starts_at,
     freeRecovery: Boolean(row.free_recovery),
+    teacherGoogleEventId: row.teacher_google_event_id ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

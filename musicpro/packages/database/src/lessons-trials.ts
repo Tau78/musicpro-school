@@ -427,7 +427,7 @@ async function loadProvaLesson(
   const { data, error } = await client
     .from("lessons")
     .select(
-      "id, course_id, sequence_number, starts_at, ends_at, room_id, booking_id, placement, cancelled_at, kind, recovered_from_lesson_id, makeup_member_id, parked_reason, original_starts_at, free_recovery, created_at, updated_at",
+      "id, course_id, sequence_number, starts_at, ends_at, room_id, booking_id, placement, cancelled_at, kind, recovered_from_lesson_id, makeup_member_id, parked_reason, original_starts_at, free_recovery, teacher_google_event_id, created_at, updated_at",
     )
     .eq("course_id", courseId)
     .eq("kind", "prova")

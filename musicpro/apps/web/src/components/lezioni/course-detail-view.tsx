@@ -194,6 +194,13 @@ export function CourseDetailView({
     !course.isTrial &&
     Boolean(actorMemberId) &&
     (showCourseDelete || showTransferTitular || lifecycleLikely);
+  const enrollmentsActive = course.enrollments.filter((row) => !row.leftAt);
+  const showCashCollection =
+    canMutate &&
+    Boolean(actorMemberId) &&
+    !course.isTrial &&
+    course.status === "attivo" &&
+    enrollmentsActive.length > 0;
 
   return (
     <div className="space-y-4 pb-2">
@@ -390,51 +397,37 @@ export function CourseDetailView({
         />
       ) : null}
 
-      <section className="rounded-xl bg-white px-3.5 py-3 shadow-sm ring-1 ring-black/5">
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--brand)]">
-          Iscritti
-        </h3>
-        {course.enrollments.length === 0 ? (
-          <p className="text-sm text-neutral-500">Nessun iscritto.</p>
-        ) : (
-          <ul className="divide-y divide-neutral-100">
-            {course.enrollments.map((enrollment) => (
-              <li
-                key={enrollment.id}
-                className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
-              >
-                <span className="font-semibold text-neutral-900">
-                  {`${enrollment.lastName} ${enrollment.firstName}`.trim()}
-                </span>
-                {enrollment.email ? (
-                  <span className="text-xs text-neutral-500">
-                    {enrollment.email}
-                  </span>
-                ) : null}
-                {enrollment.leftAt ? (
-                  <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-neutral-600">
-                    Uscito
-                  </span>
-                ) : null}
-                {canMutate &&
-                actorMemberId &&
-                !course.isTrial &&
-                !enrollment.leftAt &&
-                course.status === "attivo" ? (
-                  <div className="w-full pt-1.5">
-                    <CashCollectionForm
-                      enrollmentId={enrollment.id}
-                      actorMemberId={actorMemberId}
-                      studentLabel={`${enrollment.lastName} ${enrollment.firstName}`.trim()}
-                    />
-                  </div>
-                ) : null}
-              </li>
-            ))}
+      {showCashCollection ? (
+        <CollapsibleSection
+          title="Incasso"
+          description="Contanti in studio: crediti lezione e ricevuta."
+          defaultOpen={false}
+          id="corso-incasso"
+        >
+          <ul className="min-w-0 max-w-full space-y-4">
+            {enrollmentsActive.map((enrollment) => {
+              const label =
+                `${enrollment.lastName} ${enrollment.firstName}`.trim();
+              return (
+                <li key={enrollment.id} className="min-w-0">
+                  {enrollmentsActive.length > 1 ? (
+                    <p className="mb-2 text-sm font-semibold text-neutral-900">
+                      {label}
+                    </p>
+                  ) : null}
+                  <CashCollectionForm
+                    enrollmentId={enrollment.id}
+                    actorMemberId={actorMemberId!}
+                    studentLabel={label}
+                  />
+                </li>
+              );
+            })}
           </ul>
-        )}
-      </section>
+        </CollapsibleSection>
+      ) : null}
 
+      {!showProgrammingTab ? (
       <CollapsibleSection
         title="Lezioni"
         description="Dettaglio, presenze e spostamenti."
@@ -528,6 +521,7 @@ export function CourseDetailView({
           </ul>
         )}
       </CollapsibleSection>
+      ) : null}
 
       {showLifecycleAccordion ? (
         <CollapsibleSection

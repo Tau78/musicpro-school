@@ -16,16 +16,29 @@ const TABS: { id: TeacherSettingsTab; label: string }[] = [
   { id: "calendario", label: "Calendario" },
 ];
 
+function resolveInitialTab(
+  value: string | undefined,
+): TeacherSettingsTab {
+  if (value === "orari" || value === "disponibilita") return "orari";
+  if (value === "calendario") return "calendario";
+  return "profilo";
+}
+
 export function TeacherSettingsPanel({
   profilo,
   orari,
   calendario,
+  initialTab,
 }: {
   profilo: ReactNode;
   orari: ReactNode;
   calendario: ReactNode;
+  /** Da URL `?tab=calendario` dopo OAuth Google. */
+  initialTab?: string;
 }) {
-  const [tab, setTab] = useState<TeacherSettingsTab>("profilo");
+  const [tab, setTab] = useState<TeacherSettingsTab>(() =>
+    resolveInitialTab(initialTab),
+  );
 
   return (
     <div className="min-w-0 max-w-full space-y-3">

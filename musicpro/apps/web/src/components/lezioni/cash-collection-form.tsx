@@ -100,7 +100,7 @@ export function CashCollectionForm({
   }
 
   return (
-    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+    <form onSubmit={(e) => void handleSubmit(e)} className="min-w-0 max-w-full space-y-2">
       {error ? (
         <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
@@ -112,57 +112,51 @@ export function CashCollectionForm({
         </p>
       ) : null}
 
-      <fieldset className="space-y-4 rounded-xl border border-neutral-200 bg-white p-6">
-        <legend className="px-1 text-sm font-semibold uppercase tracking-wide text-[var(--brand)]">
-          Incasso
-        </legend>
-        <p className="text-sm text-neutral-600">
-          {studentLabel
-            ? `Registra un incasso in contanti per ${studentLabel}. I crediti lezione salgono subito; Puoi incassare anche un anticipo, il sistema calcola automaticamente le lezioni risultanti.`
-            : "Registra un incasso in contanti. I crediti lezione salgono subito; Puoi incassare anche un anticipo, il sistema calcola automaticamente le lezioni risultanti."}
-        </p>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block text-sm">
-            <span className="mb-1 block text-neutral-600">Importo €</span>
-            <input
-              required
-              type="text"
-              inputMode="decimal"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="0,00"
-              className={inputClass}
-            />
-          </label>
-          <label className="block text-sm">
-            <span className="mb-1 block text-neutral-600">Data</span>
-            <input
-              required
-              type="date"
-              value={paidOn}
-              onChange={(e) => setPaidOn(e.target.value)}
-              className={inputClass}
-            />
-          </label>
-          <label className="block text-sm sm:col-span-2">
-            <span className="mb-1 block text-neutral-600">Nota</span>
-            <input
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="Opzionale"
-              className={inputClass}
-            />
-          </label>
-        </div>
-      </fieldset>
-
-      <button
-        type="submit"
-        disabled={busy}
-        className="rounded-lg bg-[var(--brand)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--brand)]/90 disabled:opacity-50"
-      >
-        {busy ? "Registrazione…" : "Registra contanti"}
-      </button>
+      <p className="text-sm text-neutral-600">
+        {studentLabel
+          ? `Per ${studentLabel}: crediti subito; anche anticipo — il sistema calcola le lezioni.`
+          : "Crediti lezione subito; anche anticipo — il sistema calcola le lezioni."}
+      </p>
+      <div className="grid min-w-0 max-w-full grid-cols-2 gap-2 sm:gap-3">
+        <label className="block min-w-0 text-sm">
+          <span className="mb-0.5 block text-xs text-neutral-500">Importo €</span>
+          <input
+            required
+            type="text"
+            inputMode="decimal"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            placeholder="0,00"
+            className={inputClass}
+          />
+        </label>
+        <label className="block min-w-0 text-sm">
+          <span className="mb-0.5 block text-xs text-neutral-500">Data</span>
+          <input
+            required
+            type="date"
+            value={paidOn}
+            onChange={(e) => setPaidOn(e.target.value)}
+            className={`${inputClass} max-w-full`}
+          />
+        </label>
+        <label className="col-span-2 block min-w-0 text-sm">
+          <span className="mb-0.5 block text-xs text-neutral-500">Nota</span>
+          <input
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Opzionale"
+            className={inputClass}
+          />
+        </label>
+        <button
+          type="submit"
+          disabled={busy}
+          className="col-span-2 w-full min-w-0 rounded-lg bg-[var(--brand)] px-3 py-2 text-sm font-medium text-white hover:bg-[var(--brand)]/90 disabled:opacity-50 sm:w-auto"
+        >
+          {busy ? "Registrazione…" : "Registra contanti"}
+        </button>
+      </div>
     </form>
   );
 }

@@ -22,7 +22,7 @@ const TIME_RE = /^\d{2}:\d{2}$/;
 const TWELVE_HOURS_MS = 12 * 60 * 60_000;
 
 const LESSON_COLUMNS =
-  "id, course_id, sequence_number, starts_at, ends_at, room_id, booking_id, placement, cancelled_at, kind, recovered_from_lesson_id, makeup_member_id, parked_reason, original_starts_at, free_recovery, created_at, updated_at";
+  "id, course_id, sequence_number, starts_at, ends_at, room_id, booking_id, placement, cancelled_at, kind, recovered_from_lesson_id, makeup_member_id, parked_reason, original_starts_at, free_recovery, teacher_google_event_id, created_at, updated_at";
 
 const COURSE_COLUMNS =
   "id, name, course_kind, titular_member_id, duration_minutes, room_id, status, is_trial";

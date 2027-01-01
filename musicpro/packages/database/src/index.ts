@@ -641,6 +641,12 @@ export {
   setTeacherSubjects,
 } from "./lessons-settings";
 export {
+  deleteTeacherGoogleCalendar,
+  getTeacherGoogleCalendar,
+  upsertTeacherGoogleCalendar,
+} from "./teacher-google-calendar";
+export type { TeacherGoogleCalendarConnection } from "./teacher-google-calendar";
+export {
   buildTeacherWeeklyScheduleEmail,
   claimTeacherWeeklyScheduleSend,
   incomingWeekBoundsIfDue,
@@ -704,6 +710,8 @@ export {
   applyCourseScheduleResync,
   getCourseDeletePreview,
   adminDeleteCourse,
+  lessonCalendarTitle,
+  resolveLessonCalendarTitle,
 } from "./courses";
 export type {
   Course,

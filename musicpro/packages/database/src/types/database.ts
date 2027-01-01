@@ -1508,6 +1508,27 @@ export interface Database {
         Update: Partial<Database["public"]["Tables"]["pay_rate_types"]["Insert"]>;
         Relationships: [];
       };
+      teacher_google_calendars: {
+        Row: {
+          member_id: string;
+          refresh_token: string;
+          calendar_id: string;
+          google_email: string | null;
+          connected_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          member_id: string;
+          refresh_token: string;
+          calendar_id?: string;
+          google_email?: string | null;
+          connected_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["teacher_google_calendars"]["Insert"]
+        >;
+        Relationships: [];
+      };
       teacher_profiles: {
         Row: {
           member_id: string;
@@ -1774,6 +1795,7 @@ export interface Database {
             | null;
           original_starts_at: string | null;
           free_recovery: boolean;
+          teacher_google_event_id: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -1788,6 +1810,7 @@ export interface Database {
           placement?: "scheduled" | "da_piazzare" | "da_recuperare";
           cancelled_at?: string | null;
           kind?: "regular" | "recupero" | "prova";
+          teacher_google_event_id?: string | null;
           recovered_from_lesson_id?: string | null;
           makeup_member_id?: string | null;
           parked_reason?:
