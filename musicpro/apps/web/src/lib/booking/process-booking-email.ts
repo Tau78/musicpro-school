@@ -743,14 +743,17 @@ async function loadAdminBookingNotifyContext(
   const client = serviceClient();
   const fiscalYear = currentFiscalYear();
 
-  const bandName = booking.bands?.name?.trim() || "Nessuna";
   const gruppoCount = Array.isArray(booking.member_snapshot)
     ? booking.member_snapshot.length
     : 0;
-  const bandLine =
-    gruppoCount > 0
-      ? `${bandName} · gruppo ${gruppoCount} ${gruppoCount === 1 ? "persona" : "persone"}`
-      : bandName;
+  const bandName = booking.bands?.name?.trim();
+  const bandLine = bandName
+    ? gruppoCount > 0
+      ? `${bandName} · ${gruppoCount} in gruppo`
+      : bandName
+    : gruppoCount >= 2
+      ? `Gruppo associati (${gruppoCount} persone)`
+      : "Nessuna";
 
   const { data: quotaOk, error: quotaError } = await client.rpc(
     "member_quota_ok",
@@ -857,6 +860,11 @@ function buildAdminBookingNotifyContent(
     ["Pagamento", paymentLine],
     ["Saldo crediti prenotante", creditBalanceLine],
   ];
+  if (booking.provi_da_solo) {
+    const statoIdx = adminRows.findIndex(([label]) => label === "Stato");
+    const insertAt = statoIdx >= 0 ? statoIdx + 1 : adminRows.length;
+    adminRows.splice(insertAt, 0, ["Modalità", "PROVI da solo"]);
+  }
   if (template === "cancelled") {
     adminRows.push([
       "Metodo rimborso",
