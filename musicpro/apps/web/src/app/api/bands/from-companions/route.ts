@@ -60,8 +60,6 @@ export async function POST(request: Request) {
     );
   }
 
-  const service = createServiceRoleClient();
-
   const { data: inviteRows, error: inviteError } = await service
     .from("booking_companion_invites")
     .select("matched_member_id")
