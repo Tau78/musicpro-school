@@ -112,6 +112,7 @@ export async function POST(request: NextRequest) {
       const allowedReturnPaths = new Set([
         "/onboarding/quota",
         "/prenotazioni",
+        "/prenotazioni/mie",
         "/dashboard",
         "/dashboard/rette",
         "/ios12/home.html",

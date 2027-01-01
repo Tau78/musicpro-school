@@ -124,6 +124,7 @@ export async function evaluateTutorAccessGate(
 export type AssociatoOnboardingRedirect =
   | "/onboarding/tutore"
   | "/onboarding"
+  | "/onboarding/form"
   | "/onboarding/quota";
 
 /**
@@ -137,7 +138,7 @@ export function associatoOnboardingRedirectPath(
     return "/onboarding/tutore";
   }
   if (!gate.hasTutorWards && !gate.associatoFormOk) {
-    return "/onboarding";
+    return "/onboarding/form";
   }
   if (
     gate.associatoFormOk &&

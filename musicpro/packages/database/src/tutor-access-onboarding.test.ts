@@ -42,6 +42,14 @@ describe("associatoOnboardingRedirectPath", () => {
     ).toBeNull();
   });
 
+  it("manda al modulo se anagrafica associato incompleta", () => {
+    expect(
+      associatoOnboardingRedirectPath(
+        gate({ associatoFormOk: false, quotaOk: false }),
+      ),
+    ).toBe("/onboarding/form");
+  });
+
   it("priorità modulo tutore prima della quota", () => {
     expect(
       associatoOnboardingRedirectPath(

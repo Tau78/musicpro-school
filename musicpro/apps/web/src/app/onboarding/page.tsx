@@ -1,8 +1,12 @@
 import { redirect } from "next/navigation";
 
-import { getCurrentMemberWithRoles } from "@musicpro/database";
+import {
+  currentFiscalYear,
+  evaluateTutorAccessGate,
+  associatoOnboardingRedirectPath,
+  getCurrentMemberWithRoles,
+} from "@musicpro/database";
 
-import { getMembershipStatus } from "@/lib/membership";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function OnboardingHubPage() {
@@ -13,22 +17,18 @@ export default async function OnboardingHubPage() {
     redirect("/login?redirect=/onboarding");
   }
 
-  const status = await getMembershipStatus(supabase, member.id);
+  const gate = await evaluateTutorAccessGate(
+    supabase,
+    member.id,
+    currentFiscalYear(),
+  );
+  const path = associatoOnboardingRedirectPath(gate);
+  if (path) {
+    redirect(path);
+  }
 
-  if (status.onboardingComplete) {
+  if (gate.onboardingComplete) {
     redirect("/dashboard");
-  }
-
-  if (status.hasTutorWards && !status.tutorFormOk) {
-    redirect("/onboarding/tutore");
-  }
-
-  if (!status.canPayQuota) {
-    redirect("/onboarding/form");
-  }
-
-  if (!status.quotaPaid && !status.canSkipOwnQuota) {
-    redirect("/onboarding/quota");
   }
 
   redirect("/dashboard");

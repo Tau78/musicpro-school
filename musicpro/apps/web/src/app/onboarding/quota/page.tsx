@@ -13,11 +13,31 @@ import {
   AssociatoUpgradeNotice,
   TutorDashboardCta,
 } from "@/components/onboarding/tutor-onboarding-ctas";
+import {
+  appendOnboardingReturnHref,
+  safeRelativeRedirectPath,
+} from "@/lib/associato-onboarding-redirect";
 import { getMembershipStatus } from "@/lib/membership";
 import { createClient } from "@/lib/supabase/server";
 
+const QUOTA_RETURN_PATHS = new Set([
+  "/onboarding/quota",
+  "/prenotazioni",
+  "/prenotazioni/mie",
+  "/dashboard",
+  "/dashboard/rette",
+]);
+
+function quotaReturnPath(raw: string | undefined): string | undefined {
+  const safe = safeRelativeRedirectPath(raw);
+  if (!safe || !QUOTA_RETURN_PATHS.has(safe.split("?")[0] ?? safe)) {
+    return undefined;
+  }
+  return safe.split("?")[0];
+}
+
 interface QuotaPageProps {
-  searchParams: Promise<{ dopoPagamento?: string }>;
+  searchParams: Promise<{ dopoPagamento?: string; redirect?: string }>;
 }
 
 export default async function OnboardingQuotaPage({ searchParams }: QuotaPageProps) {
@@ -31,9 +51,10 @@ export default async function OnboardingQuotaPage({ searchParams }: QuotaPagePro
   const status = await getMembershipStatus(supabase, member.id);
   const params = await searchParams;
   const paymentComplete = params.dopoPagamento === "1";
+  const returnAfterQuota = quotaReturnPath(params.redirect);
 
   if (status.onboardingComplete || status.quotaPaid) {
-    redirect("/dashboard");
+    redirect(returnAfterQuota ?? "/dashboard");
   }
 
   if (status.hasTutorWards && status.canSkipOwnQuota && !status.formCompleted) {
@@ -46,6 +67,10 @@ export default async function OnboardingQuotaPage({ searchParams }: QuotaPagePro
       : "—";
 
   const tutorQuotaView = status.canSkipOwnQuota;
+  const formHref = appendOnboardingReturnHref(
+    "/onboarding/form",
+    params.redirect,
+  );
 
   return (
     <main className="min-h-screen">
@@ -67,7 +92,7 @@ export default async function OnboardingQuotaPage({ searchParams }: QuotaPagePro
         {!status.canPayQuota ? (
           <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
             Prima di pagare la quota,{" "}
-            <Link href="/onboarding/form" className="font-medium underline">
+            <Link href={formHref} className="font-medium underline">
               completa il modulo iscrizione
             </Link>{" "}
             (anagrafica mancante sul profilo).
@@ -75,7 +100,7 @@ export default async function OnboardingQuotaPage({ searchParams }: QuotaPagePro
         ) : !status.formCompleted ? (
           <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
             Puoi pagare con i dati già sul profilo. Il{" "}
-            <Link href="/onboarding/form" className="font-medium underline">
+            <Link href={formHref} className="font-medium underline">
               modulo iscrizione formale
             </Link>{" "}
             resta da completare per chiudere l&apos;onboarding.
@@ -126,7 +151,10 @@ export default async function OnboardingQuotaPage({ searchParams }: QuotaPagePro
           </dl>
 
           <div className="mt-6">
-            <QuotaPayButton disabled={!status.canPayQuota} />
+            <QuotaPayButton
+              disabled={!status.canPayQuota}
+              returnPath={returnAfterQuota}
+            />
           </div>
 
           <p className="mt-4 text-xs text-neutral-500">
