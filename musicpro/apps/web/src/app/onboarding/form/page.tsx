@@ -27,7 +27,7 @@ export default async function OnboardingFormPage() {
   }
 
   if (status.formCompleted && !status.canSkipOwnQuota && !status.quotaPaid) {
-    redirect("/dashboard");
+    redirect("/onboarding/quota");
   }
 
   if (status.quotaPaid && !status.formCompleted) {

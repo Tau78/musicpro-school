@@ -165,7 +165,7 @@ export async function updateSession(request: NextRequest) {
       const isAssociato = roles.includes(MemberRole.Associato);
       const skipCheck = shouldSkipOnboardingCheck(roles);
 
-      // Associati: blocca solo anagrafica/tutore incompleti. Quota anno corrente → banner in dashboard.
+      // Associati: anagrafica/tutore/quota anno corrente (Europe/Rome) → onboarding obbligatorio.
       if (isAssociato && !skipCheck) {
         const gate = await evaluateTutorAccessGate(
           supabase,
