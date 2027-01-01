@@ -409,12 +409,15 @@ export function CourseCreateForm({
         success?: boolean;
         profile?: { needsPromoFlow?: boolean };
       };
-      if (
-        res.ok &&
-        data.success &&
-        data.profile?.needsPromoFlow &&
-        summary
-      ) {
+      if (!res.ok || !data.success) {
+        setError(
+          data.success === false
+            ? "Impossibile verificare l'anagrafica per l'iscrizione al corso."
+            : "Verifica anagrafica non disponibile. Riprova.",
+        );
+        return;
+      }
+      if (data.profile?.needsPromoFlow && summary) {
         setTutorPromoDialog({
           memberId: id,
           label: memberLabel(summary),
@@ -422,7 +425,10 @@ export function CourseCreateForm({
         return;
       }
     } catch {
-      /* fallback: aggiungi senza dialog */
+      setError(
+        "Verifica anagrafica non disponibile. Controlla la connessione e riprova.",
+      );
+      return;
     }
     addStudent(id);
   }

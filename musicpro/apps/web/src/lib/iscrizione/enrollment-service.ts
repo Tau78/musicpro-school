@@ -2078,12 +2078,18 @@ export async function sendCourseEnrollmentPromo(input: {
     String(member.first_name || "").trim() ||
     String(member.last_name || "").trim() ||
     "Associato";
+  const emailSettlement: CourseStudentQuotaSettlement = deskQuota
+    ? quotaSettlement
+    : profile.quotaOk
+      ? "bonifico"
+      : "online";
+
   const mail = await sendCourseEnrollmentPromoEmail(
     email,
     link,
     greeting,
     courseName,
-    deskQuota || profile.quotaOk ? "cash" : "online",
+    emailSettlement,
   );
 
   return {
