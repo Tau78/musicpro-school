@@ -1248,7 +1248,7 @@ function PrenotazioniPageInner() {
 
     if (offerSaveBand && result.bookingId) {
       setPendingSaveBand({
-        memberIds: [...new Set([memberId, ...companionMemberIds])],
+        memberIds: [...new Set(companionMemberIds)],
         bookingId: result.bookingId,
       });
       setSaveBandOpen(true);
