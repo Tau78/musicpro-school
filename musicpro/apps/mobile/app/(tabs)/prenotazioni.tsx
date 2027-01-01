@@ -97,11 +97,8 @@ export default function PrenotazioniScreen() {
   const musicaInsiemeEntry =
     params.musica_insieme === "1" || params.musica_insieme === "true";
 
-  const bandMandatory = useMemo(() => isBandBookingMandatoryRome(), []);
-  const bandAlignment = useMemo(
-    () => !bandMandatory && isBandAlignmentJanuaryRome(),
-    [bandMandatory],
-  );
+  const bandMandatory = isBandBookingMandatoryRome();
+  const bandAlignment = !bandMandatory && isBandAlignmentJanuaryRome();
 
   const openBandWizardWeb = useCallback(() => {
     openAuthenticatedWeb(
@@ -578,16 +575,20 @@ export default function PrenotazioniScreen() {
         </Text>
       )}
 
-      {!loading && memberId && bandMandatory && (
+      {!loading && bandMandatory && (
         <View style={styles.bandRolloutCard}>
           <Text style={styles.bandRolloutTitle}>Prenota con modalità gruppo</Text>
           <Text style={styles.bandRolloutBody}>
             Da febbraio 2027 scegli PROVI da solo o gruppo (Band o associati) nel
             wizard completo, come sul sito.
           </Text>
-          <Pressable style={styles.primaryButton} onPress={openBandWizardWeb}>
-            <Text style={styles.primaryButtonText}>Apri prenotazioni</Text>
-          </Pressable>
+          {memberId ? (
+            <Pressable style={styles.primaryButton} onPress={openBandWizardWeb}>
+              <Text style={styles.primaryButtonText}>Apri prenotazioni</Text>
+            </Pressable>
+          ) : (
+            <Text style={styles.hint}>Accedi per prenotare una sala.</Text>
+          )}
         </View>
       )}
 
