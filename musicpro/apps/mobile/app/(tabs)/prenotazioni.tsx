@@ -41,9 +41,15 @@ import {
   type BookingMicrophoneCount,
 } from "@musicpro/database";
 
-import { MemberRole } from "@musicpro/shared";
+import {
+  MemberRole,
+  isBandAlignmentJanuaryRome,
+  isBandBookingMandatoryRome,
+} from "@musicpro/shared";
 
 import { AssociateGradientBg } from "@/components/associate-gradient-bg";
+import { useAuthenticatedWeb } from "@/contexts/AuthenticatedWebContext";
+import { bookingWebWizardPath } from "@/lib/booking-web-wizard";
 import { addRomeDays } from "@/lib/lezioni-dates";
 import {
   roomCapacityLabel,
@@ -72,8 +78,14 @@ export default function PrenotazioniScreen() {
   // Stable client: a new client every render recreates loadAvailability and
   // retriggers the slots effect → infinite spinner flicker on TestFlight.
   const supabase = useMemo(() => createClient(), []);
+  const { openAuthenticatedWeb } = useAuthenticatedWeb();
   const loadRequestId = useRef(0);
-  const params = useLocalSearchParams<{ date?: string; ora?: string }>();
+  const musicaInsiemeOpened = useRef(false);
+  const params = useLocalSearchParams<{
+    date?: string;
+    ora?: string;
+    musica_insieme?: string;
+  }>();
   const prefDate =
     typeof params.date === "string" && DATE_RE.test(params.date)
       ? params.date
@@ -82,6 +94,18 @@ export default function PrenotazioniScreen() {
     typeof params.ora === "string" && TIME_RE.test(params.ora)
       ? params.ora
       : null;
+  const musicaInsiemeEntry =
+    params.musica_insieme === "1" || params.musica_insieme === "true";
+
+  const bandMandatory = isBandBookingMandatoryRome();
+  const bandAlignment = !bandMandatory && isBandAlignmentJanuaryRome();
+
+  const openBandWizardWeb = useCallback(() => {
+    openAuthenticatedWeb(
+      bookingWebWizardPath({ musicaInsieme: musicaInsiemeEntry }),
+      { title: "Prenota sala" },
+    );
+  }, [musicaInsiemeEntry, openAuthenticatedWeb]);
 
   const [rooms, setRooms] = useState<Room[]>([]);
   const [selectedRoomId, setSelectedRoomId] = useState<string>("");
@@ -237,6 +261,14 @@ export default function PrenotazioniScreen() {
       cancelled = true;
     };
   }, [supabase]);
+
+  useEffect(() => {
+    if (loading || !memberId || !musicaInsiemeEntry || musicaInsiemeOpened.current) {
+      return;
+    }
+    musicaInsiemeOpened.current = true;
+    openBandWizardWeb();
+  }, [loading, memberId, musicaInsiemeEntry, openBandWizardWeb]);
 
   useEffect(() => {
     if (prefDate) setSelectedDate(prefDate);
@@ -537,13 +569,46 @@ export default function PrenotazioniScreen() {
         </View>
       )}
 
-      {!loading && rooms.length === 0 && (
+      {!loading && rooms.length === 0 && !bandMandatory && (
         <Text style={styles.emptyHint}>
           Nessuna sala disponibile. Verifica permessi o quota associativa.
         </Text>
       )}
 
-      {rooms.length > 0 && (
+      {!loading && bandMandatory && (
+        <View style={styles.bandRolloutCard}>
+          <Text style={styles.bandRolloutTitle}>Prenota con modalità gruppo</Text>
+          <Text style={styles.bandRolloutBody}>
+            Da febbraio 2027 scegli PROVI da solo o gruppo (Band o associati) nel
+            wizard completo, come sul sito.
+          </Text>
+          {memberId ? (
+            <Pressable style={styles.primaryButton} onPress={openBandWizardWeb}>
+              <Text style={styles.primaryButtonText}>Apri prenotazioni</Text>
+            </Pressable>
+          ) : (
+            <Text style={styles.hint}>Accedi per prenotare una sala.</Text>
+          )}
+        </View>
+      )}
+
+      {bandAlignment && memberId && !loading && !bandMandatory && (
+        <View style={styles.bandAlignBanner}>
+          <Text style={styles.bandAlignTitle}>Band — gennaio</Text>
+          <Text style={styles.bandAlignBody}>
+            Nel wizard completo puoi collegare una Band o salvare il gruppo a fine
+            prenotazione.
+          </Text>
+          <Pressable
+            style={[styles.secondaryButton, styles.bandAlignCta]}
+            onPress={openBandWizardWeb}
+          >
+            <Text style={styles.secondaryButtonText}>Prenota con band</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {rooms.length > 0 && !bandMandatory && (
         <>
           <ScrollView
             horizontal
@@ -1182,5 +1247,49 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: "#888",
     textAlign: "center",
+  },
+  bandRolloutCard: {
+    marginTop: 20,
+    padding: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: theme.glassBorder,
+    backgroundColor: theme.glass,
+    gap: 10,
+  },
+  bandRolloutTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#1e3a5f",
+  },
+  bandRolloutBody: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: "#555",
+  },
+  bandAlignBanner: {
+    marginTop: 16,
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#bfdbfe",
+    backgroundColor: "#eff6ff",
+    gap: 8,
+  },
+  bandAlignTitle: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#1e3a5f",
+  },
+  bandAlignBody: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: "#374151",
+  },
+  bandAlignCta: {
+    marginTop: 4,
+    alignSelf: "flex-start",
+    minHeight: 40,
+    paddingVertical: 8,
   },
 });
