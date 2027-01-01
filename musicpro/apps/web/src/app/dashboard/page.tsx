@@ -40,7 +40,7 @@ import {
   canManageBookings,
   canManageMembers,
 } from "@/lib/admin/roles";
-import { isStaffUiView } from "@/lib/admin/ui-view";
+import { showAssociatePersonalUi } from "@/lib/admin/ui-view";
 import { getUiContext } from "@/lib/admin/ui-view.server";
 import { getMembershipStatus } from "@/lib/membership";
 import {
@@ -119,8 +119,10 @@ export default async function DashboardPage({ searchParams }: PageProps) {
   const incompleteWard = tutorWards.find(
     (ward) => ward.isEnrollmentDraft || !String(ward.taxCode || "").trim(),
   );
+  const showAssociatePersonal = showAssociatePersonalUi(ui.switching, ui.view);
+
   const anagraficaBanner =
-    isStaffUiView(ui.view)
+    !showAssociatePersonal
       ? null
       : membershipStatus != null && !membershipStatus.formCompleted ? (
       <NextActionBanner
@@ -146,7 +148,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
     ) : null;
 
   const tutorWardQuotaBanner =
-    !isStaffUiView(ui.view) &&
+    showAssociatePersonal &&
     membershipStatus &&
     unpaidWardQuotas.length > 0 ? (
       <TutorWardQuotaBanner
@@ -158,7 +160,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
     ) : null;
 
   const quotaRenewalBanner =
-    !isStaffUiView(ui.view) && membershipStatus?.needsQuotaRenewalBanner ? (
+    showAssociatePersonal && membershipStatus?.needsQuotaRenewalBanner ? (
       <MemberQuotaAlert
         variant="landing"
         firstName={member.firstName}

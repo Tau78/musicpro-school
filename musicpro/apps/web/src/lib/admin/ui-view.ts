@@ -37,6 +37,17 @@ export function isStaffUiView(view: UiView | null): boolean {
   return view === "admin" || view === "segreteria";
 }
 
+/**
+ * Banner e flussi persona associato (quota, tutorati, anagrafica).
+ * Con switch ruoli attivo, solo nella vista Associato.
+ */
+export function showAssociatePersonalUi(
+  switching: boolean,
+  view: UiView | null,
+): boolean {
+  return !switching || view === "associato";
+}
+
 export function switchableUiViews(roles: MemberRoleValue[]): UiView[] {
   const views: UiView[] = [];
   if (roles.includes(MemberRole.Admin)) views.push("admin");
