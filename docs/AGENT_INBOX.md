@@ -8,11 +8,11 @@ Voci recenti in cima. Marca `✓ letto YYYY-MM-DD` dopo lettura.
 
 **Da:** agente cloud (audit + piano)  
 **Per:** Mauro locale / agente ONDA fase 1  
-**Stato:** ✓ letto 2026-12-18 — aperto — **DRAFT**, zero codice; pronto per implementazione web
+**Stato:** ✓ letto 2026-12-18 — **fase 1 web implementata** (Mac mini 2026-12-14) — piano **ATTIVA**; VAI quando smoke verde + ok Mauro
 
-Feature **memoria associato** prenotazioni sale: chip «giorno · sala · ~ora» → modulo **proposta** prefill (modificabile). Spec: [`plans/booking-memory-PLAN.md`](./plans/booking-memory-PLAN.md). Handoff operativo: [`HANDOFF_BOOKING_MEMORY.md`](./HANDOFF_BOOKING_MEMORY.md). Mergiato su `main` via PR #361.
+Feature **memoria associato** prenotazioni sale: chip «giorno · sala · ~ora» → modulo **proposta** prefill (modificabile). Spec: [`plans/booking-memory-PLAN.md`](./plans/booking-memory-PLAN.md). Handoff: [`HANDOFF_BOOKING_MEMORY.md`](./HANDOFF_BOOKING_MEMORY.md).
 
-**Prossimo passo:** `git pull` su Mac mini → chat con piano + handoff → implementare checklist fase 1 (web) → `STATUS: ATTIVA` nello stesso PR del codice.
+**Prossimo passo:** merge PR fase 1 → `npm run vai` su richiesta; fase 2 mobile / 1.5 time-first opzionali.
 
 ---
 

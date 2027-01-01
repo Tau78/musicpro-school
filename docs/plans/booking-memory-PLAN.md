@@ -1,11 +1,11 @@
 # Prenotazioni sale — memoria associato («come l’ultima volta»)
 
 ```
-STATUS: DRAFT (NON IMPLEMENTARE)
+STATUS: ATTIVA
 ```
 
 Piano prodotto + tecnico per chip che **ricordano** sale e abitudini orarie del socio, con proposta di **slot libero uguale o simile**.  
-Fino a promozione **ATTIVA** nelle mappe skill: **nessun** codice UI/API aggiuntivo oltre a questo doc.
+**Fase 1 web** su `main`: hint API, chip «Le tue sale», modulo proposta (`BookingMemoryQuickPicks`, `GET /api/prenotazioni/booking-memory`).
 
 **Riferimento audit:** sessione 2026-12-11 (wizard `/prenotazioni`, `listMyBookings`, `smart-slot-search`, pattern `LastMinuteQuickPicks`).
 
