@@ -1,13 +1,14 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 
-import {
-  associatoOnboardingRedirectPath,
-  currentFiscalYear,
-  evaluateTutorAccessGate,
-} from "@musicpro/database";
-
 import { MemberRole, type MemberRoleValue } from "@musicpro/shared";
+
+import {
+  pathnameRequiresAssociatoOnboardingGate,
+  resolveAssociatoOnboardingRedirect,
+  safeRelativeRedirectPath,
+  shouldSkipAssociatoOnboardingGate,
+} from "@/lib/associato-onboarding-redirect";
 
 const PUBLIC_PATHS = [
   "/app",
@@ -56,12 +57,64 @@ function nextWithPath(request: NextRequest) {
   });
 }
 
-function shouldSkipOnboardingCheck(roles: MemberRoleValue[]): boolean {
-  return (
-    roles.includes(MemberRole.Admin) ||
-    roles.includes(MemberRole.Docente) ||
-    roles.includes(MemberRole.Segreteria) ||
-    roles.includes(MemberRole.Collaboratore)
+function onboardingRedirectResponse(
+  request: NextRequest,
+  onboardingPath: string,
+  returnAfter?: string | null,
+) {
+  const onboardingUrl = request.nextUrl.clone();
+  onboardingUrl.pathname = onboardingPath;
+  onboardingUrl.search = "";
+  const safeReturn = safeRelativeRedirectPath(returnAfter);
+  if (
+    safeReturn &&
+    safeReturn !== onboardingPath &&
+    !isOnboardingPath(safeReturn)
+  ) {
+    onboardingUrl.searchParams.set("redirect", safeReturn);
+  }
+  return NextResponse.redirect(onboardingUrl);
+}
+
+async function associatoGateRedirect(
+  request: NextRequest,
+  supabase: ReturnType<typeof createServerClient>,
+  userId: string,
+  intendedPath: string,
+): Promise<NextResponse | null> {
+  const { data: member } = await supabase
+    .from("members")
+    .select("id")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (!member?.id) {
+    return null;
+  }
+
+  const { data: roleRows } = await supabase
+    .from("member_roles")
+    .select("role")
+    .eq("member_id", member.id)
+    .is("revoked_at", null);
+
+  const roles = (roleRows ?? []).map((row) => row.role as MemberRoleValue);
+  if (shouldSkipAssociatoOnboardingGate(roles)) {
+    return null;
+  }
+
+  const onboardingRedirect = await resolveAssociatoOnboardingRedirect(
+    supabase,
+    member.id,
+  );
+  if (!onboardingRedirect) {
+    return null;
+  }
+
+  return onboardingRedirectResponse(
+    request,
+    onboardingRedirect,
+    intendedPath,
   );
 }
 
@@ -129,12 +182,25 @@ export async function updateSession(request: NextRequest) {
   if (user && AUTH_PATHS.includes(pathname)) {
     const redirectParam = request.nextUrl.searchParams.get("redirect");
     const destination =
-      redirectParam &&
-      redirectParam.startsWith("/") &&
-      !redirectParam.startsWith("//")
-        ? redirectParam
-        : "/dashboard";
+      safeRelativeRedirectPath(redirectParam) ?? "/dashboard";
     const destUrl = new URL(destination, request.nextUrl.origin);
+    const destPath = `${destUrl.pathname}${destUrl.search}`;
+
+    if (
+      !isOnboardingPath(destUrl.pathname) &&
+      pathnameRequiresAssociatoOnboardingGate(destUrl.pathname)
+    ) {
+      const gateResponse = await associatoGateRedirect(
+        request,
+        supabase,
+        user.id,
+        destPath,
+      );
+      if (gateResponse) {
+        return gateResponse;
+      }
+    }
+
     const targetUrl = request.nextUrl.clone();
     targetUrl.pathname = destUrl.pathname;
     targetUrl.search = destUrl.search;
@@ -143,44 +209,17 @@ export async function updateSession(request: NextRequest) {
 
   if (
     user &&
-    pathname.startsWith("/dashboard")
+    pathnameRequiresAssociatoOnboardingGate(pathname)
   ) {
-    const { data: member } = await supabase
-      .from("members")
-      .select("id, tax_code, gdpr_consent, enrolled_at, is_enrollment_draft")
-      .eq("user_id", user.id)
-      .maybeSingle();
-
-    if (member?.id) {
-      const { data: roleRows } = await supabase
-        .from("member_roles")
-        .select("role")
-        .eq("member_id", member.id)
-        .is("revoked_at", null);
-
-      const roles = (roleRows ?? []).map(
-        (row) => row.role as MemberRoleValue,
-      );
-
-      const isAssociato = roles.includes(MemberRole.Associato);
-      const skipCheck = shouldSkipOnboardingCheck(roles);
-
-      // Associati: anagrafica/tutore/quota anno corrente (Europe/Rome) → onboarding obbligatorio.
-      if (isAssociato && !skipCheck) {
-        const gate = await evaluateTutorAccessGate(
-          supabase,
-          member.id,
-          currentFiscalYear(),
-        );
-
-        const onboardingRedirect = associatoOnboardingRedirectPath(gate);
-        if (onboardingRedirect) {
-          const onboardingUrl = request.nextUrl.clone();
-          onboardingUrl.pathname = onboardingRedirect;
-          onboardingUrl.search = "";
-          return NextResponse.redirect(onboardingUrl);
-        }
-      }
+    const intended = `${pathname}${request.nextUrl.search}`;
+    const gateResponse = await associatoGateRedirect(
+      request,
+      supabase,
+      user.id,
+      intended,
+    );
+    if (gateResponse) {
+      return gateResponse;
     }
   }
 
