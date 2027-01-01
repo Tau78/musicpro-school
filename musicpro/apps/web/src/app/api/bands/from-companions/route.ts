@@ -80,6 +80,7 @@ export async function POST(request: Request) {
   );
 
   for (const id of uniqueIds) {
+    if (id === current.id) continue;
     if (!allowedIds.has(id)) {
       return NextResponse.json(
         {
