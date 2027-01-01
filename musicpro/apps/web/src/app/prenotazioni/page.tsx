@@ -1131,6 +1131,56 @@ function PrenotazioniPageInner() {
     paidWithCredits: boolean,
     musicaInsieme = false,
   ): Promise<"redirect" | "done"> {
+    if (result.bookingId && !musicaInsieme) {
+      const isProviAtBooking =
+        (bandMandatoryFeb && standardSessionChoice === "provi") ||
+        (proviDaSolo && slotAllowsProviDaSolo);
+      if (!isProviAtBooking) {
+        const useDeclaredMembers =
+          bandMandatoryFeb &&
+          standardSessionChoice === "group" &&
+          groupPath === "associates" &&
+          companionMemberIds.length > 0;
+        const savedDeclaration: CompanionDeclaration = useDeclaredMembers
+          ? "all_ok"
+          : companionDeclaration === "need_quota" &&
+              (companionInviteIds.length > 0 || companionQuotaOkCount > 0)
+            ? "need_quota"
+            : "all_ok";
+        try {
+          const attachRes = await fetch("/api/prenotazioni/companion-invites", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({
+              bookingId: result.bookingId,
+              inviteIds: useDeclaredMembers ? [] : companionInviteIds,
+              declaredMemberIds: useDeclaredMembers
+                ? companionMemberIds
+                : undefined,
+              declaration: savedDeclaration,
+            }),
+          });
+          const attachPayload = (await attachRes.json()) as {
+            success?: boolean;
+            message?: string;
+          };
+          if (!attachRes.ok || attachPayload.success === false) {
+            setError(
+              attachPayload.message ??
+                "Non abbiamo registrato chi viene in sala. Correggi e riprova.",
+            );
+            return "done";
+          }
+        } catch {
+          setError(
+            "Non abbiamo registrato chi viene in sala. Correggi e riprova.",
+          );
+          return "done";
+        }
+      }
+    }
+
     const needsCardPayment =
       !paidWithCredits &&
       result.requiresPayment &&
@@ -1217,35 +1267,6 @@ function PrenotazioniPageInner() {
     await loadAvailability();
 
     if (result.bookingId) {
-      const isProvi =
-        (bandMandatoryFeb && standardSessionChoice === "provi") ||
-        (proviDaSolo && slotAllowsProviDaSolo);
-      if (!isProvi) {
-        const useDeclaredMembers =
-          bandMandatoryFeb &&
-          standardSessionChoice === "group" &&
-          groupPath === "associates" &&
-          companionMemberIds.length > 0;
-        const savedDeclaration: CompanionDeclaration = useDeclaredMembers
-          ? "all_ok"
-          : companionDeclaration === "need_quota" &&
-              (companionInviteIds.length > 0 || companionQuotaOkCount > 0)
-            ? "need_quota"
-            : "all_ok";
-        void fetch("/api/prenotazioni/companion-invites", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "same-origin",
-          body: JSON.stringify({
-            bookingId: result.bookingId,
-            inviteIds: useDeclaredMembers ? [] : companionInviteIds,
-            declaredMemberIds: useDeclaredMembers
-              ? companionMemberIds
-              : undefined,
-            declaration: savedDeclaration,
-          }),
-        });
-      }
       await requestBookingCalendarSync(result.bookingId);
       if (musicaInsieme) {
         void requestParticipantInviteEmails(result.bookingId);

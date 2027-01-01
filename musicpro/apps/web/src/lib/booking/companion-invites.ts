@@ -497,6 +497,10 @@ export async function attachDeclaredCompanionMembersToBooking(
     throw new Error(loadError.message);
   }
 
+  if ((members ?? []).length !== unique.length) {
+    throw new Error("Uno o più associati dichiarati non sono stati trovati.");
+  }
+
   let attached = 0;
   for (const member of members ?? []) {
     const { data: quotaOk, error: quotaError } = await db.rpc(
@@ -514,7 +518,9 @@ export async function attachDeclaredCompanionMembersToBooking(
 
     const email = (member.email ?? "").trim().toLowerCase();
     if (!email || emailDomainError(email)) {
-      continue;
+      throw new Error(
+        "Un associato dichiarato non ha un'email valida in anagrafica.",
+      );
     }
     const { error } = await db.from("booking_companion_invites").insert({
       invited_by_member_id: invitedByMemberId,
