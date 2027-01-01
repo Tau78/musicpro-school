@@ -1,6 +1,9 @@
 import {
   bookingPaymentMethodLabel,
+  currentFiscalYear,
+  describeBookingPaymentForAdmin,
   formatBookingCancelRefundForAdmin,
+  formatCreditsCount,
   getBookingSettings,
   parseBookingCancelRefundFromAudit,
   type BookingCancelRefundSummary,
@@ -73,6 +76,7 @@ type BookingRow = {
   payment_status: string | null;
   payment_method: string | null;
   credits_held: number | null;
+  credits_used: number | null;
   source: string | null;
   created_at: string | null;
   cancelled_at: string | null;
@@ -260,6 +264,7 @@ async function loadBookingForEmail(bookingId: string): Promise<BookingRow | null
       payment_status,
       payment_method,
       credits_held,
+      credits_used,
       source,
       created_at,
       cancelled_at,
@@ -726,12 +731,98 @@ async function loadLatestCancelRefundSummary(
   );
 }
 
+export type AdminBookingNotifyContext = {
+  bandLine: string;
+  quotaLine: string;
+  creditBalanceLine: string;
+};
+
+async function loadAdminBookingNotifyContext(
+  booking: BookingRow,
+): Promise<AdminBookingNotifyContext> {
+  const client = serviceClient();
+  const fiscalYear = currentFiscalYear();
+
+  const gruppoCount = Array.isArray(booking.member_snapshot)
+    ? booking.member_snapshot.length
+    : 0;
+  const bandName = booking.bands?.name?.trim();
+  const bandLine = bandName
+    ? gruppoCount > 0
+      ? `${bandName} · ${gruppoCount} in gruppo`
+      : bandName
+    : gruppoCount >= 2
+      ? `Gruppo associati (${gruppoCount} persone)`
+      : "Nessuna";
+
+  const { data: quotaOk, error: quotaError } = await client.rpc(
+    "member_quota_ok",
+    {
+      p_member_id: booking.member_id,
+      p_fiscal_year: fiscalYear,
+    },
+  );
+
+  let quotaPaid = false;
+  if (!quotaError) {
+    quotaPaid = Boolean(quotaOk);
+  } else {
+    const { data: quotaRow } = await client
+      .from("member_annual_quotas")
+      .select("paid_at")
+      .eq("member_id", booking.member_id)
+      .eq("fiscal_year", fiscalYear)
+      .maybeSingle();
+    quotaPaid = Boolean(quotaRow?.paid_at);
+  }
+
+  const quotaLine = quotaPaid
+    ? `Versata (anno ${fiscalYear})`
+    : `Non versata (anno ${fiscalYear})`;
+
+  const { data: creditRaw, error: creditError } = await client.rpc(
+    "member_credit_available",
+    { p_member_id: booking.member_id },
+  );
+
+  let creditBalanceLine = "—";
+  if (!creditError && creditRaw != null && creditRaw !== "") {
+    const available = Number(creditRaw);
+    if (Number.isFinite(available)) {
+      creditBalanceLine = formatCreditsCount(available);
+    }
+  }
+
+  return { bandLine, quotaLine, creditBalanceLine };
+}
+
+function adminPaymentDetailLine(
+  booking: BookingRow,
+  paymentUrl: string | null,
+  template: BookingEmailTemplate,
+): string {
+  const chunks: string[] = [];
+  const summary = paymentSummaryLine(booking, paymentUrl);
+  if (summary) chunks.push(summary);
+  for (const line of describeBookingPaymentForAdmin(booking)) {
+    if (
+      template !== "cancelled" &&
+      /annullamento/i.test(line)
+    ) {
+      continue;
+    }
+    chunks.push(line);
+  }
+  return chunks.length > 0 ? chunks.join(" · ") : "—";
+}
+
 function buildAdminBookingNotifyContent(
   booking: BookingRow,
   template: BookingEmailTemplate,
   options: {
     paymentUrl?: string | null;
     cancelRefund?: BookingCancelRefundSummary | null;
+    notifyContext: AdminBookingNotifyContext;
   },
 ): { subject: string; html: string; text: string } {
   const memberName = booking.members
@@ -748,7 +839,8 @@ function buildAdminBookingNotifyContent(
     : statusLabel(booking.status, booking.payment_status);
   const origin = appUrl();
   const adminUrl = `${origin}/admin/prenotazioni/${booking.id}`;
-  const paymentLine = paymentSummaryLine(booking, paymentUrl);
+  const paymentLine = adminPaymentDetailLine(booking, paymentUrl, template);
+  const { bandLine, quotaLine, creditBalanceLine } = options.notifyContext;
 
   const subject =
     template === "cancelled"
@@ -766,12 +858,20 @@ function buildAdminBookingNotifyContent(
 
   const adminRows: Array<[string, string]> = [
     ["Associato", `${memberName} <${memberEmail}>`],
+    ["Band", bandLine],
+    ["Quota associativa prenotante", quotaLine],
     ["Stato", status],
     ["Quando", whenLine],
     ["Sala", roomName],
     ["Importo", price],
+    ["Pagamento", paymentLine],
+    ["Saldo crediti prenotante", creditBalanceLine],
   ];
-  if (paymentLine) adminRows.push(["Pagamento", paymentLine]);
+  if (booking.provi_da_solo) {
+    const statoIdx = adminRows.findIndex(([label]) => label === "Stato");
+    const insertAt = statoIdx >= 0 ? statoIdx + 1 : adminRows.length;
+    adminRows.splice(insertAt, 0, ["Modalità", "PROVI da solo"]);
+  }
   if (template === "cancelled") {
     adminRows.push([
       "Metodo rimborso",
@@ -1041,9 +1141,11 @@ export async function processBookingEmail(params: {
             (email) => email !== content.recipientEmail.toLowerCase(),
           );
       if (adminEmails.length > 0) {
+        const notifyContext = await loadAdminBookingNotifyContext(booking);
         const adminContent = buildAdminBookingNotifyContent(booking, template, {
           paymentUrl,
           cancelRefund,
+          notifyContext,
         });
         const adminAlready = await hasRecentSentEmail(
           bookingId,
@@ -1201,9 +1303,11 @@ export async function processBookingEmail(params: {
         (email) => email !== content.recipientEmail.toLowerCase(),
       );
   if (adminEmails.length > 0) {
+    const notifyContext = await loadAdminBookingNotifyContext(booking);
     const adminContent = buildAdminBookingNotifyContent(booking, template, {
       paymentUrl,
       cancelRefund,
+      notifyContext,
     });
     const adminDelivery = await sendEnrollmentEmail({
       to: adminEmails,
