@@ -20,6 +20,7 @@ import { createClient } from "@/lib/supabase/server";
 const QUOTA_RETURN_PATHS = new Set([
   "/onboarding/quota",
   "/prenotazioni",
+  "/prenotazioni/mie",
   "/dashboard",
   "/dashboard/rette",
 ]);
