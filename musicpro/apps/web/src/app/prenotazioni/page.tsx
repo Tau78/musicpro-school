@@ -42,6 +42,7 @@ import {
   type ProviScheduleEntry,
   BOOKING_MICROPHONE_DEFAULT,
   type BookingMicrophoneCount,
+  type BookingMemoryRoomHint,
 } from "@musicpro/database";
 import { mapUserFacingError, MemberRole } from "@musicpro/shared";
 import { MemberQuotaAlert } from "@/components/associate/member-quota-alert";
@@ -53,6 +54,8 @@ import { BookingShopCreditsCta } from "@/components/prenotazioni/booking-shop-cr
 import { BookingWhenStep } from "@/components/prenotazioni/booking-when-step";
 import { RoomPickerGrid } from "@/components/prenotazioni/room-picker-grid";
 import { LastMinuteQuickPicks } from "@/components/prenotazioni/last-minute-quick-picks";
+import { BookingMemoryQuickPicks } from "@/components/prenotazioni/booking-memory-quick-picks";
+import { BookingMemoryProposalSheet } from "@/components/prenotazioni/booking-memory-proposal-sheet";
 import { SmartRoomPicker } from "@/components/prenotazioni/smart-room-picker";
 import { BookingPaymentReturnNotice } from "@/components/prenotazioni/booking-payment-return";
 import { PrenotazioniWelcomeHero } from "@/components/prenotazioni/welcome-hero";
@@ -86,6 +89,16 @@ import {
   readLastMinuteQuickPicksCache,
   writeLastMinuteQuickPicksCache,
 } from "@/lib/booking/last-minute-quick-picks-cache";
+import {
+  clearBookingMemoryCache,
+  readBookingMemoryCache,
+  writeBookingMemoryCache,
+} from "@/lib/booking/booking-memory-cache";
+import {
+  nextDateOnOrAfterWeekday,
+  resolveBookingMemoryProposal,
+  type BookingMemoryProposal,
+} from "@/lib/booking/resolve-booking-memory-proposal";
 import {
   filterSlotsByFlex,
   roomAvailabilityHint,
@@ -174,6 +187,17 @@ function PrenotazioniPageInner() {
   const [lastMinuteOverflowUpcoming, setLastMinuteOverflowUpcoming] =
     useState(0);
   const [lastMinuteCollapsed, setLastMinuteCollapsed] = useState(false);
+  const [bookingMemoryRooms, setBookingMemoryRooms] = useState<
+    BookingMemoryRoomHint[]
+  >([]);
+  const [bookingMemoryLoading, setBookingMemoryLoading] = useState(false);
+  const [bookingMemoryError, setBookingMemoryError] = useState<string | null>(
+    null,
+  );
+  const [bookingMemoryResolving, setBookingMemoryResolving] = useState(false);
+  const [bookingMemorySheetOpen, setBookingMemorySheetOpen] = useState(false);
+  const [bookingMemoryProposal, setBookingMemoryProposal] =
+    useState<BookingMemoryProposal | null>(null);
 
   const selectedRoom = useMemo(
     () => rooms.find((r) => r.id === selectedRoomId) ?? null,
@@ -824,6 +848,163 @@ function PrenotazioniPageInner() {
     quotaBlocksBooking,
   ]);
 
+  const loadBookingMemory = useCallback(async () => {
+    if (!memberId) {
+      setBookingMemoryRooms([]);
+      setBookingMemoryError(null);
+      setBookingMemoryLoading(false);
+      return;
+    }
+
+    const cached = readBookingMemoryCache(memberId);
+    const hadVisible = cached != null && cached.rooms.length > 0;
+    if (cached) {
+      setBookingMemoryRooms(cached.rooms);
+      setBookingMemoryError(null);
+    }
+    if (!hadVisible) {
+      setBookingMemoryLoading(true);
+    }
+    setBookingMemoryError(null);
+
+    try {
+      let response = await fetch("/api/prenotazioni/booking-memory", {
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      if (response.status === 401) {
+        await new Promise((resolve) => window.setTimeout(resolve, 400));
+        response = await fetch("/api/prenotazioni/booking-memory", {
+          cache: "no-store",
+          credentials: "same-origin",
+        });
+      }
+
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as {
+          message?: string;
+        } | null;
+        if (!hadVisible) {
+          setBookingMemoryRooms([]);
+        }
+        setBookingMemoryError(
+          body?.message?.trim() ||
+            "Non riusciamo a caricare le tue abitudini. Puoi prenotare come sempre.",
+        );
+        return;
+      }
+
+      const body = (await response.json()) as {
+        rooms?: BookingMemoryRoomHint[];
+      };
+      const roomsHints = body.rooms ?? [];
+      setBookingMemoryRooms(roomsHints);
+      setBookingMemoryError(null);
+      writeBookingMemoryCache({ memberId, rooms: roomsHints });
+    } catch {
+      if (!hadVisible) {
+        setBookingMemoryRooms([]);
+      }
+      setBookingMemoryError(
+        "Non riusciamo a caricare le tue abitudini. Puoi prenotare come sempre.",
+      );
+    } finally {
+      setBookingMemoryLoading(false);
+    }
+  }, [memberId]);
+
+  useEffect(() => {
+    if (!memberId || quotaBlocksBooking || bookingLocked) {
+      setBookingMemoryRooms([]);
+      setBookingMemoryError(null);
+      setBookingMemoryLoading(false);
+      clearBookingMemoryCache();
+      return;
+    }
+    void loadBookingMemory();
+  }, [bookingLocked, loadBookingMemory, memberId, quotaBlocksBooking]);
+
+  async function openBookingMemoryProposal(hint: BookingMemoryRoomHint) {
+    setBookingMemorySheetOpen(true);
+    setBookingMemoryResolving(true);
+    setBookingMemoryProposal(null);
+    collapseLastMinuteOffers();
+    try {
+      const proposal = await resolveBookingMemoryProposal(
+        hint,
+        rooms,
+        bookingMemoryRooms,
+      );
+      setBookingMemoryProposal(proposal);
+    } catch {
+      setBookingMemoryProposal({
+        roomId: hint.roomId,
+        date: nextDateOnOrAfterWeekday(
+          hint.lastBooking.weekdayRome,
+          todayInRome(),
+        ),
+        durationMinutes: hint.lastBooking.durationMinutes,
+        preferredTime: hint.lastBooking.preferredTimeRome,
+        slot: null,
+        bandId: hint.lastBooking.bandId,
+        microphoneCount: hint.lastBooking.microphoneCount,
+        proviDaSolo: hint.lastBooking.proviDaSolo,
+        slotMatched: false,
+        slotHintMessage:
+          "Nessun orario simile libero in questa data. Scegli sala, giorno e orario.",
+        durationClampedNote: null,
+      });
+    } finally {
+      setBookingMemoryResolving(false);
+    }
+  }
+
+  async function applyBookingMemoryProposal(proposal: BookingMemoryProposal) {
+    setBookingMemorySheetOpen(false);
+    skipRoomSlotResetRef.current = wizardMode !== "room_first" ? 2 : 1;
+    if (wizardMode !== "room_first") {
+      setWizardMode("room_first");
+      setSmartSlotsByRoom({});
+    }
+    setSelectedRoomId(proposal.roomId);
+    setSelectedDate(proposal.date);
+    setDurationMinutes(proposal.durationMinutes);
+    if (proposal.bandId) {
+      setSelectedBandId(proposal.bandId);
+    }
+    if (proposal.microphoneCount != null) {
+      setMicrophoneCount(proposal.microphoneCount as BookingMicrophoneCount);
+    }
+    setProviDaSolo(proposal.proviDaSolo);
+    setError(null);
+    setMessage(null);
+
+    if (proposal.slot) {
+      setSlots([proposal.slot]);
+      setSelectedSlot(proposal.slot);
+      const confirmIndex = wizardSteps.findIndex((step) => step.key === "confirm");
+      goToStepIndex(confirmIndex >= 0 ? confirmIndex : wizardSteps.length - 1);
+      return;
+    }
+
+    try {
+      const availability = await fetchRoomAvailability(
+        proposal.roomId,
+        proposal.date,
+        proposal.durationMinutes,
+      );
+      setSlots(availability.slots.filter((slot) => slot.available));
+      setSelectedSlot(null);
+      const slotIndex = wizardSteps.findIndex((step) => step.key === "slot");
+      goToStepIndex(slotIndex >= 0 ? slotIndex : 0);
+    } catch {
+      setError(
+        "Non riesco a caricare gli orari. Scegli data e slot nel wizard.",
+      );
+      goToStepIndex(0);
+    }
+  }
+
   function clearLastMinuteQuickPickSelection() {
     setSelectedSlot(null);
     setSlots([]);
@@ -1378,6 +1559,16 @@ function PrenotazioniPageInner() {
 
         {hasSession && memberId && !bookingLocked && !quotaBlocksBooking && (
         <>
+        {!isMusicaInsiemeSession ? (
+          <BookingMemoryQuickPicks
+            rooms={bookingMemoryRooms}
+            loading={bookingMemoryLoading}
+            error={bookingMemoryError}
+            resolving={bookingMemoryResolving}
+            onRetry={() => void loadBookingMemory()}
+            onSelect={(hint) => void openBookingMemoryProposal(hint)}
+          />
+        ) : null}
         {!isMusicaInsiemeSession ? (
           <LastMinuteQuickPicks
             offers={lastMinuteOffers}
@@ -2024,6 +2215,16 @@ function PrenotazioniPageInner() {
         )}
       </div>
       )}
+      <BookingMemoryProposalSheet
+        open={bookingMemorySheetOpen}
+        loading={bookingMemoryResolving}
+        proposal={bookingMemoryProposal}
+        rooms={rooms}
+        bands={bookableBands}
+        bandRequired={bandRequired}
+        onClose={() => setBookingMemorySheetOpen(false)}
+        onConfirm={(draft) => void applyBookingMemoryProposal(draft)}
+      />
     </main>
   );
 }

@@ -1701,6 +1701,176 @@ export async function listMyBookings(
   return withRoom.filter((booking) => !bookingNeedsPayment(booking));
 }
 
+const MEMORY_HINT_BOOKING_SELECT =
+  "room_id, start_at, end_at, duration_minutes, band_id, microphone_count, provi_da_solo, booking_kind, source, status";
+
+export type BookingMemoryLastBookingHint = {
+  startAt: string;
+  durationMinutes: number;
+  preferredTimeRome: string;
+  weekdayRome: number;
+  weekdayLabelIt: string;
+  bandId: string | null;
+  microphoneCount: BookingMicrophoneCount | null;
+  proviDaSolo: boolean;
+};
+
+export type BookingMemoryRoomHint = {
+  roomId: string;
+  roomName: string;
+  bookingCount: number;
+  lastBooking: BookingMemoryLastBookingHint;
+};
+
+export type GetMemberBookingMemoryHintsOptions = {
+  lookbackDays?: number;
+  maxRooms?: number;
+};
+
+type MemoryHintBookingRow = Pick<
+  Booking,
+  "room_id" | "start_at" | "end_at" | "duration_minutes" | "band_id"
+> & {
+  microphone_count: number | null;
+  provi_da_solo: boolean | null;
+};
+
+function memoryBookingDurationMinutes(row: MemoryHintBookingRow): number {
+  if (row.duration_minutes != null && row.duration_minutes > 0) {
+    return row.duration_minutes;
+  }
+  const delta = Date.parse(row.end_at) - Date.parse(row.start_at);
+  if (!Number.isFinite(delta) || delta <= 0) return 120;
+  return Math.max(30, Math.round(delta / 60_000));
+}
+
+function normalizeMemoryMicrophoneCount(
+  value: number | null,
+): BookingMicrophoneCount | null {
+  if (value == null) return null;
+  if (BOOKING_MICROPHONE_COUNTS.includes(value as BookingMicrophoneCount)) {
+    return value as BookingMicrophoneCount;
+  }
+  return null;
+}
+
+export async function getMemberBookingMemoryHints(
+  client: BookingsClient,
+  memberId: string,
+  opts?: GetMemberBookingMemoryHintsOptions,
+): Promise<BookingMemoryRoomHint[]> {
+  const lookbackDays = opts?.lookbackDays ?? 365;
+  const maxRooms = opts?.maxRooms ?? 3;
+
+  const { data: memberRow, error: memberError } = await client
+    .from("members")
+    .select("is_test_account")
+    .eq("id", memberId)
+    .maybeSingle();
+
+  if (memberError) {
+    throw new Error(
+      `Impossibile verificare l'associato: ${memberError.message}`,
+    );
+  }
+  if (memberRow?.is_test_account) {
+    return [];
+  }
+
+  const lookbackDate = addBookingCalendarDays(todayInRome(), -lookbackDays);
+  const { startUtc: lookbackStartUtc } = getRomeDayBoundsUtc(lookbackDate);
+
+  const { data: bookingRows, error: bookingsError } = await client
+    .from("bookings")
+    .select(MEMORY_HINT_BOOKING_SELECT)
+    .eq("member_id", memberId)
+    .eq("status", "confirmed")
+    .eq("booking_kind", "standard")
+    .in("source", ["booking", "calendar"])
+    .gte("start_at", lookbackStartUtc)
+    .order("start_at", { ascending: false });
+
+  if (bookingsError) {
+    throw new Error(
+      `Impossibile caricare lo storico prenotazioni: ${bookingsError.message}`,
+    );
+  }
+
+  const bookings = (bookingRows ?? []) as MemoryHintBookingRow[];
+  if (bookings.length === 0) {
+    return [];
+  }
+
+  const rooms = await listRooms(client);
+  const roomById = new Map(rooms.map((room) => [room.id, room]));
+  const activeRoomIds = new Set(rooms.map((room) => room.id));
+
+  const byRoom = new Map<
+    string,
+    { count: number; last: MemoryHintBookingRow }
+  >();
+
+  for (const row of bookings) {
+    if (!activeRoomIds.has(row.room_id)) continue;
+    const existing = byRoom.get(row.room_id);
+    if (!existing) {
+      byRoom.set(row.room_id, { count: 1, last: row });
+      continue;
+    }
+    existing.count += 1;
+  }
+
+  if (byRoom.size === 0) {
+    return [];
+  }
+
+  const ranked = [...byRoom.entries()]
+    .map(([roomId, agg]) => ({
+      roomId,
+      count: agg.count,
+      last: agg.last,
+    }))
+    .sort(
+      (a, b) =>
+        b.count - a.count || b.last.start_at.localeCompare(a.last.start_at),
+    );
+
+  const frequent = ranked.filter((row) => row.count >= 2);
+  const picked =
+    frequent.length > 0
+      ? frequent.slice(0, maxRooms)
+      : ranked[0]
+        ? [ranked[0]]
+        : [];
+
+  return picked
+    .map((row) => {
+      const room = roomById.get(row.roomId);
+      if (!room) return null;
+      const weekdayRome = getRomeDayOfWeek(row.last.start_at);
+      return {
+        roomId: row.roomId,
+        roomName: room.name,
+        bookingCount: row.count,
+        lastBooking: {
+          startAt: row.last.start_at,
+          durationMinutes: memoryBookingDurationMinutes(row.last),
+          preferredTimeRome: minutesToTimeLabel(
+            getRomeMinutesFromMidnight(row.last.start_at),
+          ),
+          weekdayRome,
+          weekdayLabelIt: proviDayLabel(weekdayRome),
+          bandId: row.last.band_id ?? null,
+          microphoneCount: normalizeMemoryMicrophoneCount(
+            row.last.microphone_count,
+          ),
+          proviDaSolo: Boolean(row.last.provi_da_solo),
+        },
+      } satisfies BookingMemoryRoomHint;
+    })
+    .filter((hint): hint is BookingMemoryRoomHint => hint != null);
+}
+
 export async function listAdminBookings(
   client: BookingsClient,
   filter: AdminBookingFilter = "pending_approval",

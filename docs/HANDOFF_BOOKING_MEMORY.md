@@ -14,7 +14,7 @@
 | :--- | :--- |
 | Specifica prodotto + tecnica | ✅ su `main` (`booking-memory-PLAN.md`) |
 | Decisioni Mauro (12/12) | ✅ incorporate nel piano |
-| Codice UI / API / DB | ❌ **nessuno** — feature ancora **DRAFT** |
+| Codice UI / API / DB | ✅ **fase 1 web** su branch `cursor/booking-memory-fase1-54c1` |
 | Mappe skill user store | Annotate DRAFT (`school-web` MAP_REPO/RELEASE, `school-data` MAP_DATA) |
 | Implementazione | **Da avviare** in locale (fase 1 web) |
 
