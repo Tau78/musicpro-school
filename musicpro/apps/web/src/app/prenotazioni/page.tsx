@@ -220,9 +220,10 @@ function PrenotazioniPageInner() {
   const [saveBandOpen, setSaveBandOpen] = useState(false);
   const [saveBandLoading, setSaveBandLoading] = useState(false);
   const [saveBandError, setSaveBandError] = useState<string | null>(null);
-  const [pendingSaveBandMemberIds, setPendingSaveBandMemberIds] = useState<
-    string[]
-  >([]);
+  const [pendingSaveBand, setPendingSaveBand] = useState<{
+    memberIds: string[];
+    bookingId: string;
+  } | null>(null);
 
   const selectedRoom = useMemo(
     () => rooms.find((r) => r.id === selectedRoomId) ?? null,
@@ -1245,10 +1246,11 @@ function PrenotazioniPageInner() {
       memberId &&
       companionMemberIds.length >= 1;
 
-    if (offerSaveBand) {
-      setPendingSaveBandMemberIds([
-        ...new Set([memberId, ...companionMemberIds]),
-      ]);
+    if (offerSaveBand && result.bookingId) {
+      setPendingSaveBand({
+        memberIds: [...new Set([memberId, ...companionMemberIds])],
+        bookingId: result.bookingId,
+      });
       setSaveBandOpen(true);
     }
 
@@ -1322,7 +1324,8 @@ function PrenotazioniPageInner() {
         credentials: "same-origin",
         body: JSON.stringify({
           name,
-          memberIds: pendingSaveBandMemberIds,
+          memberIds: pendingSaveBand?.memberIds ?? [],
+          bookingId: pendingSaveBand?.bookingId,
         }),
       });
       const payload = (await res.json()) as {
@@ -1501,8 +1504,14 @@ function PrenotazioniPageInner() {
           result.bookingId,
         );
         if (attachError) {
-          await cancelBooking(supabase, result.bookingId).catch(() => null);
-          setError(attachError);
+          const cancelled = await cancelBooking(supabase, result.bookingId);
+          if (!cancelled.success) {
+            setError(
+              `${attachError} La prenotazione potrebbe essere rimasta attiva: contatta la segreteria.`,
+            );
+          } else {
+            setError(attachError);
+          }
           return;
         }
       }
