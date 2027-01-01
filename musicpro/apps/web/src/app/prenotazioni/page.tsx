@@ -14,6 +14,7 @@ import {
   calculateBookingPrice,
   applyMemberBookingDiscount,
   proviDaSoloDiscountTotalEur,
+  cancelBooking,
   createBooking,
   confirmCollaboratorBooking,
   creditsForBookingPrice,
@@ -1126,61 +1127,61 @@ function PrenotazioniPageInner() {
     goToStepIndex(targetIndex);
   }
 
+  async function attachCompanionsForCurrentWizard(
+    bookingId: string,
+  ): Promise<string | null> {
+    const isProviAtBooking =
+      (bandMandatoryFeb && standardSessionChoice === "provi") ||
+      (proviDaSolo && slotAllowsProviDaSolo);
+    if (isProviAtBooking) return null;
+
+    const useDeclaredMembers =
+      bandMandatoryFeb &&
+      standardSessionChoice === "group" &&
+      groupPath === "associates" &&
+      companionMemberIds.length > 0;
+    const savedDeclaration: CompanionDeclaration = useDeclaredMembers
+      ? "all_ok"
+      : companionDeclaration === "need_quota" &&
+          (companionInviteIds.length > 0 || companionQuotaOkCount > 0)
+        ? "need_quota"
+        : "all_ok";
+
+    try {
+      const attachRes = await fetch("/api/prenotazioni/companion-invites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          bookingId,
+          inviteIds: useDeclaredMembers ? [] : companionInviteIds,
+          declaredMemberIds: useDeclaredMembers
+            ? companionMemberIds
+            : undefined,
+          declaration: savedDeclaration,
+        }),
+      });
+      const attachPayload = (await attachRes.json()) as {
+        success?: boolean;
+        message?: string;
+      };
+      if (!attachRes.ok || attachPayload.success === false) {
+        return (
+          attachPayload.message ??
+          "Non abbiamo registrato chi viene in sala. Correggi e riprova."
+        );
+      }
+    } catch {
+      return "Non abbiamo registrato chi viene in sala. Correggi e riprova.";
+    }
+    return null;
+  }
+
   async function finalizeBooking(
     result: CreateBookingResult,
     paidWithCredits: boolean,
     musicaInsieme = false,
   ): Promise<"redirect" | "done"> {
-    if (result.bookingId && !musicaInsieme) {
-      const isProviAtBooking =
-        (bandMandatoryFeb && standardSessionChoice === "provi") ||
-        (proviDaSolo && slotAllowsProviDaSolo);
-      if (!isProviAtBooking) {
-        const useDeclaredMembers =
-          bandMandatoryFeb &&
-          standardSessionChoice === "group" &&
-          groupPath === "associates" &&
-          companionMemberIds.length > 0;
-        const savedDeclaration: CompanionDeclaration = useDeclaredMembers
-          ? "all_ok"
-          : companionDeclaration === "need_quota" &&
-              (companionInviteIds.length > 0 || companionQuotaOkCount > 0)
-            ? "need_quota"
-            : "all_ok";
-        try {
-          const attachRes = await fetch("/api/prenotazioni/companion-invites", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "same-origin",
-            body: JSON.stringify({
-              bookingId: result.bookingId,
-              inviteIds: useDeclaredMembers ? [] : companionInviteIds,
-              declaredMemberIds: useDeclaredMembers
-                ? companionMemberIds
-                : undefined,
-              declaration: savedDeclaration,
-            }),
-          });
-          const attachPayload = (await attachRes.json()) as {
-            success?: boolean;
-            message?: string;
-          };
-          if (!attachRes.ok || attachPayload.success === false) {
-            setError(
-              attachPayload.message ??
-                "Non abbiamo registrato chi viene in sala. Correggi e riprova.",
-            );
-            return "done";
-          }
-        } catch {
-          setError(
-            "Non abbiamo registrato chi viene in sala. Correggi e riprova.",
-          );
-          return "done";
-        }
-      }
-    }
-
     const needsCardPayment =
       !paidWithCredits &&
       result.requiresPayment &&
@@ -1493,6 +1494,17 @@ function PrenotazioniPageInner() {
       if (!result.success) {
         setError(result.errorMessage ?? "Prenotazione non riuscita.");
         return;
+      }
+
+      if (result.bookingId) {
+        const attachError = await attachCompanionsForCurrentWizard(
+          result.bookingId,
+        );
+        if (attachError) {
+          await cancelBooking(supabase, result.bookingId).catch(() => null);
+          setError(attachError);
+          return;
+        }
       }
 
       if (isCollaborator && result.bookingId && payMode === "cash") {
