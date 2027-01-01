@@ -19,6 +19,8 @@ export async function POST(request: Request) {
     );
   }
 
+  const service = createServiceRoleClient();
+
   let body: { name?: string; memberIds?: string[]; bookingId?: string };
   try {
     body = (await request.json()) as typeof body;
@@ -81,6 +83,7 @@ export async function POST(request: Request) {
   allowedIds.add(current.id);
 
   for (const id of uniqueIds) {
+    if (id === current.id) continue;
     if (!allowedIds.has(id)) {
       return NextResponse.json(
         {
