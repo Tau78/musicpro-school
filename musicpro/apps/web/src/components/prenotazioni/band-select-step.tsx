@@ -13,6 +13,7 @@ interface BandSelectStepProps {
   onSelectBand: (bandId: string) => void;
   onContinue: () => void;
   onBack?: () => void;
+  onSkip?: () => void;
   quotaStatus?: Pick<
     MembershipStatus,
     | "fiscalYear"
@@ -29,6 +30,7 @@ export function BandSelectStep({
   onSelectBand,
   onContinue,
   onBack,
+  onSkip,
   quotaStatus = null,
 }: BandSelectStepProps) {
   const activeBands = bands.filter((band) => band.myStatus === "active");
@@ -131,6 +133,15 @@ export function BandSelectStep({
         >
           Continua
         </button>
+        {onSkip ? (
+          <button
+            type="button"
+            onClick={onSkip}
+            className="rounded-lg border border-neutral-300 px-5 py-2.5 text-sm text-neutral-800"
+          >
+            Continua senza Band
+          </button>
+        ) : null}
         {onBack ? (
           <button
             type="button"

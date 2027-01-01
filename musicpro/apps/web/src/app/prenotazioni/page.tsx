@@ -49,7 +49,14 @@ import { MemberQuotaAlert } from "@/components/associate/member-quota-alert";
 import { AuthSignInPanel } from "@/components/auth/auth-sign-in-panel";
 import { AssociateHeaderNav } from "@/components/dashboard/associate-header-nav";
 import { SiteHeader } from "@/components/layout/site-header";
+import { BandAlignmentBanner } from "@/components/prenotazioni/band-alignment-banner";
 import { BandSelectStep } from "@/components/prenotazioni/band-select-step";
+import { BookingGroupStep } from "@/components/prenotazioni/booking-group-step";
+import {
+  BookingSessionModeStep,
+  type StandardSessionChoice,
+} from "@/components/prenotazioni/booking-session-mode-step";
+import { SaveBandPromptDialog } from "@/components/prenotazioni/save-band-prompt-dialog";
 import { BookingShopCreditsCta } from "@/components/prenotazioni/booking-shop-credits-cta";
 import { BookingWhenStep } from "@/components/prenotazioni/booking-when-step";
 import { RoomPickerGrid } from "@/components/prenotazioni/room-picker-grid";
@@ -104,6 +111,10 @@ import {
   roomAvailabilityHint,
   type BookingFlexMinutes,
 } from "@/lib/booking/smart-slot-search";
+import {
+  isBandAlignmentJanuaryRome,
+  isBandBookingMandatoryRome,
+} from "@/lib/booking/band-rollout-rome";
 
 type WizardStepKey =
   | "session"
@@ -113,6 +124,7 @@ type WizardStepKey =
   | "room"
   | "duration"
   | "slot"
+  | "group"
   | "confirm";
 
 type BookingWizardMode = "room_first" | "time_first";
@@ -198,6 +210,18 @@ function PrenotazioniPageInner() {
   const [bookingMemorySheetOpen, setBookingMemorySheetOpen] = useState(false);
   const [bookingMemoryProposal, setBookingMemoryProposal] =
     useState<BookingMemoryProposal | null>(null);
+  const [standardSessionChoice, setStandardSessionChoice] =
+    useState<StandardSessionChoice | null>(null);
+  const [groupPath, setGroupPath] = useState<"band" | "associates" | null>(
+    null,
+  );
+  const [companionMemberIds, setCompanionMemberIds] = useState<string[]>([]);
+  const [saveBandOpen, setSaveBandOpen] = useState(false);
+  const [saveBandLoading, setSaveBandLoading] = useState(false);
+  const [saveBandError, setSaveBandError] = useState<string | null>(null);
+  const [pendingSaveBandMemberIds, setPendingSaveBandMemberIds] = useState<
+    string[]
+  >([]);
 
   const selectedRoom = useMemo(
     () => rooms.find((r) => r.id === selectedRoomId) ?? null,
@@ -265,6 +289,17 @@ function PrenotazioniPageInner() {
     musicaInsiemeMode && (bandRequired || bookableBands.length > 0);
 
   const isMusicaInsiemeSession = musicaInsiemeMode;
+
+  const standardBandRollout =
+    hasSession && Boolean(memberId) && !musicaInsiemeMode;
+  const bandMandatoryFeb =
+    standardBandRollout && isBandBookingMandatoryRome();
+  const bandAlignmentJan =
+    standardBandRollout &&
+    isBandAlignmentJanuaryRome() &&
+    !bandMandatoryFeb;
+  const showBandAlignmentBanner =
+    bandAlignmentJan && !loading && Boolean(memberId);
 
   const previewPrice = useMemo(() => {
     if (isMusicaInsiemeSession) return 0;
@@ -340,9 +375,25 @@ function PrenotazioniPageInner() {
       steps.push({ key: "duration", label: "Durata" });
       steps.push({ key: "slot", label: "Data e orario" });
     }
+    if (bandAlignmentJan && !isMusicaInsiemeSession) {
+      steps.push({ key: "band", label: "Band" });
+    }
+    if (bandMandatoryFeb) {
+      steps.push({ key: "session", label: "Modalità" });
+      if (standardSessionChoice === "group") {
+        steps.push({ key: "group", label: "Gruppo" });
+      }
+    }
     steps.push({ key: "confirm", label: "Conferma" });
     return steps;
-  }, [isMusicaInsiemeSession, musicaInsiemeNeedsBandStep, wizardMode]);
+  }, [
+    bandAlignmentJan,
+    bandMandatoryFeb,
+    isMusicaInsiemeSession,
+    musicaInsiemeNeedsBandStep,
+    standardSessionChoice,
+    wizardMode,
+  ]);
 
   const currentStepKey = wizardSteps[stepIndex]?.key ?? "room";
 
@@ -426,6 +477,7 @@ function PrenotazioniPageInner() {
     if (
       !selectedRoomId ||
       currentStepKey === "session" ||
+      currentStepKey === "group" ||
       currentStepKey === "band" ||
       currentStepKey === "when" ||
       currentStepKey === "smart_room" ||
@@ -538,7 +590,7 @@ function PrenotazioniPageInner() {
         const [roomList, member, bands, bookingSettings] = await Promise.all([
           user ? listRooms(supabase) : Promise.resolve([] as Room[]),
           user ? getCurrentMemberWithRoles(supabase) : Promise.resolve(null),
-          user && musicaInsiemeEntry
+          user
             ? listMyBands(supabase).catch(() => [] as MyBandSummary[])
             : Promise.resolve([] as MyBandSummary[]),
           user
@@ -675,6 +727,7 @@ function PrenotazioniPageInner() {
     if (
       !selectedRoomId ||
       currentStepKey === "session" ||
+      currentStepKey === "group" ||
       currentStepKey === "band" ||
       currentStepKey === "when" ||
       currentStepKey === "smart_room" ||
@@ -1133,12 +1186,30 @@ function PrenotazioniPageInner() {
       successMessage = "Prenotazione confermata!";
     }
 
+    const offerSaveBand =
+      bandMandatoryFeb &&
+      standardSessionChoice === "group" &&
+      groupPath === "associates" &&
+      !resolveBookingBandId() &&
+      memberId &&
+      companionMemberIds.length >= 1;
+
+    if (offerSaveBand) {
+      setPendingSaveBandMemberIds([
+        ...new Set([memberId, ...companionMemberIds]),
+      ]);
+      setSaveBandOpen(true);
+    }
+
     setMessage(successMessage);
     setSelectedSlot(null);
     setCompanionDeclaration("all_ok");
     setCompanionInviteIds([]);
     setCompanionQuotaOkCount(0);
+    setCompanionMemberIds([]);
     setMusicaInsiemeGuests([]);
+    setStandardSessionChoice(null);
+    setGroupPath(null);
     if (bookableBands.length > 0) {
       setSelectedBandId(bookableBands[0].id);
     }
@@ -1146,7 +1217,9 @@ function PrenotazioniPageInner() {
     await loadAvailability();
 
     if (result.bookingId) {
-      const isProvi = proviDaSolo && slotAllowsProviDaSolo;
+      const isProvi =
+        (bandMandatoryFeb && standardSessionChoice === "provi") ||
+        (proviDaSolo && slotAllowsProviDaSolo);
       if (!isProvi) {
         const savedDeclaration: CompanionDeclaration =
           companionDeclaration === "need_quota" &&
@@ -1188,6 +1261,58 @@ function PrenotazioniPageInner() {
     return "done";
   }
 
+  function resolveBookingBandId(): string | undefined {
+    if (
+      isMusicaInsiemeSession &&
+      musicaInsiemeNeedsBandStep &&
+      selectedBandId
+    ) {
+      return selectedBandId;
+    }
+    if (!standardBandRollout || !selectedBandId) return undefined;
+    if (bandAlignmentJan) return selectedBandId;
+    if (
+      bandMandatoryFeb &&
+      standardSessionChoice === "group" &&
+      groupPath === "band"
+    ) {
+      return selectedBandId;
+    }
+    return undefined;
+  }
+
+  async function submitSaveBandFromCompanions(name: string) {
+    setSaveBandLoading(true);
+    setSaveBandError(null);
+    try {
+      const res = await fetch("/api/bands/from-companions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          name,
+          memberIds: pendingSaveBandMemberIds,
+        }),
+      });
+      const payload = (await res.json()) as {
+        success?: boolean;
+        message?: string;
+      };
+      if (!res.ok || !payload.success) {
+        setSaveBandError(payload.message ?? "Impossibile salvare la Band.");
+        return;
+      }
+      const bands = await listMyBands(supabase);
+      setMyBands(bands);
+      setSaveBandOpen(false);
+      setMessage("Band salvata. La troverai al prossimo passo Band.");
+    } catch {
+      setSaveBandError("Impossibile salvare la Band.");
+    } finally {
+      setSaveBandLoading(false);
+    }
+  }
+
   async function handleConfirm(
     payMode: "card" | "credits_full" | "credits_partial" | "cash" = "card",
   ) {
@@ -1198,7 +1323,37 @@ function PrenotazioniPageInner() {
 
     if (submitting || payingWithCredits) return;
 
-    const isProviBookingEarly = proviDaSolo && slotAllowsProviDaSolo;
+    if (bandMandatoryFeb && !isMusicaInsiemeSession) {
+      if (!standardSessionChoice) {
+        setError("Indica se provi da solo o con il gruppo.");
+        return;
+      }
+      if (standardSessionChoice === "provi") {
+        if (!slotAllowsProviDaSolo) {
+          setError("Questa fascia non consente PROVI da solo: scegli il gruppo.");
+          return;
+        }
+      } else if (groupPath === "band") {
+        if (!selectedBandId) {
+          setError("Seleziona una Band prenotabile.");
+          return;
+        }
+      } else if (groupPath === "associates") {
+        if (1 + companionMemberIds.length < 2) {
+          setError(
+            "Indica almeno un altro associato con quota in regola (minimo 2 persone).",
+          );
+          return;
+        }
+      } else {
+        setError("Completa il passo Gruppo.");
+        return;
+      }
+    }
+
+    const isProviBookingEarly =
+      (bandMandatoryFeb && standardSessionChoice === "provi" && slotAllowsProviDaSolo) ||
+      (proviDaSolo && slotAllowsProviDaSolo);
     const extrasBlocked = bookingExtrasBlockedReason({
       microphoneCount,
       skipMicrophoneZeroNudge: isProviBookingEarly,
@@ -1289,7 +1444,7 @@ function PrenotazioniPageInner() {
     setError(null);
     setMessage(null);
 
-    const isProviBooking = proviDaSolo && slotAllowsProviDaSolo;
+    const isProviBooking = isProviBookingEarly;
 
     let outcome: "redirect" | "done" = "done";
 
@@ -1302,12 +1457,7 @@ function PrenotazioniPageInner() {
         proviDaSolo: isProviBooking,
         microphoneCount,
         notes: bookingNotes.trim() || null,
-        bandId:
-          isMusicaInsiemeSession &&
-          musicaInsiemeNeedsBandStep &&
-          selectedBandId
-            ? selectedBandId
-            : undefined,
+        bandId: resolveBookingBandId(),
       });
 
       if (!result.success) {
@@ -1586,6 +1736,7 @@ function PrenotazioniPageInner() {
             onSelect={applyLastMinuteQuickPick}
           />
         ) : null}
+        {showBandAlignmentBanner ? <BandAlignmentBanner /> : null}
         {!isMusicaInsiemeSession ? (
           <div
             className="mb-3 mt-3 flex min-w-0 max-w-full flex-nowrap gap-2"
@@ -1760,6 +1911,91 @@ function PrenotazioniPageInner() {
             <BookingShopCreditsCta />
           </div>
         )}
+
+        {currentStepKey === "band" &&
+          bandAlignmentJan &&
+          !musicaInsiemeMode && (
+          <div className="mt-3 sm:mt-4">
+            <BandSelectStep
+              bands={myBands}
+              selectedBandId={selectedBandId}
+              onSelectBand={setSelectedBandId}
+              onContinue={() => goToStepIndex(stepIndex + 1)}
+              onBack={() => goToStepIndex(stepIndex - 1)}
+              onSkip={() => goToStepIndex(stepIndex + 1)}
+              quotaStatus={quotaStatus}
+            />
+          </div>
+        )}
+
+        {currentStepKey === "session" && bandMandatoryFeb && (
+          <BookingSessionModeStep
+            slotAllowsProvi={slotAllowsProviDaSolo}
+            choice={standardSessionChoice}
+            onChoiceChange={(value) => {
+              setStandardSessionChoice(value);
+              if (value === "provi") {
+                setProviDaSolo(true);
+                setGroupPath(null);
+              } else {
+                setProviDaSolo(false);
+              }
+            }}
+            onContinue={() => {
+              if (standardSessionChoice === "group") {
+                setGroupPath(
+                  bookableBands.length > 0 ? "band" : "associates",
+                );
+              }
+              goToStepIndex(stepIndex + 1);
+            }}
+            onBack={() => goToStepIndex(stepIndex - 1)}
+          />
+        )}
+
+        {currentStepKey === "group" &&
+          bandMandatoryFeb &&
+          standardSessionChoice === "group" &&
+          groupPath && (
+            <BookingGroupStep
+              path={groupPath}
+              onPathChange={(path) => {
+                setGroupPath(path);
+                if (path === "associates") setSelectedBandId("");
+              }}
+              bands={myBands}
+              selectedBandId={selectedBandId}
+              onSelectBand={setSelectedBandId}
+              quotaStatus={quotaStatus}
+              companionDeclaration={companionDeclaration}
+              onCompanionDeclarationChange={(value) => {
+                setCompanionDeclaration(value);
+                if (value !== "need_quota") {
+                  setCompanionMemberIds([]);
+                }
+              }}
+              companionInviteIds={companionInviteIds}
+              onCompanionInviteIds={setCompanionInviteIds}
+              onCompanionQuotaOkCount={setCompanionQuotaOkCount}
+              onResolvedMemberIds={setCompanionMemberIds}
+              onContinue={() => {
+                if (groupPath === "associates") {
+                  if (1 + companionMemberIds.length < 2) {
+                    setError(
+                      "Indica almeno un altro associato con quota in regola.",
+                    );
+                    return;
+                  }
+                } else if (!selectedBandId) {
+                  setError("Seleziona una Band.");
+                  return;
+                }
+                setError(null);
+                goToStepIndex(stepIndex + 1);
+              }}
+              onBack={() => goToStepIndex(stepIndex - 1)}
+            />
+          )}
 
         {currentStepKey === "band" && musicaInsiemeMode && (
           <div className="mt-3 space-y-3 sm:mt-4">
@@ -2019,7 +2255,8 @@ function PrenotazioniPageInner() {
                     {formatDurationLabel(durationMinutes)}
                   </dd>
                 </div>
-                {selectedBand && isMusicaInsiemeSession && (
+                {selectedBand &&
+                  (isMusicaInsiemeSession || resolveBookingBandId()) && (
                   <div className="flex justify-between gap-4">
                     <dt className="text-neutral-500">Band</dt>
                     <dd className="font-medium">{selectedBand.name}</dd>
@@ -2058,7 +2295,9 @@ function PrenotazioniPageInner() {
                     Sconto collaboratore −{collaboratorDiscountPercent}%
                   </p>
                 ) : null}
-                {slotAllowsProviDaSolo && !isMusicaInsiemeSession && (
+                {slotAllowsProviDaSolo &&
+                  !isMusicaInsiemeSession &&
+                  !bandMandatoryFeb && (
                   <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-3">
                     <label className="flex cursor-pointer items-start gap-3 text-sm">
                       <input
@@ -2118,7 +2357,13 @@ function PrenotazioniPageInner() {
                 />
               ) : null}
               <BookingCompanionInvite
-                hidden={proviDaSolo && slotAllowsProviDaSolo}
+                hidden={
+                  isMusicaInsiemeSession
+                    ? false
+                    : bandMandatoryFeb
+                      ? true
+                      : proviDaSolo && slotAllowsProviDaSolo
+                }
                 declaration={companionDeclaration}
                 onDeclarationChange={setCompanionDeclaration}
                 inviteIds={companionInviteIds}
@@ -2215,6 +2460,13 @@ function PrenotazioniPageInner() {
         )}
       </div>
       )}
+      <SaveBandPromptDialog
+        open={saveBandOpen}
+        loading={saveBandLoading}
+        error={saveBandError}
+        onDismiss={() => setSaveBandOpen(false)}
+        onSubmit={(name) => void submitSaveBandFromCompanions(name)}
+      />
       <BookingMemoryProposalSheet
         open={bookingMemorySheetOpen}
         loading={bookingMemoryResolving}

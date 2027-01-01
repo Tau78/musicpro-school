@@ -39,6 +39,7 @@ export type CompanionInviteResult = {
 export type CompanionQuotaLookup = {
   found: boolean;
   quotaOk: boolean;
+  memberId?: string;
 };
 
 type MemberMatch = {
@@ -96,7 +97,11 @@ export async function lookupCompanionQuota(
   if (error) {
     throw new Error(error.message);
   }
-  return { found: true, quotaOk: data === true };
+  return {
+    found: true,
+    quotaOk: data === true,
+    memberId: match.id,
+  };
 }
 
 async function recentlySent(
