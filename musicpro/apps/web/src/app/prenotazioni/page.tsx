@@ -1221,18 +1221,17 @@ function PrenotazioniPageInner() {
         (bandMandatoryFeb && standardSessionChoice === "provi") ||
         (proviDaSolo && slotAllowsProviDaSolo);
       if (!isProvi) {
-        const savedDeclaration: CompanionDeclaration =
-          companionDeclaration === "need_quota" &&
-          (companionInviteIds.length > 0 ||
-            companionQuotaOkCount > 0 ||
-            companionMemberIds.length > 0)
-            ? "need_quota"
-            : "all_ok";
         const useDeclaredMembers =
           bandMandatoryFeb &&
           standardSessionChoice === "group" &&
           groupPath === "associates" &&
           companionMemberIds.length > 0;
+        const savedDeclaration: CompanionDeclaration = useDeclaredMembers
+          ? "all_ok"
+          : companionDeclaration === "need_quota" &&
+              (companionInviteIds.length > 0 || companionQuotaOkCount > 0)
+            ? "need_quota"
+            : "all_ok";
         void fetch("/api/prenotazioni/companion-invites", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
