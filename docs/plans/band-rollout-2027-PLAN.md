@@ -1,7 +1,7 @@
 # Band — rollout gennaio / febbraio 2027
 
-**STATUS: ATTIVA (PIANO — NON IMPLEMENTARE senza luce verde esplicita)**  
-**Ultimo allineamento prodotto:** 2027-01-01 (Mauro)
+**STATUS: ATTIVA (IN IMPLEMENTAZIONE — luce verde 2027-01-01)**  
+**Ultimo allineamento prodotto:** 2027-01-01 (Mauro). **1 feb:** obbligatorietà automatica in app (`isBandBookingMandatoryRome`), senza solo toggle admin.
 
 Piano implementativo: vedi backlog ONDA in fondo. Registro decisioni: [`PRENOTAZIONI_PRODOTTO_DECISIONS.md`](../PRENOTAZIONI_PRODOTTO_DECISIONS.md) batch 2.
 
@@ -91,8 +91,8 @@ C1 Step modalità PROVI vs gruppo · C2 Ramo Band esistente · C3 Ramo associati
 **Wave D — Qualità**  
 Smoke band + PROVI · Playwright associato · Mobile (WebView o scope) · Aggiornare MAP skill · Runbook segreteria 1 feb.
 
-**Open (da chiedere prima del codice)**  
-- Attivazione 1 feb: **toggle manuale** in admin vs **automatico** da data in app.
+**Open**  
+- Mobile WebView: parità wizard band (dopo web).
 
 ---
 

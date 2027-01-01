@@ -14,6 +14,7 @@ type GuestRow = {
   lastName: string;
   email: string;
   quota: QuotaLookup;
+  memberId?: string;
 };
 
 const inputClass =
@@ -44,6 +45,7 @@ export function BookingCompanionInvite({
   onQuotaOkCount,
   requirePayingGuestList = false,
   onPayingGuestsChange,
+  onResolvedMemberIds,
 }: {
   hidden: boolean;
   declaration: CompanionDeclaration;
@@ -54,6 +56,7 @@ export function BookingCompanionInvite({
   /** Musica di Insieme: elenco invitati obbligatorio per split pagamento sala. */
   requirePayingGuestList?: boolean;
   onPayingGuestsChange?: (guests: PayingGuestRow[]) => void;
+  onResolvedMemberIds?: (memberIds: string[]) => void;
 }) {
   const [rows, setRows] = useState<GuestRow[]>([emptyRow()]);
   const [sending, setSending] = useState(false);
@@ -68,6 +71,14 @@ export function BookingCompanionInvite({
   useEffect(() => {
     onQuotaOkCount(quotaOkCount);
   }, [onQuotaOkCount, quotaOkCount]);
+
+  useEffect(() => {
+    if (!onResolvedMemberIds) return;
+    const ids = rows
+      .filter((row) => row.quota === "ok" && row.memberId)
+      .map((row) => row.memberId as string);
+    onResolvedMemberIds([...new Set(ids)]);
+  }, [onResolvedMemberIds, rows]);
 
   useEffect(() => {
     if (!requirePayingGuestList || !onPayingGuestsChange) return;
@@ -117,16 +128,29 @@ export function BookingCompanionInvite({
           { credentials: "same-origin" },
         )
           .then((res) => res.json())
-          .then((payload: { quotaOk?: boolean }) => {
+          .then(
+            (payload: {
+              quotaOk?: boolean;
+              found?: boolean;
+              memberId?: string;
+            }) => {
             if (lookupSeq.current[row.key] !== seq) return;
             setRows((prev) =>
               prev.map((item) =>
                 item.key === row.key
-                  ? { ...item, quota: payload.quotaOk ? "ok" : "none" }
+                  ? {
+                      ...item,
+                      quota: payload.quotaOk ? "ok" : "none",
+                      memberId:
+                        payload.found && payload.memberId
+                          ? payload.memberId
+                          : undefined,
+                    }
                   : item,
               ),
             );
-          })
+          },
+          )
           .catch(() => {
             if (lookupSeq.current[row.key] !== seq) return;
             setRows((prev) =>
