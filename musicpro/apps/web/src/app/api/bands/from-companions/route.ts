@@ -19,6 +19,8 @@ export async function POST(request: Request) {
     );
   }
 
+  const service = createServiceRoleClient();
+
   let body: { name?: string; memberIds?: string[]; bookingId?: string };
   try {
     body = (await request.json()) as typeof body;
@@ -107,8 +109,6 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
-
-  const service = createServiceRoleClient();
 
   for (const memberId of memberSet) {
     const { data: quotaOk, error } = await service.rpc("member_quota_ok", {
