@@ -2,25 +2,26 @@
 
 **Account:** docente `andreoni.mauro@gmail.com` · allievo test `mauro.andreoni@gmail.com` (`is_test_account`)  
 **Sala:** solo **Sala test lezioni** (`sandbox-test`)  
-**Smoke:** `npm run smoke:lesson-pack` · `npm run smoke:lezioni` · live: `npm run smoke:lezioni:live`
+**Smoke:** `npm run smoke:lesson-pack` · `npm run smoke:lezioni` · live: `npm run smoke:lezioni:live`  
+**E2E dati test:** `npm run test:lezioni-checklist-e2e` (corso `E2E CHECKLIST Pack Test`, solo sandbox + `mauro.andreoni@gmail.com`)
 
 | # | Step | Esito |
 |---|------|-------|
-| 1 | DB allineato (`095`, `099` sala test, `100` wallet pack, `101` sezionale TEST) + deploy web | ☐ |
-| 2 | Rubrica: allievo test con flag **Account test** attivo | ☐ |
-| 3 | Crea corso individuale test (docente Andreoni, sala test, prezzo > 0) | ☐ |
-| 4 | Iscrivi solo `mauro.andreoni@gmail.com` | ☐ |
-| 5 | Approva corso (staff) o crea come staff già attivo | ☐ |
-| 6 | Piazza 4 lezioni in calendario sulla sala test | ☐ |
-| 7 | Primo pacchetto: incasso contanti o crediti lezione (+4 ledger) | ☐ |
-| 8 | Lezioni 1–3: presenza **Presente** → consumo −1 ciascuna | ☐ |
-| 9 | Lezione 4: **Presente** → saldo 0, retta pack **aperta**, email link Nexi all'allievo | ☐ |
-| 10 | Rette: verifica riga pack; link `/api/lezioni/checkout` → pagina Nexi (test) | ☐ |
-| 11 | Dopo pagamento Nexi test: +4 crediti, retta chiusa/allocata | ☐ |
-| 12 | Sollecito: imposta scadenza passata + cron o invio manuale → mail su mauro.andreoni | ☐ |
-| 13 | Ricevuta incasso: codice **TEST/n/anno** (non S/) | ☐ |
-| 14 | Notula mese docente test: serie **TEST** in bozza | ☐ |
-| 15 | Fine test: elimina righe `fiscal_receipts` section TEST + notule `document_series=TEST` | ☐ |
+| 1 | DB allineato (`095`, `099` sala test, `100` wallet pack, `101` sezionale TEST) + deploy web | ☑ auto |
+| 2 | Rubrica: allievo test con flag **Account test** attivo | ☑ auto |
+| 3 | Crea corso individuale test (docente Andreoni, sala test, prezzo > 0) | ☑ `npm run test:lezioni-checklist-e2e` |
+| 4 | Iscrivi solo `mauro.andreoni@gmail.com` | ☑ auto |
+| 5 | Approva corso (staff) o crea come staff già attivo | ☑ auto (`attivo`) |
+| 6 | Piazza 4 lezioni in calendario sulla sala test | ☑ auto |
+| 7 | Primo pacchetto: incasso contanti o crediti lezione (+4 ledger) | ☑ auto (contanti + `apply_lesson_pack_payment`) |
+| 8 | Lezioni 1–3: presenza **Presente** → consumo −1 ciascuna | ☑ auto |
+| 9 | Lezione 4: **Presente** → saldo 0, retta pack **aperta**, email link Nexi all'allievo | ☑ wallet + pack aperto (email: manuale/UI) |
+| 10 | Rette: verifica riga pack; link `/api/lezioni/checkout` → pagina Nexi (test) | ☐ manuale browser |
+| 11 | Dopo pagamento Nexi test: +4 crediti, retta chiusa/allocata | ☑ auto (`apply_nexi_payment` simulato) |
+| 12 | Sollecito: imposta scadenza passata + cron o invio manuale → mail su mauro.andreoni | ☐ manuale |
+| 13 | Ricevuta incasso: codice **TEST/n/anno** (non S/) | ☑ es. `TEST/3/2026` |
+| 14 | Notula mese docente test: serie **TEST** in bozza | ☐ manuale (se docente flag test) |
+| 15 | Fine test: elimina righe `fiscal_receipts` section TEST + notule `document_series=TEST` | ☐ quando chiudi ciclo |
 
 ## Automazione
 

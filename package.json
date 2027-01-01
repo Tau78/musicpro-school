@@ -43,6 +43,7 @@
     "pilot:usage-report": "node scripts/pilot-usage-report.mjs",
     "smoke:lezioni": "node scripts/smoke-lessons-pack-wallet.mjs && node scripts/smoke-docente-course-flows.mjs",
     "smoke:lezioni:live": "node scripts/smoke-lessons-pack-wallet.mjs --live && node scripts/smoke-docente-course-flows.mjs --live",
+    "test:lezioni-checklist-e2e": "node scripts/run-lessons-checklist-e2e.mjs",
     "smoke:lezioni:docente": "node scripts/smoke-docente-course-flows.mjs",
     "smoke:lezioni:docente:live": "node scripts/smoke-docente-course-flows.mjs --live",
     "smoke:lesson-pack": "node scripts/smoke-lesson-pack-nexi.mjs",
