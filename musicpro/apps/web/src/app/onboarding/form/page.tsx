@@ -1,12 +1,20 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { getCurrentMemberWithRoles } from "@musicpro/database";
+import {
+  associatoOnboardingRedirectPath,
+  currentFiscalYear,
+  evaluateTutorAccessGate,
+  getCurrentMemberWithRoles,
+} from "@musicpro/database";
 import { APP_NAME } from "@musicpro/shared";
 
 import { AssociateHeaderNav } from "@/components/dashboard/associate-header-nav";
 import { OnboardingProfileSection } from "@/components/onboarding/onboarding-profile-section";
-import { appendOnboardingReturnHref } from "@/lib/associato-onboarding-redirect";
+import {
+  appendOnboardingReturnHref,
+  safeRelativeRedirectPath,
+} from "@/lib/associato-onboarding-redirect";
 import { getMembershipStatus } from "@/lib/membership";
 import { createClient } from "@/lib/supabase/server";
 
@@ -25,18 +33,24 @@ export default async function OnboardingFormPage({ searchParams }: FormPageProps
   const params = await searchParams;
   const returnAfter = params.redirect;
   const quotaHref = appendOnboardingReturnHref("/onboarding/quota", returnAfter);
+  const dashboardHref =
+    safeRelativeRedirectPath(returnAfter) ?? "/dashboard";
 
-  const status = await getMembershipStatus(supabase, member.id);
-  if (status.onboardingComplete) {
-    redirect("/dashboard");
-  }
+  const [gate, status] = await Promise.all([
+    evaluateTutorAccessGate(supabase, member.id, currentFiscalYear()),
+    getMembershipStatus(supabase, member.id),
+  ]);
 
-  if (status.formCompleted && status.quotaPaid) {
-    redirect("/dashboard");
-  }
-
-  if (status.formCompleted && !status.canSkipOwnQuota && !status.quotaPaid) {
+  const gatePath = associatoOnboardingRedirectPath(gate);
+  if (gatePath === "/onboarding/quota") {
     redirect(quotaHref);
+  }
+  if (gatePath && gatePath !== "/onboarding/form") {
+    redirect(gatePath);
+  }
+
+  if (gate.onboardingComplete) {
+    redirect(dashboardHref);
   }
 
   if (status.quotaPaid && !status.formCompleted) {
