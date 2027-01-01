@@ -4,6 +4,7 @@ import {
   getCurrentMemberWithRoles,
   getLessonSchoolSettings,
   getMemberById,
+  getTeacherGoogleCalendar,
   getTeacherProfile,
   listLessonSubjects,
   listTeacherAvailability,
@@ -16,9 +17,15 @@ import { TeacherAvailabilityPanel } from "@/components/lezioni/teacher-availabil
 import { TeacherGcalConnect } from "@/components/lezioni/teacher-gcal-connect";
 import { TeacherProfileReadonly } from "@/components/lezioni/teacher-profile-readonly";
 import { TeacherSettingsPanel } from "@/components/lezioni/teacher-settings-panel";
+import { isTeacherGcalOAuthConfigured } from "@/lib/lezioni/teacher-google-oauth";
 import { createClient } from "@/lib/supabase/server";
 
-export default async function LezioniImpostazioniPage() {
+export default async function LezioniImpostazioniPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string; gcal?: string }>;
+}) {
+  const sp = await searchParams;
   const supabase = await createClient();
   const currentMember = await getCurrentMemberWithRoles(supabase);
 
@@ -26,16 +33,25 @@ export default async function LezioniImpostazioniPage() {
     redirect("/lezioni");
   }
 
-  const [member, profile, teacherSubjects, subjects, slots, timeOff, settings] =
-    await Promise.all([
-      getMemberById(supabase, currentMember.id),
-      getTeacherProfile(supabase, currentMember.id),
-      listTeacherSubjects(supabase, currentMember.id),
-      listLessonSubjects(supabase),
-      listTeacherAvailability(supabase, currentMember.id),
-      listTeacherTimeOff(supabase, currentMember.id),
-      getLessonSchoolSettings(supabase),
-    ]);
+  const [
+    member,
+    profile,
+    teacherSubjects,
+    subjects,
+    slots,
+    timeOff,
+    settings,
+    gcalConnection,
+  ] = await Promise.all([
+    getMemberById(supabase, currentMember.id),
+    getTeacherProfile(supabase, currentMember.id),
+    listTeacherSubjects(supabase, currentMember.id),
+    listLessonSubjects(supabase),
+    listTeacherAvailability(supabase, currentMember.id),
+    listTeacherTimeOff(supabase, currentMember.id),
+    getLessonSchoolSettings(supabase),
+    getTeacherGoogleCalendar(supabase, currentMember.id),
+  ]);
 
   const assignedSubjectIds = new Set(
     teacherSubjects.map((row) => row.subjectId),
@@ -46,6 +62,7 @@ export default async function LezioniImpostazioniPage() {
 
   return (
     <TeacherSettingsPanel
+      initialTab={sp.tab}
       profilo={
         <TeacherProfileReadonly
           firstName={member?.firstName ?? currentMember.firstName}
@@ -69,7 +86,13 @@ export default async function LezioniImpostazioniPage() {
           gridCloseMinute={settings?.gridCloseMinute ?? 1380}
         />
       }
-      calendario={<TeacherGcalConnect />}
+      calendario={
+        <TeacherGcalConnect
+          configured={isTeacherGcalOAuthConfigured()}
+          initialConnection={gcalConnection}
+          gcalFlash={sp.gcal}
+        />
+      }
     />
   );
 }
