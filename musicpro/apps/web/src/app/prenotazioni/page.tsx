@@ -1943,9 +1943,12 @@ function PrenotazioniPageInner() {
             }}
             onContinue={() => {
               if (standardSessionChoice === "group") {
-                setGroupPath(
-                  bookableBands.length > 0 ? "band" : "associates",
-                );
+                const path =
+                  bookableBands.length > 0 ? "band" : "associates";
+                setGroupPath(path);
+                if (path === "associates") {
+                  setCompanionDeclaration("need_quota");
+                }
               }
               goToStepIndex(stepIndex + 1);
             }}
@@ -1961,7 +1964,10 @@ function PrenotazioniPageInner() {
               path={groupPath}
               onPathChange={(path) => {
                 setGroupPath(path);
-                if (path === "associates") setSelectedBandId("");
+                if (path === "associates") {
+                  setSelectedBandId("");
+                  setCompanionDeclaration("need_quota");
+                }
               }}
               bands={myBands}
               selectedBandId={selectedBandId}
