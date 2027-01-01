@@ -13,7 +13,10 @@ import {
   AssociatoUpgradeNotice,
   TutorDashboardCta,
 } from "@/components/onboarding/tutor-onboarding-ctas";
-import { safeRelativeRedirectPath } from "@/lib/associato-onboarding-redirect";
+import {
+  appendOnboardingReturnHref,
+  safeRelativeRedirectPath,
+} from "@/lib/associato-onboarding-redirect";
 import { getMembershipStatus } from "@/lib/membership";
 import { createClient } from "@/lib/supabase/server";
 
@@ -64,6 +67,10 @@ export default async function OnboardingQuotaPage({ searchParams }: QuotaPagePro
       : "—";
 
   const tutorQuotaView = status.canSkipOwnQuota;
+  const formHref = appendOnboardingReturnHref(
+    "/onboarding/form",
+    params.redirect,
+  );
 
   return (
     <main className="min-h-screen">
@@ -85,7 +92,7 @@ export default async function OnboardingQuotaPage({ searchParams }: QuotaPagePro
         {!status.canPayQuota ? (
           <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
             Prima di pagare la quota,{" "}
-            <Link href="/onboarding/form" className="font-medium underline">
+            <Link href={formHref} className="font-medium underline">
               completa il modulo iscrizione
             </Link>{" "}
             (anagrafica mancante sul profilo).
@@ -93,7 +100,7 @@ export default async function OnboardingQuotaPage({ searchParams }: QuotaPagePro
         ) : !status.formCompleted ? (
           <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
             Puoi pagare con i dati già sul profilo. Il{" "}
-            <Link href="/onboarding/form" className="font-medium underline">
+            <Link href={formHref} className="font-medium underline">
               modulo iscrizione formale
             </Link>{" "}
             resta da completare per chiudere l&apos;onboarding.
