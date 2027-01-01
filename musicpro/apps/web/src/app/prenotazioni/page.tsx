@@ -437,6 +437,20 @@ function PrenotazioniPageInner() {
           };
           if (body.isPaid && body.isConfirmed) {
             sessionStorage.removeItem("mp_pending_booking_payment");
+            try {
+              const raw = sessionStorage.getItem("mp_pending_save_band");
+              if (raw) {
+                sessionStorage.removeItem("mp_pending_save_band");
+                const data = JSON.parse(raw) as {
+                  memberIds: string[];
+                  bookingId: string;
+                };
+                setPendingSaveBand(data);
+                setSaveBandOpen(true);
+              }
+            } catch {
+              /* ignore */
+            }
             return;
           }
         }
@@ -1183,6 +1197,21 @@ function PrenotazioniPageInner() {
     paidWithCredits: boolean,
     musicaInsieme = false,
   ): Promise<"redirect" | "done"> {
+    const pendingSaveBandPayload =
+      !musicaInsieme &&
+      result.bookingId &&
+      memberId &&
+      bandMandatoryFeb &&
+      standardSessionChoice === "group" &&
+      groupPath === "associates" &&
+      !resolveBookingBandId() &&
+      companionMemberIds.length >= 1
+        ? {
+            memberIds: [...new Set(companionMemberIds)],
+            bookingId: result.bookingId,
+          }
+        : null;
+
     const needsCardPayment =
       !paidWithCredits &&
       result.requiresPayment &&
@@ -1199,6 +1228,12 @@ function PrenotazioniPageInner() {
             "mp_pending_booking_payment",
             result.bookingId!,
           );
+          if (pendingSaveBandPayload) {
+            sessionStorage.setItem(
+              "mp_pending_save_band",
+              JSON.stringify(pendingSaveBandPayload),
+            );
+          }
         } catch {
           /* ignore */
         }
@@ -1238,19 +1273,8 @@ function PrenotazioniPageInner() {
       successMessage = "Prenotazione confermata!";
     }
 
-    const offerSaveBand =
-      bandMandatoryFeb &&
-      standardSessionChoice === "group" &&
-      groupPath === "associates" &&
-      !resolveBookingBandId() &&
-      memberId &&
-      companionMemberIds.length >= 1;
-
-    if (offerSaveBand && result.bookingId) {
-      setPendingSaveBand({
-        memberIds: [...new Set(companionMemberIds)],
-        bookingId: result.bookingId,
-      });
+    if (pendingSaveBandPayload) {
+      setPendingSaveBand(pendingSaveBandPayload);
       setSaveBandOpen(true);
     }
 
