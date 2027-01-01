@@ -78,6 +78,7 @@ export async function POST(request: Request) {
       .map((row) => row.matched_member_id)
       .filter((id): id is string => Boolean(id)),
   );
+  allowedIds.add(current.id);
 
   for (const id of uniqueIds) {
     if (id === current.id) continue;

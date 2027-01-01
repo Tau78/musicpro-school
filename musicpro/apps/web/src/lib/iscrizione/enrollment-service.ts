@@ -3,6 +3,7 @@ import { randomUUID } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
+  classifyMemberForCourseEnrollment,
   emitFiscalReceiptForQuotaPayment,
   getNextMemberNumber,
   grantMemberRole,
@@ -56,7 +57,11 @@ type MagicTokenInfo = {
   usedAt: string | null;
   memberId?: string | null;
   cashQuotaPaid?: boolean;
+  coursePromoCourseId?: string | null;
+  payFirstPackWithQuota?: boolean;
 };
+
+export type CourseStudentQuotaSettlement = "online" | "cash" | "bonifico";
 
 const MAGIC_LINK_TTL_MS = 24 * 60 * 60 * 1000;
 const ENROLLMENT_DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -478,6 +483,8 @@ async function storeMagicToken(
     ttlMs?: number;
     memberId?: string;
     cashQuotaPaid?: boolean;
+    coursePromoCourseId?: string;
+    payFirstPackWithQuota?: boolean;
   },
 ): Promise<string> {
   const token = randomUUID();
@@ -490,6 +497,10 @@ async function storeMagicToken(
   };
   if (options?.memberId) payload.memberId = options.memberId;
   if (options?.cashQuotaPaid) payload.cashQuotaPaid = true;
+  if (options?.coursePromoCourseId) {
+    payload.coursePromoCourseId = options.coursePromoCourseId;
+  }
+  if (options?.payFirstPackWithQuota) payload.payFirstPackWithQuota = true;
 
   await db.from("app_settings").upsert({
     key: `${TOKEN_KEY_PREFIX}${token}`,
@@ -1210,6 +1221,10 @@ function parseMagicTokenValue(raw: string): MagicTokenInfo | null {
       usedAt: parsed.usedAt ? String(parsed.usedAt) : null,
       memberId: parsed.memberId ? String(parsed.memberId) : null,
       cashQuotaPaid: Boolean(parsed.cashQuotaPaid),
+      coursePromoCourseId: parsed.coursePromoCourseId
+        ? String(parsed.coursePromoCourseId)
+        : null,
+      payFirstPackWithQuota: Boolean(parsed.payFirstPackWithQuota),
     };
   } catch {
     return null;
@@ -1348,6 +1363,16 @@ export async function validateIscrizioneToken(token: string) {
   }
 
   const fields = memberToFormFields(member);
+  const coursePromoId = String(loaded.info.coursePromoCourseId || "").trim();
+  const promoFields =
+    coursePromoId && loaded.info.payFirstPackWithQuota
+      ? {
+          ...fields,
+          lezioni_enabled: true,
+          lesson_course_id: coursePromoId,
+          pay_first_pack_with_quota: true,
+        }
+      : fields;
   // Contanti sportello: quota già presa → solo anagrafica.
   // Online: se 2026 versata ma 2027 libera → non è «già pagata», si rinnova sul 2027.
   const target = Boolean(loaded.info.cashQuotaPaid)
@@ -1366,7 +1391,7 @@ export async function validateIscrizioneToken(token: string) {
     fiscalYear: target.fiscalYear,
     nome: fields.nome,
     cognome: fields.cognome,
-    fields,
+    fields: promoFields,
     privacyAccepted: true,
     photoAccepted: Boolean(member.photo_consent),
   };
@@ -1586,17 +1611,26 @@ async function findOrCreateEnrollmentDraftMember(
 }
 
 /**
- * Registra solo la quota contanti. Non chiude la bozza:
+ * Registra la quota in sede (contanti / bonifico). Non chiude la bozza:
  * is_enrollment_draft resta true finché salvaAggiornamentoAssociatoIscrizione
  * (CF + firma). Il trigger clear_enrollment_draft_on_quota richiede CF+GDPR.
  */
-async function markCashQuotaPaid(db: Db, memberId: string): Promise<void> {
+export async function markMemberDeskQuotaPaid(
+  db: Db,
+  memberId: string,
+  settlement: "cash" | "bonifico",
+  paidAtIso?: string,
+): Promise<void> {
   const anno = currentFiscalYear();
   const settings = await listAnnualQuotaSettings(db);
   const setting = settings.find((row) => row.fiscalYear === anno);
   const amountEur =
     setting?.amountEur ?? QUOTA_ASSOCIATIVA_CENTESIMI / 100;
-  const paidAt = new Date().toISOString().slice(0, 10);
+  const paidAt =
+    String(paidAtIso || "")
+      .trim()
+      .slice(0, 10) || new Date().toISOString().slice(0, 10);
+  const notes = settlement === "cash" ? "contanti" : "bonifico";
 
   const result = await upsertMemberAnnualQuotas(db, [
     {
@@ -1605,13 +1639,17 @@ async function markCashQuotaPaid(db: Db, memberId: string): Promise<void> {
       paidAt,
       amountPaidEur: amountEur,
       amountDueEur: amountEur,
-      notes: "contanti",
+      notes,
     },
   ]);
 
   if (!result.success) {
     throw new Error(result.errorMessage || "Impossibile registrare la quota.");
   }
+}
+
+async function markCashQuotaPaid(db: Db, memberId: string): Promise<void> {
+  await markMemberDeskQuotaPaid(db, memberId, "cash");
 }
 
 /** Sportello: nome/cognome/email → quota contanti + magic link 24h. */
@@ -1756,6 +1794,171 @@ export async function invitaNuovoAssociatoIscrizione(input: {
   };
 }
 
+async function sendCourseEnrollmentPromoEmail(
+  email: string,
+  link: string,
+  nome: string,
+  courseName: string,
+  quotaSettlement: CourseStudentQuotaSettlement,
+): Promise<{ sent: boolean; error?: string }> {
+  const courseLabel = courseName.trim() || "il corso";
+  const subject =
+    quotaSettlement === "online"
+      ? `Iscrizione e primo pacchetto — ${courseLabel}`
+      : `Completa l'iscrizione — ${courseLabel}`;
+
+  const payLine =
+    quotaSettlement === "online"
+      ? "Dal link potrai completare l'anagrafica, versare la quota associativa e il primo pacchetto di lezioni."
+      : "La quota associativa risulta già registrata in sede. Dal link completa l'anagrafica e paga il primo pacchetto di lezioni.";
+
+  const textLines = [
+    `Ciao ${nome},`,
+    "",
+    `Sei stato aggiunto come allievo a ${courseLabel}.`,
+    payLine,
+    "",
+    link,
+    "",
+    "Il link è valido 24 ore e può essere usato una sola volta.",
+    "",
+    "Se non hai richiesto tu questo messaggio, puoi ignorarlo.",
+  ];
+
+  const text = textLines.join("\n") + schoolEmailTextFooter();
+
+  const htmlBodyParagraphs = [
+    `Ciao ${nome},`,
+    "",
+    `Sei stato aggiunto come allievo a ${escapeEmailHtml(courseLabel)}.`,
+    payLine,
+    "",
+    "Il link è valido 24 ore e può essere usato una sola volta.",
+    "",
+    "Se non hai richiesto tu questo messaggio, puoi ignorarlo.",
+  ].join("\n");
+
+  const html = wrapSchoolEmail({
+    appOrigin: SCHOOL_APP_URL,
+    title: "Iscrizione corso MusicPro",
+    htmlBody: schoolEmailBodyFromText(htmlBodyParagraphs),
+    ctas: [{ href: link, label: "Apri il link" }],
+  });
+
+  return sendEnrollmentEmail({
+    to: [email],
+    subject,
+    text,
+    html,
+  });
+}
+
+/** Dopo creazione corso: quota (sportello o online sul link) + magic link lezioni. */
+export async function sendCourseEnrollmentPromo(input: {
+  memberId: string;
+  courseId: string;
+  courseName: string;
+  quotaSettlement?: CourseStudentQuotaSettlement;
+  quotaPaidAt?: string;
+}): Promise<{
+  success: boolean;
+  message?: string;
+  link?: string;
+  emailSent?: boolean;
+  emailError?: string;
+  quotaReceiptIssued?: boolean;
+}> {
+  const memberId = String(input.memberId || "").trim();
+  const courseId = String(input.courseId || "").trim();
+  const courseName = String(input.courseName || "").trim();
+  const quotaSettlement = input.quotaSettlement ?? "online";
+
+  if (!memberId || !courseId) {
+    return { success: false, message: "memberId e courseId obbligatori." };
+  }
+
+  const db = createServiceRoleClient();
+  const member = await findMemberById(db, memberId);
+  if (!member) {
+    return { success: false, message: "Anagrafica non trovata." };
+  }
+
+  const email = String(member.email || "")
+    .trim()
+    .toLowerCase();
+  if (!email || !EMAIL_RE.test(email)) {
+    return {
+      success: false,
+      message: "Email mancante o non valida in anagrafica.",
+    };
+  }
+
+  const profile = await classifyMemberForCourseEnrollment(db, memberId);
+  if (!profile?.needsPromoFlow) {
+    return {
+      success: false,
+      message: "Questo associato non richiede il flusso promo corso.",
+    };
+  }
+
+  let quotaReceiptIssued = false;
+  const deskQuota =
+    quotaSettlement === "cash" || quotaSettlement === "bonifico";
+
+  if (deskQuota && !profile.quotaOk) {
+    const settlement = quotaSettlement === "cash" ? "cash" : "bonifico";
+    await markMemberDeskQuotaPaid(
+      db,
+      memberId,
+      settlement,
+      input.quotaPaidAt,
+    );
+    if (settlement === "cash") {
+      try {
+        const quotaReceipt = await ensureFiscalReceiptAttachment(db, () =>
+          emitFiscalReceiptForQuotaPayment(db, {
+            memberId,
+            fiscalYear: currentFiscalYear(),
+          }),
+        );
+        quotaReceiptIssued = Boolean(quotaReceipt?.receiptId);
+      } catch (receiptErr) {
+        console.error(
+          "[sendCourseEnrollmentPromo] ricevuta quota:",
+          receiptErr instanceof Error ? receiptErr.message : String(receiptErr),
+        );
+      }
+    }
+  }
+
+  const token = await storeMagicToken(db, email, {
+    memberId,
+    cashQuotaPaid: deskQuota || profile.quotaOk,
+    coursePromoCourseId: courseId,
+    payFirstPackWithQuota: true,
+  });
+  const link = iscrizioneLinkFromToken(token);
+  const greeting =
+    String(member.first_name || "").trim() ||
+    String(member.last_name || "").trim() ||
+    "Associato";
+  const mail = await sendCourseEnrollmentPromoEmail(
+    email,
+    link,
+    greeting,
+    courseName,
+    deskQuota || profile.quotaOk ? "cash" : "online",
+  );
+
+  return {
+    success: true,
+    link,
+    emailSent: mail.sent,
+    emailError: mail.error,
+    quotaReceiptIssued,
+  };
+}
+
 async function valutaDuplicatoIscrizione(
   db: Db,
   data: EnrollmentFormData,
@@ -1765,7 +1968,7 @@ async function valutaDuplicatoIscrizione(
   const member = tokenMember ?? (await findMemberByCf(db, cf));
   const target = await resolveMemberOnlineQuotaYear(db, member?.id, cf);
 
-  if (target.alreadyPaid) {
+  if (target.alreadyPaid && !payFirstPackWithQuotaFromForm(data)) {
     return {
       blocked: true,
       code: "QUOTA_GIA_PAGATA",
@@ -1858,12 +2061,21 @@ export async function inviaIscrizioneConPagamento(data: EnrollmentFormData) {
   const db = createServiceRoleClient();
   const token = tokenFromForm(data);
   const loaded = token ? await loadMagicToken(db, token) : null;
+  const coursePromoPackToken = Boolean(
+    loaded &&
+      isMagicTokenUsable(loaded.info) &&
+      loaded.info.payFirstPackWithQuota &&
+      String(loaded.info.coursePromoCourseId || "").trim(),
+  );
   const cashToken = Boolean(
-    loaded && isMagicTokenUsable(loaded.info) && loaded.info.cashQuotaPaid,
+    loaded &&
+      isMagicTokenUsable(loaded.info) &&
+      loaded.info.cashQuotaPaid &&
+      !coursePromoPackToken,
   );
   const tokenMember = await memberFromIscrizioneToken(db, token);
   const dup = await valutaDuplicatoIscrizione(db, data);
-  if (dup.blocked && !cashToken) {
+  if (dup.blocked && !cashToken && !coursePromoPackToken) {
     return { success: false, code: dup.code, message: dup.message };
   }
 
@@ -1883,7 +2095,13 @@ export async function inviaIscrizioneConPagamento(data: EnrollmentFormData) {
     }
   }
 
-  if (cashToken || (await memberCashDeskFormStillOpen(db, member))) {
+  const useCombinedLessonCheckout =
+    payFirstPackWithQuotaFromForm(data) || coursePromoPackToken;
+
+  if (
+    !useCombinedLessonCheckout &&
+    (cashToken || (await memberCashDeskFormStillOpen(db, member)))
+  ) {
     const saveData: EnrollmentFormData = cashToken
       ? { ...data, rinnovo_associato: true }
       : {
@@ -1897,7 +2115,7 @@ export async function inviaIscrizioneConPagamento(data: EnrollmentFormData) {
 
   const cf = String(data.cf || "").toUpperCase().trim();
   const target = await resolveMemberOnlineQuotaYear(db, member.id, cf);
-  if (target.alreadyPaid) {
+  if (target.alreadyPaid && !useCombinedLessonCheckout) {
     return {
       success: false,
       code: "QUOTA_GIA_PAGATA",
@@ -1905,13 +2123,14 @@ export async function inviaIscrizioneConPagamento(data: EnrollmentFormData) {
     };
   }
   const anno = target.fiscalYear;
-  const importoCents = await quotaAmountCentsForYear(db, anno);
+  const quotaAlreadyPaid = target.alreadyPaid;
+  const importoCents = quotaAlreadyPaid
+    ? 0
+    : await quotaAmountCentsForYear(db, anno);
   const payload = {
     ...data,
     metodo_pagamento: "Nexi",
   };
-  const useCombinedLessonCheckout = payFirstPackWithQuotaFromForm(data);
-  const quotaAlreadyPaid = false;
 
   const resumeId = String(data.idIscrizione || data.id || "").trim();
   let pending =
