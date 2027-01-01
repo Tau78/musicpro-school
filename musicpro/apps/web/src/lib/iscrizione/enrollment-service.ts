@@ -569,6 +569,115 @@ function buildSocioSignedEnrollmentMail(params: {
   return { text, html };
 }
 
+function buildSocioCompletedModuleMail(params: {
+  nome: string;
+  pdfUrl?: string | null;
+}): { text: string; html: string } {
+  const body =
+    "Abbiamo registrato correttamente la tua firma. In allegato trovi il modulo completo in PDF da conservare.";
+  const htmlBodyParagraphs = [`Ciao ${params.nome},`, "", body].join("\n");
+
+  const textLines = [`Ciao ${params.nome},`, "", body];
+  if (params.pdfUrl) {
+    textLines.push("", "Copia online:", params.pdfUrl);
+  }
+  textLines.push("", "Cordiali saluti,", "MusicPro School");
+  const text = textLines.join("\n") + schoolEmailTextFooter();
+
+  const html = wrapSchoolEmail({
+    appOrigin: SCHOOL_APP_URL,
+    title: "Modulo completato",
+    htmlBody: schoolEmailBodyFromText(htmlBodyParagraphs),
+    ctas: params.pdfUrl
+      ? [{ href: params.pdfUrl, label: "Apri copia online" }]
+      : undefined,
+    lockupLine: "MODULO",
+  });
+
+  return { text, html };
+}
+
+function buildSegreteriaModuleCompletedNotificationMail(input: {
+  nome: string;
+  cognome: string;
+  contactEmail: string;
+  cf: string;
+  memberNumber: string | number | null | undefined;
+  memberId: string;
+  pdfUrl?: string | null;
+  pdfFallbackNote?: string;
+}): { text: string; html: string } {
+  const fullName = `${input.nome} ${input.cognome}`.trim();
+  const memberLabel =
+    input.memberNumber != null && String(input.memberNumber).trim()
+      ? String(input.memberNumber)
+      : "—";
+  const intro =
+    "Modulo di iscrizione firmato dall'associato (quota già versata).";
+
+  const textLines = [
+    intro,
+    `Nome: ${fullName}`,
+    `Email contatto: ${input.contactEmail || "—"}`,
+    `CF: ${input.cf || "—"}`,
+    `N. socio: ${memberLabel}`,
+    `Member ID: ${input.memberId}`,
+  ];
+  if (input.pdfUrl?.trim()) {
+    textLines.push(`PDF: ${input.pdfUrl.trim()}`);
+  } else if (input.pdfFallbackNote) {
+    textLines.push(input.pdfFallbackNote);
+  }
+  const text = textLines.join("\n") + schoolEmailTextFooter();
+
+  const detailRows: Array<[string, string]> = [
+    ["Email contatto", input.contactEmail || "—"],
+    ["Codice fiscale", input.cf || "—"],
+    ["N. socio", memberLabel],
+    ["Member ID", input.memberId],
+  ];
+
+  const pdfNoteHtml = input.pdfUrl?.trim()
+    ? `<p style="margin:14px 0 0;font-size:14px;line-height:1.45;color:#4b5563;">Modulo firmato su Drive — usa il pulsante qui sotto.</p>`
+    : input.pdfFallbackNote
+      ? `<p style="margin:14px 0 0;font-size:14px;line-height:1.45;color:#4b5563;">${escapeEmailHtml(input.pdfFallbackNote)}</p>`
+      : "";
+
+  const adminMemberUrl = `${SCHOOL_APP_URL}/admin/associati/${encodeURIComponent(input.memberId)}`;
+  const ctas: { href: string; label: string; variant?: "primary" | "secondary" }[] =
+    [];
+  if (input.pdfUrl?.trim()) {
+    ctas.push({ href: input.pdfUrl.trim(), label: "Apri PDF modulo" });
+  }
+  ctas.push({
+    href: adminMemberUrl,
+    label: "Scheda associato",
+    variant: input.pdfUrl?.trim() ? "secondary" : "primary",
+  });
+
+  const htmlBody = [
+    `<p style="margin:0 0 14px;font-size:15px;line-height:1.5;color:#1a1a1a;">${escapeEmailHtml(intro)}</p>`,
+    schoolEmailHeroHtml("Modulo firmato", fullName || "Associato", `N. socio ${memberLabel}`),
+    segreteriaEnrollmentDetailTableHtml(detailRows),
+    pdfNoteHtml,
+  ]
+    .filter(Boolean)
+    .join("");
+
+  const html = wrapSchoolEmail({
+    appOrigin: SCHOOL_APP_URL,
+    preheader: `${fullName} · modulo firmato`,
+    kicker: "Segreteria",
+    title: "Modulo completato",
+    htmlBody,
+    ctas,
+    showAppDownload: false,
+    lockupLine: "MODULO",
+  });
+
+  return { text, html };
+}
+
 function segreteriaEnrollmentDetailTableHtml(
   rows: Array<[string, string]>,
 ): string {
@@ -838,12 +947,17 @@ function mergeCashForm(
  * PDF modulo + email all'associato e alla segreteria, come l'iscrizione online.
  * Idempotente: se la mail di conferma è già partita, non reinvia.
  */
+type CashEnrollmentMailScenario =
+  | "full_cash_enrollment"
+  | "signed_module_only";
+
 async function finalizeCashEnrollmentDocuments(input: {
   db: Db;
   memberId: string;
   data: EnrollmentFormData;
   cf: string;
   fiscalYear?: number;
+  mailScenario?: CashEnrollmentMailScenario;
 }): Promise<void> {
   const db = input.db;
   const { data: member, error: memberErr } = await db
@@ -963,36 +1077,45 @@ async function finalizeCashEnrollmentDocuments(input: {
     content_type: "application/pdf" as const,
   };
 
+  const moduleOnly =
+    input.mailScenario === "signed_module_only";
+
   const socioMailAttachments: EnrollmentAttachment[] = [attachment];
   let quotaReceiptId: string | null = null;
   let quotaReceiptNoteForAdmin = "";
-  try {
-    const quotaReceipt = await ensureFiscalReceiptAttachment(db, () =>
-      emitFiscalReceiptForQuotaPayment(db, {
-        memberId: member.id,
-        fiscalYear: anno,
-      }),
-    );
-    if (quotaReceipt) {
-      socioMailAttachments.push(quotaReceipt.attachment);
-      quotaReceiptId = quotaReceipt.receiptId;
-      quotaReceiptNoteForAdmin =
-        "Ricevuta fiscale quota (contanti): in allegato nella mail al socio.";
+  if (!moduleOnly) {
+    try {
+      const quotaReceipt = await ensureFiscalReceiptAttachment(db, () =>
+        emitFiscalReceiptForQuotaPayment(db, {
+          memberId: member.id,
+          fiscalYear: anno,
+        }),
+      );
+      if (quotaReceipt) {
+        socioMailAttachments.push(quotaReceipt.attachment);
+        quotaReceiptId = quotaReceipt.receiptId;
+        quotaReceiptNoteForAdmin =
+          "Ricevuta fiscale quota (contanti): in allegato nella mail al socio.";
+      }
+    } catch (quotaReceiptErr) {
+      console.error(
+        "[finalizeCashEnrollmentDocuments] ricevuta quota:",
+        quotaReceiptErr instanceof Error
+          ? quotaReceiptErr.message
+          : String(quotaReceiptErr),
+      );
     }
-  } catch (quotaReceiptErr) {
-    console.error(
-      "[finalizeCashEnrollmentDocuments] ricevuta quota:",
-      quotaReceiptErr instanceof Error
-        ? quotaReceiptErr.message
-        : String(quotaReceiptErr),
-    );
   }
 
-  const socioContent = buildSocioSignedEnrollmentMail({ nome, pdfUrl });
+  const socioContent = moduleOnly
+    ? buildSocioCompletedModuleMail({ nome, pdfUrl })
+    : buildSocioSignedEnrollmentMail({ nome, pdfUrl });
   const socioMail = email
     ? await sendResendEmail({
         to: [email],
-        subject: `Conferma Iscrizione MusicPro - ${nome} ${cognome}`,
+        subject: moduleOnly
+          ? `Modulo completato — ${nome} ${cognome}`
+          : `Conferma Iscrizione MusicPro - ${nome} ${cognome}`,
         text: socioContent.text,
         html: socioContent.html,
         attachments: socioMailAttachments,
@@ -1002,21 +1125,34 @@ async function finalizeCashEnrollmentDocuments(input: {
   const adminPdfFallback = stored.storagePath
     ? `PDF solo in allegato (link non disponibile). Path interno: ${stored.storagePath}.`
     : "PDF non disponibile (storage/Drive non configurati).";
-  const adminContent = buildSegreteriaEnrollmentNotificationMail({
-    variant: "cash",
-    nome,
-    cognome,
-    contactEmail: email,
-    cf,
-    memberNumber: member.member_number,
-    memberId: member.id,
-    pdfUrl,
-    pdfFallbackNote: pdfUrl ? undefined : adminPdfFallback,
-    quotaReceiptNote: quotaReceiptNoteForAdmin || undefined,
-  });
+  const adminContent = moduleOnly
+    ? buildSegreteriaModuleCompletedNotificationMail({
+        nome,
+        cognome,
+        contactEmail: email,
+        cf,
+        memberNumber: member.member_number,
+        memberId: member.id,
+        pdfUrl,
+        pdfFallbackNote: pdfUrl ? undefined : adminPdfFallback,
+      })
+    : buildSegreteriaEnrollmentNotificationMail({
+        variant: "cash",
+        nome,
+        cognome,
+        contactEmail: email,
+        cf,
+        memberNumber: member.member_number,
+        memberId: member.id,
+        pdfUrl,
+        pdfFallbackNote: pdfUrl ? undefined : adminPdfFallback,
+        quotaReceiptNote: quotaReceiptNoteForAdmin || undefined,
+      });
   const adminMail = await sendResendEmail({
     to: segreteriaRecipients(),
-    subject: `ISCRIZIONE CONTANTI: ${cognome} ${nome}`,
+    subject: moduleOnly
+      ? `MODULO COMPLETATO: ${cognome} ${nome}`
+      : `ISCRIZIONE CONTANTI: ${cognome} ${nome}`,
     text: adminContent.text,
     html: adminContent.html,
     attachments: segreteriaEnrollmentMailAttachments(pdfUrl, attachment),
@@ -3198,6 +3334,7 @@ export async function handleGetOp(
 export async function salvaAggiornamentoAssociatoIscrizione(
   data: EnrollmentFormData,
   trustedMember?: MemberRow,
+  options?: { mailScenario?: CashEnrollmentMailScenario },
 ) {
   if (!isRinnovo(data)) {
     throw new Error("Operazione riservata agli associati già registrati.");
@@ -3307,6 +3444,7 @@ export async function salvaAggiornamentoAssociatoIscrizione(
       memberId: member.id,
       data,
       cf,
+      mailScenario: options?.mailScenario ?? "full_cash_enrollment",
     });
   }
 
@@ -3314,12 +3452,17 @@ export async function salvaAggiornamentoAssociatoIscrizione(
     await markMagicTokenUsed(db, token);
   }
 
+  const moduleOnlyMail =
+    options?.mailScenario === "signed_module_only";
+
   return {
     success: true,
     skipPayment: true,
-    message: cashDocs || signedModule
-      ? "Iscrizione completata. Ti abbiamo inviato il modulo PDF via email e avvisato la segreteria."
-      : "Dati aggiornati con successo. La quota per quest'anno risulta già pagata.",
+    message: moduleOnlyMail && signedModule
+      ? "Modulo completato. Ti abbiamo inviato il PDF via email."
+      : cashDocs || signedModule
+        ? "Iscrizione completata. Ti abbiamo inviato il modulo PDF via email e avvisato la segreteria."
+        : "Dati aggiornati con successo. La quota per quest'anno risulta già pagata.",
     nome: formText(data.nome),
   };
 }
@@ -3339,7 +3482,9 @@ export async function submitLoggedInAssociateEnrollmentModule(
     privacy_accepted: true,
     rinnovo_associato: true,
   } as EnrollmentFormData;
-  return salvaAggiornamentoAssociatoIscrizione(data, member);
+  return salvaAggiornamentoAssociatoIscrizione(data, member, {
+    mailScenario: "signed_module_only",
+  });
 }
 
 
